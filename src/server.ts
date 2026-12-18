@@ -1,5 +1,5 @@
-import express from 'express';
-import { ExpressAdapter } from 'ask-sdk-express-adapter';
+import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
+import { SkillRequestSignatureVerifier, TimestampVerifier } from 'ask-sdk-express-adapter';
 import { skill } from './skill.js';
 import { BusService, SERVICE_UNAVAILABLE } from './services/BusService.js';
 import { SQLiteStorage } from './services/StorageService.js';
@@ -22,12 +22,61 @@ const verifySignature = process.env.VERIFY_SIGNATURE !== 'false'; // secure by d
 if (!verifySignature) {
     console.warn('[server] VERIFY_SIGNATURE=false → Alexa request signature/timestamp validation is DISABLED. Only use locally.');
 }
-const adapter = new ExpressAdapter(skill, verifySignature, verifySignature);
 
-// Alexa Skills Kit endpoint. Must be registered BEFORE express.json() so the adapter
-// can read the raw body for signature verification.
-app.post('/', adapter.getRequestHandlers());
-app.post('/alexa', adapter.getRequestHandlers());
+// body-parser's default is 100kb. An Alexa+ envelope carries the conversation and the
+// viewport, and the live skill was answering those with PayloadTooLargeError before the
+// handler ever ran. Classic requests stay under the old limit, which is why only Alexa+ failed.
+const ALEXA_BODY_LIMIT = '2mb';
+
+function alexaEndpoint(): Array<RequestHandler | ErrorRequestHandler> {
+    const verifiers = verifySignature
+        ? [new SkillRequestSignatureVerifier(), new TimestampVerifier()]
+        : [];
+
+    const rejectEarlyParser: RequestHandler = (req, res, next) => {
+        if (req.body) {
+            res.status(500).type('text').send('Error in processing request. Do not register any parsers before the Alexa endpoint');
+            return;
+        }
+        next();
+    };
+
+    const tooLarge: ErrorRequestHandler = (err, _req, res, next) => {
+        const status = (err as { status?: number; statusCode?: number; type?: string }) ?? {};
+        if (status.type === 'entity.too.large' || status.status === 413 || status.statusCode === 413) {
+            console.error(`[alexa] body exceeded ${ALEXA_BODY_LIMIT}`);
+            res.status(413).type('text').send('Payload too large');
+            return;
+        }
+        next(err);
+    };
+
+    const dispatch: RequestHandler = async (req, res) => {
+        const raw = typeof req.body === 'string' ? req.body : '';
+        try {
+            await Promise.all(verifiers.map((verifier) => verifier.verify(raw, req.headers)));
+            const responseEnvelope = await skill.invoke(JSON.parse(raw));
+            res.json(responseEnvelope);
+        } catch (err) {
+            const error = err as { name?: string; message?: string };
+            const rejected = error.name === 'AskSdk.Request verification failed Error';
+            console.error(`[alexa] ${rejected ? 'rejected' : 'failed'}: ${error.message}`);
+            res.status(rejected ? 400 : 500).type('text').send(`${error.name}, ${error.message}`);
+        }
+    };
+
+    return [
+        rejectEarlyParser,
+        express.text({ type: '*/*', limit: ALEXA_BODY_LIMIT }),
+        tooLarge,
+        dispatch,
+    ];
+}
+
+// Alexa Skills Kit endpoint. Must be registered BEFORE express.json() so the raw body
+// is still available for signature verification.
+app.post('/', alexaEndpoint());
+app.post('/alexa', alexaEndpoint());
 
 // Health check (Docker / reverse proxy)
 app.get('/health', (_req, res) => {

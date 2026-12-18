@@ -57,6 +57,8 @@ const CASES = [
     ['CanFulfillIntentRequest YES', envelope({ type: 'CanFulfillIntentRequest', intent: { name: 'CheckAnyStopIntent', slots: { stopNumber: { name: 'stopNumber', value: '199' } } } })],
     ['CanFulfillIntentRequest NO (unknown intent)', envelope({ type: 'CanFulfillIntentRequest', intent: { name: 'OrderPizzaIntent', slots: {} } })],
     ['SessionEndedRequest', envelope({ type: 'SessionEndedRequest', reason: 'USER_INITIATED' })],
+    // Alexa+ envelopes exceed body-parser's 100kb default. This one is ~150kb.
+    ['Alexa+ sized envelope (over 100kb)', envelope({ type: 'LaunchRequest', _pad: 'x'.repeat(150_000) })],
 ];
 
 let failed = 0;
@@ -76,5 +78,16 @@ for (const [label, body] of CASES) {
         console.log(`❌ ${label}\n   ${error.message}`);
     }
 }
-console.log(failed ? `\n${failed} case(s) failed` : '\nAll cases responded with HTTP 200');
+try {
+    const huge = 'x'.repeat(3_000_000);
+    const res = await fetch(BASE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: huge });
+    const ok = res.status === 413;
+    if (!ok) failed++;
+    console.log(`${ok ? '✅' : '❌'} body over 2mb is refused`);
+    console.log(`   status=${res.status}`);
+} catch (error) {
+    failed++;
+    console.log(`❌ body over 2mb is refused\n   ${error.message}`);
+}
+console.log(failed ? `\n${failed} case(s) failed` : '\nAll cases passed');
 process.exit(failed ? 1 : 0);

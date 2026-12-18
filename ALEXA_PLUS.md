@@ -36,6 +36,7 @@ users, and what this repository does about it.
 | `StopNumberOnlyIntent` + `pendingAction` session attribute | Users can answer "la 199" after the skill asks for a stop number. |
 | Single card per response (was `withSimpleCard` **and** `withStandardCard`) | Two cards is an invalid response; the LLM layer is stricter than classic Alexa about invalid JSON. |
 | SIRI timeout 8 s → 5.5 s (`SIRI_TIMEOUT_MS`) | Alexa allows 8 s total; the old timeout left zero headroom → "the skill is not responding". |
+| Alexa body limit 100kb → 2mb (`src/server.ts`) | Alexa+ sends the conversation in the envelope. The old parser answered `PayloadTooLargeError` and the skill never ran. Classic requests are smaller, so only Alexa+ failed. |
 | Speech includes stop address, shorter texts | LLM summarises spoken output; concise, well-formed text survives better. |
 | Request/response logging interceptors | See exactly what Alexa+ sends (`[REQ] type=… intent=… slots=…`). |
 | `ALEXA_SKILL_ID` env → `withSkillId()` | Recommended security hardening. |
