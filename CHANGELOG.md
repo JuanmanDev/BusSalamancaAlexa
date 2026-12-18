@@ -1,3 +1,10 @@
+## [1.5.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.5.0...v1.5.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **alexa:** accept the larger requests Alexa+ sends ([81cab7b](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/81cab7b2c122afd222eb121d775db64d32011464))
+
 # [1.5.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.4.0...v1.5.0) (2026-10-28)
 
 
