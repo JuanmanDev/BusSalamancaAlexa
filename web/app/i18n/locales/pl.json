@@ -20,7 +20,6 @@
     "subtitle": "Sprawdzaj godziny przyjazdu w czasie rzeczywistym",
     "favorites": "Ulubione",
     "nearby_stops": "Zlokalizowane w pobliżu",
-    "closest_first": "(od najbliższego)",
     "no_nearby_stops": "Brak przystanków w promieniu 500m",
     "locating": "Pobieranie lokalizacji...",
     "access_denied": "Brak dostępu",
@@ -35,7 +34,10 @@
     "see_map": "Zobacz mapę",
     "stops_and_buses": "Przystanki i autobusy",
     "alexa_skill": "Alexa Skill",
-    "ask_assistant": "Zapytaj swojego asystenta o autobus"
+    "ask_assistant": "Zapytaj swojego asystenta o autobus",
+    "favorites_hint": "Oznacz przystanek gwiazdką, a jego przyjazdy pojawią się tutaj.",
+    "add_favorite": "Dodaj do ulubionych",
+    "remove_favorite": "Usuń z ulubionych"
   },
   "arrivals": {
     "unknown_destination": "Nieznany cel podróży",

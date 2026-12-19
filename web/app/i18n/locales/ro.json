@@ -20,7 +20,6 @@
     "subtitle": "Vedeți timpii de sosire în timp real",
     "favorites": "Favorite",
     "nearby_stops": "Stații în apropiere",
-    "closest_first": "(cele mai apropiate mai întâi)",
     "no_nearby_stops": "Nu există stații la o distanță mai mică de 500m",
     "locating": "Obținere locație...",
     "access_denied": "Acces interzis",
@@ -35,7 +34,10 @@
     "see_map": "Vizualizare hartă",
     "stops_and_buses": "Stații și autobuze",
     "alexa_skill": "Aplicația Alexa",
-    "ask_assistant": "Întrebați de traseul asistentul autobuzului"
+    "ask_assistant": "Întrebați de traseul asistentul autobuzului",
+    "favorites_hint": "Marchează o stație cu steluța și sosirile ei vor apărea aici.",
+    "add_favorite": "Adaugă la favorite",
+    "remove_favorite": "Elimină din favorite"
   },
   "arrivals": {
     "unknown_destination": "Destinație necunoscută",

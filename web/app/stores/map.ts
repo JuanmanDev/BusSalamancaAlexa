@@ -675,29 +675,29 @@ export const useMapStore = defineStore('map', () => {
         stops.value = allStopsData
         allStops.value = allStopsData
 
-        // Only animate the map on the FIRST visit to a general-view page.
-        // Subsequent navigations (home→lines→home) just refresh data.
-        if (!generalViewPositioned) {
-            // Try to get user location and update map
-            let locationFound = !!geolocation.userLocation.value
-            if (!locationFound && !geolocation.permissionDenied.value) {
-                locationFound = await geolocation.requestLocation()
-                if (!locationFound && geolocation.isTooFar.value) {
-                    useToast().add({
-                        title: 'Ubicación lejana',
-                        description: 'Estás a más de 15km de Salamanca. Mostrando vista general.',
-                        icon: 'i-lucide-map-pin-off',
-                        color: 'warning'
-                    })
-                }
+        // Home always frames the person with their closest stops (or the whole network when
+        // the location is unknown): it is what the page is for. The browser is asked for the
+        // location once per visit to the app, not on every return to home.
+        let locationFound = !!geolocation.userLocation.value
+        if (!locationFound && !geolocation.permissionDenied.value && !generalViewPositioned) {
+            locationFound = await geolocation.requestLocation()
+            if (!locationFound && geolocation.isTooFar.value) {
+                const t = useNuxtApp().$i18n.t
+                useToast().add({
+                    title: t('map_preview.location_far'),
+                    description: t('map_preview.location_far_desc'),
+                    icon: 'i-lucide-map-pin-off',
+                    color: 'warning'
+                })
             }
+        }
+        generalViewPositioned = true
+        if (currentContext.value !== 'home') return
 
-            if (locationFound) {
-                await updateMapToUserLocation(allStopsData, geolocation)
-            } else {
-                showAllStops(allStopsData)
-            }
-            generalViewPositioned = true
+        if (locationFound) {
+            await updateMapToUserLocation(allStopsData, geolocation)
+        } else {
+            showAllStops(allStopsData)
         }
 
         startGlobalVehicleUpdates()
@@ -1337,6 +1337,7 @@ export const useMapStore = defineStore('map', () => {
         updateDisplay,
         registerMapPreview,
         unregisterMapPreview,
+        updateMapToUserLocation,
         activeMapPreviewElement,
         windowLayoutVersion,
         userCameraVersion,

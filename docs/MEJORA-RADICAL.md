@@ -109,7 +109,7 @@ se cierra (código + comprobación) antes de abrir el siguiente.
 |---|---|
 | 1. Datos viejos | **cerrado** |
 | 2. Mapa: encuadre y orden | **cerrado** |
-| 3. Home móvil | pendiente |
+| 3. Home móvil | **cerrado** |
 | 4. Mismo mapa, capas | pendiente |
 | 5. Llegadas más reales | pendiente |
 | 6. Alexa+ | pendiente |
@@ -206,3 +206,31 @@ Cómo se comprobó:
   de paradas va por encima de la de buses; con un bus colocado exactamente encima de la parada 41,
   `queryRenderedFeatures` devuelve primero la parada, la captura lo confirma, y tocar ahí abre la
   parada.
+
+### 3. Pantalla principal del móvil — cerrado
+
+Qué cambió (`pages/index.vue`, `components/HomeStopCard.vue`):
+- Orden nuevo: **favoritas** (cada parada con sus próximas llegadas ya visibles, en directo),
+  **cercanas** (las 4 más próximas en 500 m que no sean ya favoritas, con distancia y llegadas),
+  la **búsqueda** (una barra que abre el buscador global con el cursor puesto), y después el mapa,
+  los recientes y los accesos. En escritorio, lo mismo en la columna derecha con el mapa a la
+  izquierda.
+- Cero toques para ver las llegadas de tus paradas y de las cercanas; un toque en la tarjeta abre
+  la ficha completa. Las líneas favoritas quedan como accesos compactos bajo las paradas.
+- Todas las llegadas de la home se piden en una sola petición por lote (`/api/bus/arrivals`) y solo
+  mientras la página está visible; hasta 8 favoritas y 4 cercanas en directo, el resto como enlace.
+- La gran cabecera "Bus Salamanca" pasa a un `h1` solo para lectores de pantalla y buscadores (la
+  barra superior ya lleva la marca). Arreglado de paso: el radio de "cercanas" era de 2000 km (la
+  función recibe kilómetros) aunque el texto dice 500 m; el aviso "Ubicación lejana" estaba en
+  español fijo en los 13 idiomas; el buscador global navegaba fuera del idioma elegido.
+- La home vuelve a encuadrar al usuario con sus paradas cercanas cada vez que se entra (antes solo
+  la primera vez; al volver se quedaba el encuadre de la página anterior).
+- Textos nuevos en los 13 idiomas: pista para marcar favoritas y etiquetas del botón de favorito.
+
+Cómo se comprobó (Chromium headless, 390×844, build de producción, datos reales):
+favoritas primer bloque (y = 80 px); llegadas de la primera favorita visibles a los ~2,7 s sin
+tocar nada; cercanas justo después y sin repetir favoritas; mapa y accesos detrás; llegadas solo
+por lotes (`stops=41,103` y luego `stops=151,160,34,139` cuando llega la ubicación); la barra de
+búsqueda abre el buscador con el foco en el campo; un toque en la tarjeta abre `/stop/41`;
+primera visita sin favoritas ni ubicación: lo primero es "Activa tu ubicación". 10/10. Capturas
+en claro, oscuro y escritorio revisadas a ojo.

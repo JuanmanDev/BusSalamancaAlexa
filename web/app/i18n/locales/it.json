@@ -20,7 +20,6 @@
     "subtitle": "Controlla gli orari di arrivo in tempo reale",
     "favorites": "Preferiti",
     "nearby_stops": "Fermate vicine",
-    "closest_first": "(le più vicine prima)",
     "no_nearby_stops": "Nessuna fermata nel raggio di 500m",
     "locating": "Rilevamento posizione...",
     "access_denied": "Accesso negato",
@@ -35,7 +34,10 @@
     "see_map": "Vedi mappa",
     "stops_and_buses": "Fermate e autobus",
     "alexa_skill": "Skill Alexa",
-    "ask_assistant": "Chiedi al tuo assistente dell'autobus"
+    "ask_assistant": "Chiedi al tuo assistente dell'autobus",
+    "favorites_hint": "Aggiungi una fermata ai preferiti con la stella e i suoi arrivi compariranno qui.",
+    "add_favorite": "Aggiungi ai preferiti",
+    "remove_favorite": "Rimuovi dai preferiti"
   },
   "arrivals": {
     "unknown_destination": "Destinazione sconosciuta",

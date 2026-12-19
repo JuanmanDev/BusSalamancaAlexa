@@ -20,7 +20,6 @@
     "subtitle": "Verifique os tempos de chegada em tempo real",
     "favorites": "Favoritos",
     "nearby_stops": "Paragens próximas",
-    "closest_first": "(as mais próximas primeiro)",
     "no_nearby_stops": "Nenhuma paragem num raio de 500m",
     "locating": "A obter localização...",
     "access_denied": "Acesso negado",
@@ -35,7 +34,10 @@
     "see_map": "Ver mapa",
     "stops_and_buses": "Paragens e autocarros",
     "alexa_skill": "Skill da Alexa",
-    "ask_assistant": "Pergunte à sua assistente pelo autocarro"
+    "ask_assistant": "Pergunte à sua assistente pelo autocarro",
+    "favorites_hint": "Marque uma parada com a estrela e as chegadas dela vão aparecer aqui.",
+    "add_favorite": "Adicionar aos favoritos",
+    "remove_favorite": "Remover dos favoritos"
   },
   "arrivals": {
     "unknown_destination": "Destino desconhecido",

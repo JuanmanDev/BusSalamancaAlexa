@@ -10,8 +10,10 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const localePath = useLocalePath()
 const inputRef = ref<HTMLInputElement>()
-const isOpen = ref(false)
+// Shared so the home screen's search bar opens the same search.
+const isOpen = useState('globalSearchOpen', () => false)
 const metaSymbol = ref('⌘') 
 
 onMounted(() => {
@@ -66,8 +68,11 @@ const hasResults = computed(() =>
 
 function openSearch() {
   isOpen.value = true
-  nextTick(() => inputRef.value?.focus())
 }
+
+watch(isOpen, (open) => {
+  if (open) nextTick(() => inputRef.value?.focus())
+})
 
 function closeSearch() {
   isOpen.value = false
@@ -77,13 +82,13 @@ function closeSearch() {
 
 function goToStop(stop: { id: string; name: string }) {
   storage.addRecent('stop', stop.id, stop.name)
-  router.push(`/stop/${stop.id}`)
+  router.push(localePath(`/stop/${stop.id}`))
   closeSearch()
 }
 
 function goToLine(line: { id: string; name: string }) {
   storage.addRecent('line', line.id, line.name)
-  router.push(`/line/${line.id}`)
+  router.push(localePath(`/line/${line.id}`))
   closeSearch()
 }
 

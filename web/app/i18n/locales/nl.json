@@ -20,7 +20,6 @@
     "subtitle": "Bekijk realtime aankomsttijden",
     "favorites": "Favorieten",
     "nearby_stops": "Haltes in de buurt",
-    "closest_first": "(dichtstbijzijnde eerst)",
     "no_nearby_stops": "Geen haltes binnen 500m",
     "locating": "Locatie bepalen...",
     "access_denied": "Toegang geweigerd",
@@ -35,7 +34,10 @@
     "see_map": "Bekijk kaart",
     "stops_and_buses": "Haltes en bussen",
     "alexa_skill": "Alexa Skill",
-    "ask_assistant": "Vraag je assistent om de bus"
+    "ask_assistant": "Vraag je assistent om de bus",
+    "favorites_hint": "Geef een halte een ster en de aankomsttijden verschijnen hier.",
+    "add_favorite": "Toevoegen aan favorieten",
+    "remove_favorite": "Verwijderen uit favorieten"
   },
   "arrivals": {
     "unknown_destination": "Onbekende bestemming",

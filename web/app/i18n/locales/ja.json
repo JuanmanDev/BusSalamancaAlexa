@@ -20,7 +20,6 @@
     "subtitle": "リアルタイムの到着時間を確認",
     "favorites": "お気に入り",
     "nearby_stops": "近くのバス停",
-    "closest_first": "（近い順）",
     "no_nearby_stops": "500m以内にバス停はありません",
     "locating": "位置情報を取得中...",
     "access_denied": "アクセス拒否",
@@ -35,7 +34,10 @@
     "see_map": "マップを見る",
     "stops_and_buses": "バス停とバス",
     "alexa_skill": "Alexa スキル",
-    "ask_assistant": "音声アシスタントにバスの時間を聞く"
+    "ask_assistant": "音声アシスタントにバスの時間を聞く",
+    "favorites_hint": "停留所に星を付けると、到着予定がここに表示されます。",
+    "add_favorite": "お気に入りに追加",
+    "remove_favorite": "お気に入りから削除"
   },
   "arrivals": {
     "unknown_destination": "不明な行先",

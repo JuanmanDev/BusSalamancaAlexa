@@ -20,7 +20,6 @@
     "subtitle": "Consulta tiempos de llegada en tiempo real",
     "favorites": "Favoritos",
     "nearby_stops": "Paradas cercanas",
-    "closest_first": "(más cercanas primero)",
     "no_nearby_stops": "No hay paradas en un radio de 500m",
     "locating": "Obteniendo ubicación...",
     "access_denied": "Acceso denegado",
@@ -35,7 +34,10 @@
     "see_map": "Ver mapa",
     "stops_and_buses": "Paradas y buses",
     "alexa_skill": "Skill de Alexa",
-    "ask_assistant": "Pregunta a tu asistente por el bus"
+    "ask_assistant": "Pregunta a tu asistente por el bus",
+    "favorites_hint": "Marca una parada con la estrella y sus llegadas saldrán aquí arriba.",
+    "add_favorite": "Añadir a favoritos",
+    "remove_favorite": "Quitar de favoritos"
   },
   "arrivals": {
     "unknown_destination": "Destino desconocido",

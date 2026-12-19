@@ -20,7 +20,6 @@
     "subtitle": "Echtzeit-Ankunftszeiten prüfen",
     "favorites": "Favoriten",
     "nearby_stops": "Haltestellen in der Nähe",
-    "closest_first": "(die nächsten zuerst)",
     "no_nearby_stops": "Keine Haltestellen im Umkreis von 500m",
     "locating": "Standort wird ermittelt...",
     "access_denied": "Zugriff verweigert",
@@ -35,7 +34,10 @@
     "see_map": "Karte ansehen",
     "stops_and_buses": "Haltestellen und Busse",
     "alexa_skill": "Alexa Skill",
-    "ask_assistant": "Fragen Sie Ihren Assistenten nach dem Bus"
+    "ask_assistant": "Fragen Sie Ihren Assistenten nach dem Bus",
+    "favorites_hint": "Markiere eine Haltestelle mit dem Stern, dann erscheinen ihre Ankünfte hier oben.",
+    "add_favorite": "Zu Favoriten hinzufügen",
+    "remove_favorite": "Aus Favoriten entfernen"
   },
   "arrivals": {
     "unknown_destination": "Unbekanntes Ziel",

@@ -20,7 +20,6 @@
     "subtitle": "تحقق من أوقات الوصول في الوقت الفعلي",
     "favorites": "المفضلة",
     "nearby_stops": "مواقف قريبة",
-    "closest_first": "(الأقرب أولاً)",
     "no_nearby_stops": "لا توجد مواقف ضمن مسافة 500 متر",
     "locating": "جاري تحديد الموقع...",
     "access_denied": "تم رفض الوصول",
@@ -35,7 +34,10 @@
     "see_map": "عرض الخريطة",
     "stops_and_buses": "المواقف والحافلات",
     "alexa_skill": "مهارة Alexa",
-    "ask_assistant": "اسأل مساعدك عن الحافلة"
+    "ask_assistant": "اسأل مساعدك عن الحافلة",
+    "favorites_hint": "ضع نجمة على محطة وستظهر أوقات وصولها هنا.",
+    "add_favorite": "إضافة إلى المفضلة",
+    "remove_favorite": "إزالة من المفضلة"
   },
   "arrivals": {
     "unknown_destination": "وجهة غير معروفة",

@@ -20,7 +20,6 @@
     "subtitle": "Check real-time arrival times",
     "favorites": "Favorites",
     "nearby_stops": "Nearby stops",
-    "closest_first": "(closest first)",
     "no_nearby_stops": "No stops within 500m",
     "locating": "Getting location...",
     "access_denied": "Access denied",
@@ -35,7 +34,10 @@
     "see_map": "View map",
     "stops_and_buses": "Stops and buses",
     "alexa_skill": "Alexa Skill",
-    "ask_assistant": "Ask your assistant about the bus"
+    "ask_assistant": "Ask your assistant about the bus",
+    "favorites_hint": "Star a stop and its arrivals will show up here.",
+    "add_favorite": "Add to favorites",
+    "remove_favorite": "Remove from favorites"
   },
   "arrivals": {
     "unknown_destination": "Unknown destination",
