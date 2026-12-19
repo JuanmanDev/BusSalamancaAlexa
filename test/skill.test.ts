@@ -1,0 +1,222 @@
+/**
+ * The classic skill ("Alexa, abre Bus Salamanca"), run in-process through the ASK SDK exactly as
+ * the HTTP endpoint runs it, against fake web and SIRI services. Covers what Alexa+ sends on top
+ * of classic Alexa: CanFulfillIntentRequest, numbers in words, extra slots and intents.
+ */
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SPOKEN_199, canFulfill, envelope, intent, speechOf, startFakes, useFakes, type FakeWorld } from './fakes.ts';
+
+let world: FakeWorld;
+let invoke: (body: unknown) => Promise<any>;
+
+before(async () => {
+    world = await startFakes();
+    useFakes(world);
+    const { createSkill } = await import('../src/skill.ts');
+    const { MemoryStorage } = await import('../src/services/StorageService.ts');
+    const skill = createSkill(new MemoryStorage());
+    invoke = (body) => skill.invoke(body as any);
+});
+
+after(async () => {
+    await world.close();
+});
+
+/** Every spoken answer must say whether the session goes on: Alexa+ drops half-open sessions. */
+function assertWellFormed(out: any) {
+    const r = out.response;
+    if (r.outputSpeech) {
+        assert.equal(typeof r.shouldEndSession, 'boolean', 'shouldEndSession must be explicit');
+        if (r.shouldEndSession === false) assert.ok(r.reprompt, 'an open session needs a reprompt');
+    }
+    assert.ok(!(r.card && r.card.type && Array.isArray(r.card)), 'one card at most');
+}
+
+describe('arrivals: the same minutes as the web', () => {
+    test('stop in digits reads the web arrival model, ranges and "unos" included', async () => {
+        const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '199' }), { apl: true }));
+        assertWellFormed(out);
+        assert.equal(speechOf(out), `Parada 199, Plaza Mayor. ${SPOKEN_199}`);
+        assert.equal(out.response.shouldEndSession, true);
+        assert.equal(out.response.directives?.[0]?.type, 'Alexa.Presentation.APL.RenderDocument');
+        const apl = JSON.stringify(out.response.directives[0].document);
+        assert.ok(apl.includes('5 a 9 min') && apl.includes('unos 12 min') && apl.includes('llegando'), 'the screen shows what is said');
+    });
+
+    test('stop in Spanish words (Alexa+ fills slots this way)', async () => {
+        const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: 'ciento noventa y nueve' })));
+        assert.ok(speechOf(out).startsWith('Parada 199, Plaza Mayor.'));
+    });
+
+    test('stop said digit by digit is 199, not 1+9+9', async () => {
+        const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: 'uno nueve nueve' })));
+        assert.ok(speechOf(out).startsWith('Parada 199,'), speechOf(out));
+    });
+
+    test('a stop with nothing due says so, with its name', async () => {
+        const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '41' })));
+        assertWellFormed(out);
+        assert.match(speechOf(out), /no hay autobuses previstos para la parada 41, Gran Vía/);
+    });
+
+    test('a stop that does not exist is not "no buses"', async () => {
+        const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '9999' })));
+        assertWellFormed(out);
+        assert.match(speechOf(out), /No encuentro la parada 9999/);
+    });
+
+    test('SIRI down is said as such, never as "no buses"', async () => {
+        world.web.mode = 'siri-down';
+        try {
+            const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '199' })));
+            assertWellFormed(out);
+            assert.match(speechOf(out), /no responde/);
+            assert.doesNotMatch(speechOf(out), /no hay autobuses/i);
+        } finally {
+            world.web.mode = 'ok';
+        }
+    });
+
+    test('web app down: SIRI directly, said as approximate', async () => {
+        world.web.mode = 'broken';
+        const before = world.siri.requests;
+        try {
+            const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '199' })));
+            assertWellFormed(out);
+            assert.equal(world.siri.requests, before + 1);
+            assert.match(speechOf(out), /Línea 4 llega en unos (5|6) minutos\./);
+        } finally {
+            world.web.mode = 'ok';
+        }
+    });
+});
+
+describe('classic flow: "abre Bus Salamanca"', () => {
+    const userId = 'amzn1.ask.account.SAVER';
+
+    test('launch with no saved stop asks for one and keeps listening', async () => {
+        const out = await invoke(envelope({ type: 'LaunchRequest' }, { userId }));
+        assertWellFormed(out);
+        assert.equal(out.response.shouldEndSession, false);
+        assert.equal(out.sessionAttributes?.pendingAction, 'check');
+    });
+
+    test('"la 199" answers the pending question', async () => {
+        const out = await invoke(envelope(intent('StopNumberOnlyIntent', { stopNumber: 'la 199' }), { userId, newSession: false, attributes: { pendingAction: 'check' } }));
+        assert.ok(speechOf(out).startsWith('Parada 199,'));
+    });
+
+    test('save a stop, then launch reads it', async () => {
+        const saved = await invoke(envelope(intent('AddStopIntent', { stopNumber: '199' }), { userId }));
+        assertWellFormed(saved);
+        assert.match(speechOf(saved), /He guardado la parada 199 \(Plaza Mayor\)/);
+
+        const launch = await invoke(envelope({ type: 'LaunchRequest' }, { userId }));
+        assertWellFormed(launch);
+        assert.equal(speechOf(launch), `Parada 199, Plaza Mayor. ${SPOKEN_199}`);
+
+        const mine = await invoke(envelope(intent('CheckMyStopIntent'), { userId }));
+        assert.match(speechOf(mine), /Tu parada guardada es la número 199\. Está en Plaza Mayor\./);
+    });
+
+    test('pending save takes the number', async () => {
+        const out = await invoke(envelope(intent('StopNumberOnlyIntent', { stopNumber: '41' }), { userId: 'amzn1.ask.account.OTHER', newSession: false, attributes: { pendingAction: 'save' } }));
+        assert.match(speechOf(out), /He guardado la parada 41/);
+    });
+
+    test('an unresolved slot ("?") asks again', async () => {
+        const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '?' })));
+        assertWellFormed(out);
+        assert.equal(out.response.shouldEndSession, false);
+        assert.match(speechOf(out), /No he entendido el número de parada/);
+    });
+});
+
+describe('built-in and extra intents Alexa+ sends', () => {
+    for (const name of ['AMAZON.HelpIntent', 'AMAZON.FallbackIntent', 'AMAZON.YesIntent']) {
+        test(`${name} keeps the conversation going`, async () => {
+            const out = await invoke(envelope(intent(name)));
+            assertWellFormed(out);
+            assert.equal(out.response.shouldEndSession, false);
+            assert.ok(speechOf(out).length > 0);
+        });
+    }
+
+    for (const name of ['AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NoIntent', 'AMAZON.NavigateHomeIntent']) {
+        test(`${name} says goodbye and closes`, async () => {
+            const out = await invoke(envelope(intent(name)));
+            assertWellFormed(out);
+            assert.equal(out.response.shouldEndSession, true);
+        });
+    }
+
+    test('AMAZON.RepeatIntent repeats the last question', async () => {
+        const out = await invoke(envelope(intent('AMAZON.RepeatIntent'), { newSession: false, attributes: { lastSpeech: '¿Qué parada?' } }));
+        assert.equal(speechOf(out), '¿Qué parada?');
+    });
+
+    test('an intent this model never defined falls back instead of erroring', async () => {
+        const out = await invoke(envelope(intent('SomethingNewFromAlexaPlus')));
+        assertWellFormed(out);
+        assert.doesNotMatch(speechOf(out), /ha ocurrido un problema/);
+        assert.match(speechOf(out), /Puedo consultar los próximos autobuses/);
+    });
+
+    test('an unknown intent that carries a stop number answers that stop', async () => {
+        const out = await invoke(envelope(intent('AMAZON.SearchAction<object@BusStop>', { number: '199' })));
+        assert.ok(speechOf(out).startsWith('Parada 199,'), speechOf(out));
+    });
+
+    test('the stop number in a resolved slot value wins', async () => {
+        const req = intent('CheckAnyStopIntent', { stopNumber: 'la ciento noventa y nueve' }) as any;
+        req.intent.slots.stopNumber.resolutions = { resolutionsPerAuthority: [{ status: { code: 'ER_SUCCESS_MATCH' }, values: [{ value: { name: '199' } }] }] };
+        const out = await invoke(envelope(req));
+        assert.ok(speechOf(out).startsWith('Parada 199,'));
+    });
+
+    test('SessionEndedRequest gets an empty answer', async () => {
+        const out = await invoke(envelope({ type: 'SessionEndedRequest', reason: 'USER_INITIATED' }));
+        assert.equal(out.response.outputSpeech, undefined);
+    });
+});
+
+describe('CanFulfillIntentRequest (name-free routing)', () => {
+    const verdict = async (req: unknown) => (await invoke(envelope(req as any))).response.canFulfillIntent;
+
+    test('stop in digits: YES', async () => {
+        const v = await verdict(canFulfill('CheckAnyStopIntent', { stopNumber: '199' }));
+        assert.equal(v.canFulfill, 'YES');
+        assert.deepEqual(v.slots.stopNumber, { canUnderstand: 'YES', canFulfill: 'YES' });
+    });
+
+    test('stop in words: YES', async () => {
+        assert.equal((await verdict(canFulfill('CheckAnyStopIntent', { stopNumber: 'ciento noventa y nueve' }))).canFulfill, 'YES');
+    });
+
+    test('extra slots Alexa+ adds (a city, a time) do not lower the verdict', async () => {
+        const v = await verdict(canFulfill('CheckAnyStopIntent', { stopNumber: '199', city: 'Salamanca', time: 'ahora' }));
+        assert.equal(v.canFulfill, 'YES');
+        assert.equal(v.slots.city.canFulfill, 'YES');
+    });
+
+    test('a stop number that is not a number: MAYBE', async () => {
+        assert.equal((await verdict(canFulfill('CheckAnyStopIntent', { stopNumber: '?' }))).canFulfill, 'MAYBE');
+    });
+
+    test('the saved-stop intent needs no slot: YES', async () => {
+        assert.equal((await verdict(canFulfill('CheckMyStopIntent'))).canFulfill, 'YES');
+    });
+
+    test('someone else\'s intent: NO', async () => {
+        assert.equal((await verdict(canFulfill('OrderPizzaIntent'))).canFulfill, 'NO');
+    });
+
+    test('CanFulfill never calls the bus services', async () => {
+        const web = world.web.requests.length;
+        const siri = world.siri.requests;
+        await verdict(canFulfill('CheckAnyStopIntent', { stopNumber: '199' }));
+        assert.equal(world.web.requests.length, web);
+        assert.equal(world.siri.requests, siri);
+    });
+});

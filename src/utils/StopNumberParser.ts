@@ -36,11 +36,29 @@ const EN_WORDS: Record<string, number> = {
     twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
 };
 
+/** Words around a stop number that carry no value: "la parada número 199, por favor". */
+const ES_FILLER = new Set(['y', 'la', 'el', 'de', 'del', 'a', 'en', 'parada', 'numero', 'número', 'num', 'n', 'no', 'poste', 'por', 'favor']);
+const EN_FILLER = new Set(['and', 'stop', 'number', 'the', 'please']);
+
+/**
+ * "uno nueve nueve" / "one nine nine": a number said digit by digit, as people read a stop
+ * number off the pole. Every token must be a single digit (0-9) and there must be at least two;
+ * adding them up instead ("19") would send the person to the wrong stop.
+ */
+function parseDigitByDigit(tokens: string[], digitWords: Record<string, number>, filler: Set<string>): number | null {
+    const words = tokens.filter(t => !filler.has(t));
+    if (words.length < 2) return null;
+    const digits = words.map(w => digitWords[w]);
+    if (digits.some(d => d === undefined || d > 9)) return null;
+    const n = parseInt(digits.join(''), 10);
+    return n > 0 ? n : null;
+}
+
 function parseSpanishWords(tokens: string[]): number | null {
     let total = 0;
     let matched = false;
     for (const tok of tokens) {
-        if (tok === 'y' || tok === 'la' || tok === 'el' || tok === 'parada' || tok === 'numero' || tok === 'número') continue;
+        if (ES_FILLER.has(tok)) continue;
         if (tok in ES_HUNDREDS) { total += ES_HUNDREDS[tok]; matched = true; continue; }
         if (tok in ES_TENS) { total += ES_TENS[tok]; matched = true; continue; }
         if (tok in ES_UNITS) { total += ES_UNITS[tok]; matched = true; continue; }
@@ -55,7 +73,7 @@ function parseEnglishWords(tokens: string[]): number | null {
     let current = 0;
     let matched = false;
     for (const tok of tokens) {
-        if (tok === 'and' || tok === 'stop' || tok === 'number') continue;
+        if (EN_FILLER.has(tok)) continue;
         if (!(tok in EN_WORDS)) { if (matched) return null; continue; }
         matched = true;
         const v = EN_WORDS[tok];
@@ -74,11 +92,12 @@ export function parseStopNumber(raw: string | undefined | null): number | null {
     const value = String(raw).trim().toLowerCase();
     if (!value || value === '?') return null;
 
-    // 1. Digits (allow "parada 199", "199.", "1 9 9")
+    // 1. Digits: "parada 199", "199.", and "1 9 9" read digit by digit. Groups of several digits
+    //    are separate numbers ("la 199 a las 8" is stop 199), so only single digits are joined.
     const digitGroups = value.match(/\d+/g);
     if (digitGroups && digitGroups.length > 0) {
-        const joined = digitGroups.join('');
-        const n = parseInt(joined, 10);
+        const spelled = /^\D*\d(?:[\s,.-]+\d)+\D*$/.test(value) && digitGroups.every(g => g.length === 1);
+        const n = parseInt(spelled ? digitGroups.join('') : digitGroups[0], 10);
         if (!isNaN(n) && n > 0 && n < 100000) return n;
     }
 
@@ -88,6 +107,11 @@ export function parseStopNumber(raw: string | undefined | null): number | null {
         .replace(/[^a-z\s]/g, ' ')
         .split(/\s+/)
         .filter(Boolean);
+
+    const spelledEs = parseDigitByDigit(tokens, ES_UNITS, ES_FILLER);
+    if (spelledEs !== null) return spelledEs;
+    const spelledEn = parseDigitByDigit(tokens, EN_WORDS, EN_FILLER);
+    if (spelledEn !== null) return spelledEn;
 
     const es = parseSpanishWords(tokens);
     if (es !== null && es > 0) return es;

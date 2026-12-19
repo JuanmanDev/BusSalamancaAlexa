@@ -84,13 +84,13 @@ export class BusService {
         });
     }
 
-    public async fetchBusData(parada: number): Promise<string> {
+    public async fetchBusData(parada: number, timeoutMs = BusService.FETCH_TIMEOUT_MS): Promise<string> {
         const date = this.getCurrentDateTime();
         const xmlString = `<v:Envelope xmlns:i="http://www.w3.org/2001/XMLSchema-instance" xmlns:d="http://www.w3.org/2001/XMLSchema" xmlns:c="http://schemas.xmlsoap.org/soap/encoding/" xmlns:v="http://schemas.xmlsoap.org/soap/envelope/"><v:Header /><v:Body><GetStopMonitoring xmlns="http://tempuri.org/"><request><ServiceRequestInfo xmlns=""><n0:RequestTimestamp xmlns:n0="http://www.siri.org.uk/siri">${date}</n0:RequestTimestamp><n1:AccountId xmlns:n1="http://www.siri.org.uk/siri">siritest</n1:AccountId><n2:AccountKey xmlns:n2="http://www.siri.org.uk/siri">siritest</n2:AccountKey></ServiceRequestInfo><Request version="2.0" xmlns=""><n3:RequestTimestamp xmlns:n3="http://www.siri.org.uk/siri">${date}</n3:RequestTimestamp><n4:MonitoringRef  xmlns:n4="http://www.siri.org.uk/siri">${parada}</n4:MonitoringRef ></Request></request></GetStopMonitoring></v:Body></v:Envelope>`;
 
         console.log(`[BusService] Starting fetch for stop ${parada} at ${new Date().toISOString()}`);
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), BusService.FETCH_TIMEOUT_MS);
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
         try {
             const response = await fetch(BusService.SIRI_URL, {
@@ -138,13 +138,16 @@ export class BusService {
                     const lineRef = journey['LineRef'];
                     const call = journey['MonitoredCall'];
                     if (!call) return;
-                    const aimedArrivalTimeStr = call['AimedArrivalTime'];
+                    // The real-time estimate when SIRI gives one; the timetable otherwise.
+                    const aimedArrivalTimeStr = call['ExpectedArrivalTime'] || call['AimedArrivalTime'];
                     if (!lineRef || !aimedArrivalTimeStr) return;
 
                     const aimedArrivalTime = new Date(aimedArrivalTimeStr).getTime();
                     if (isNaN(aimedArrivalTime)) return;
 
-                    const diffInMinutes = Math.round((aimedArrivalTime - nowMadrid) / (1000 * 60));
+                    // Times with an offset are instants; bare ones are Madrid wall-clock time.
+                    const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/.test(String(aimedArrivalTimeStr));
+                    const diffInMinutes = Math.round((aimedArrivalTime - (hasOffset ? Date.now() : nowMadrid)) / (1000 * 60));
                     if (diffInMinutes >= 0) {
                         results.push({
                             line: parseInt(lineRef, 10),
@@ -184,9 +187,10 @@ export class BusService {
         };
     }
 
-    public async getStopInfo(parada: number): Promise<BusStopInfo | string> {
+    /** `timeoutMs` lets a caller with less time left (Alexa allows 8 s in all) cut the wait short. */
+    public async getStopInfo(parada: number, timeoutMs?: number): Promise<BusStopInfo | string> {
         try {
-            const xmlText = await this.fetchBusData(parada);
+            const xmlText = await this.fetchBusData(parada, timeoutMs);
             const parser = new DOMParser();
             const xmlDoc = parser.parseFromString(xmlText, "text/xml");
             const jsonResult: any = await this.xmlToJson(xmlDoc as unknown as string);

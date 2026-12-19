@@ -6,8 +6,10 @@ const IS_DEV = process.env.IS_DEV || '';
 const APL_TOKEN_CARD = "BusSalamancaToken";
 
 interface BusLineInfo {
-    line: number;
+    line: number | string;
     minutesRemaining: number;
+    /** What to show, as the voice says it ("7 min", "≈7 min", "5–9 min", "llegando"). */
+    when?: string;
 }
 
 export const APLUtils = {
@@ -119,7 +121,7 @@ export const APLUtils = {
                                                     },
                                                     {
                                                         "type": "Text",
-                                                        "text": (l.minutesRemaining < 2) ? "llegando" : `en ${l.minutesRemaining} minutos`,
+                                                        "text": l.when ?? ((l.minutesRemaining < 1) ? "llegando" : `en ${l.minutesRemaining} minutos`),
                                                         "alignSelf": "center",
                                                         "width": "55%",
                                                         "style": "customStatDescriptionStyle"

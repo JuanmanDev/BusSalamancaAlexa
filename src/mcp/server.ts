@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { BusLine, BusStop, StopArrival, WebApiClient, decodeEntities } from '../services/WebApiClient.js';
+import { closuresSentence, whenPhrase, whenShort } from '../utils/ArrivalSpeech.js';
 import { parseStopNumber } from '../utils/StopNumberParser.js';
 
 /**
@@ -30,6 +31,7 @@ const SERVER_INSTRUCTIONS = [
     'No inventes minutos, líneas ni paradas: di únicamente lo que devuelvan las herramientas.',
     'Si una herramienta dice que el servicio no responde, dilo así. No lo conviertas en "no hay autobuses".',
     'El número de parada es el que está impreso en el poste. Si la persona dice una calle o un nombre, busca la parada antes de consultar llegadas.',
+    'Di el campo summary tal cual: ya es corto. Si dice "unos" minutos o un rango, repítelo así; no lo conviertas en un minuto exacto.',
 ].join(' ');
 
 /** Live lookups. Safe to retry, nothing is changed, and the answer depends on the outside world. */
@@ -42,7 +44,7 @@ const READ_ONLY_LIVE: ToolAnnotations = {
 
 /** Long stop and line lists are useless to a model in full; these keep answers legible. */
 const MAX_STOP_MATCHES = 25;
-const MAX_ARRIVALS = 10;
+const MAX_ARRIVALS = 6;
 
 /**
  * Salamanca de Transportes answers 200 with nothing when it is unwell, so a tool that reported
@@ -61,11 +63,7 @@ function unavailable() {
     };
 }
 
-function whenPhrase(minutes: number): string {
-    if (minutes < 1) return 'está llegando';
-    if (minutes === 1) return 'llega en 1 minuto';
-    return `llega en ${minutes} minutos`;
-}
+
 
 /** One sentence Alexa can say. The line list stays in the text and in `arrivals`. */
 function arrivalSummary(stopNumber: string, stopName: string, arrivals: StopArrival[]): string {
@@ -75,10 +73,11 @@ function arrivalSummary(stopNumber: string, stopName: string, arrivals: StopArri
     }
     const bits = arrivals.slice(0, 3).map(a => {
         const dest = a.destination ? ` hacia ${a.destination}` : '';
-        return `la línea ${a.lineId}${dest} ${whenPhrase(a.minutesRemaining)}`;
+        return `la línea ${a.lineId}${dest} ${whenPhrase(a)}`;
     });
     const extra = arrivals.length > 3 ? ` Hay ${arrivals.length - 3} más.` : '';
-    return `En ${where}, ${bits.join('; ')}.${extra}`;
+    const closures = closuresSentence(arrivals.slice(0, 3));
+    return `En ${where}, ${bits.join('; ')}.${extra}${closures ? ` ${closures}` : ''}`;
 }
 
 /**
@@ -96,11 +95,24 @@ function normalise(text: string): string {
     return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 }
 
-function formatArrivalLine(a: { lineId: string; destination: string; minutesRemaining: number; isEstimate: boolean }): string {
-    const when = a.minutesRemaining < 1 ? 'llegando' : `${a.minutesRemaining} min`;
-    const towards = a.destination ? ` → ${a.destination}` : '';
-    const estimated = a.isEstimate ? ' (estimado)' : '';
-    return `Línea ${a.lineId}${towards}: ${when}${estimated}`;
+function formatArrivalLine(a: StopArrival): string {
+    const towards = a.destination ? `, hacia ${a.destination}` : '';
+    const estimated = a.isEstimate ? ', según horario' : '';
+    return `Línea ${a.lineId}${towards}: ${whenShort(a)}${estimated}.`;
+}
+
+/** Stops whose name contains what was said, for a request that named a street instead of a number. */
+function stopsNamed(stops: BusStop[], said: string): BusStop[] {
+    const needle = normalise(said).replace(/^(la |el )?(parada (de |del )?)?/, '').trim();
+    if (needle.length < 3) return [];
+    return stops.filter(s => normalise(s.name).includes(needle));
+}
+
+function notUnderstood() {
+    return {
+        content: [{ type: 'text' as const, text: 'No he entendido el número de parada. Dime el número que aparece en el poste, por ejemplo 199.' }],
+        isError: true as const,
+    };
 }
 
 function lineSummary(line: BusLine): string {
@@ -136,7 +148,8 @@ export function createMcpServer(api: WebApiClient): McpServer {
             description:
                 'Úsala cuando pregunten cuándo llega el autobús, cuánto falta, o los próximos buses '
                 + 'de una parada de Salamanca (España). Devuelve las líneas que van a pasar, el destino, '
-                + 'los minutos que faltan y un resumen en español para decir en voz alta. El número de '
+                + 'los minutos que faltan (un rango o "aproximado" cuando no es seguro al minuto: dilo así, '
+                + 'no un minuto exacto) y un resumen en español para decir en voz alta. El número de '
                 + 'parada es el del poste; acepta dígitos o palabras ("ciento noventa y nueve"). Si no '
                 + 'hay número, llama antes a search_stops. No la uses para listar líneas ni paradas.',
             annotations: READ_ONLY_LIVE,
@@ -153,20 +166,36 @@ export function createMcpServer(api: WebApiClient): McpServer {
                     lineId: z.string(),
                     lineName: z.string(),
                     destination: z.string(),
-                    minutesRemaining: z.number(),
+                    minutesRemaining: z.number().describe('Minutos que faltan, ya corregidos con el histórico'),
+                    minutesLow: z.number().nullable().describe('Si no es seguro al minuto: mínimo del rango'),
+                    minutesHigh: z.number().nullable().describe('Si no es seguro al minuto: máximo del rango'),
+                    approximate: z.boolean().describe('Decirlo como aproximado ("unos 7 minutos")'),
+                    closures: z.array(z.string()).describe('Calles cortadas hoy en su recorrido (datos abiertos del Ayuntamiento): puede haber desvíos'),
                     expectedArrivalTime: z.string(),
                     isEstimate: z.boolean(),
                 })),
             },
         },
         async ({ stopNumber }) => {
-            const parsed = parseStopNumber(String(stopNumber));
+            let parsed = parseStopNumber(String(stopNumber));
             if (parsed === null) {
-                const summary = 'No he entendido el número de parada. Dime el número que aparece en el poste, por ejemplo 199.';
-                return {
-                    content: [{ type: 'text' as const, text: summary }],
-                    isError: true as const,
-                };
+                // Alexa+ sometimes passes the street it heard ("plaza mayor") as the stop number.
+                // One stop by that name is as good as its number; several, and the person chooses.
+                let named: BusStop[] = [];
+                try {
+                    named = stopsNamed(await api.getStops(), String(stopNumber));
+                } catch { /* the catalogue is optional here */ }
+                if (named.length === 1) {
+                    parsed = Number(named[0].id);
+                } else if (named.length > 1) {
+                    const options = named.slice(0, 4).map(s => `la ${s.id}, ${s.name}`).join('; ');
+                    return {
+                        content: [{ type: 'text' as const, text: `Hay ${named.length} paradas con ese nombre: ${options}. ¿Cuál quieres?` }],
+                        isError: true as const,
+                    };
+                } else {
+                    return notUnderstood();
+                }
             }
 
             let arrivals, stopName;
@@ -179,17 +208,30 @@ export function createMcpServer(api: WebApiClient): McpServer {
                 return unavailableBecause('get_stop_arrivals', error);
             }
 
-            // No arrivals and no stop name is the service being silent, not the stop being quiet.
-            if (!arrivals.length && !stopName) return unavailable();
+            if (!arrivals.length && !stopName) {
+                // Not in the catalogue: a misheard number, not a quiet stop.
+                let known: boolean | null = null;
+                try {
+                    known = (await api.getStops()).some(s => String(s.id) === String(parsed));
+                } catch { /* unknown */ }
+                if (known === false) {
+                    return {
+                        content: [{ type: 'text' as const, text: `No existe la parada ${parsed} en los autobuses urbanos de Salamanca. El número está en el poste de la parada.` }],
+                        isError: true as const,
+                    };
+                }
+                // No arrivals and no stop name is the service being silent, not the stop being quiet.
+                if (known === null) return unavailable();
+            }
 
             const shown = arrivals.slice(0, MAX_ARRIVALS);
             const summary = arrivalSummary(String(parsed), stopName, shown);
-            const body = shown.length
-                ? shown.map(formatArrivalLine).join('\n')
-                : 'No hay autobuses previstos ahora mismo. Fuera del horario de servicio esto es normal.';
+            // The sentence to say comes first and alone; the detail follows for follow-up questions.
+            const content = [{ type: 'text' as const, text: summary }];
+            if (shown.length > 3) content.push({ type: 'text' as const, text: shown.map(formatArrivalLine).join('\n') });
 
             return {
-                content: [{ type: 'text', text: `${summary}\n${body}` }],
+                content,
                 structuredContent: {
                     serviceAvailable: true,
                     stopNumber: String(parsed),

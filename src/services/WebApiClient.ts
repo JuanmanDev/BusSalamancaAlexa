@@ -48,9 +48,24 @@ export interface StopArrival {
     lineId: string;
     lineName: string;
     destination: string;
+    /** From the web's arrival model: SIRI corrected with observed history (or SIRI as is). */
     minutesRemaining: number;
+    /** A range when the model is not sure to the minute; both null otherwise. */
+    minutesLow: number | null;
+    minutesHigh: number | null;
+    /** Say it as approximate. */
+    approximate: boolean;
+    /** Streets the city has closed today along this line's route: the bus may be diverted. */
+    closures: string[];
     expectedArrivalTime: string;
     isEstimate: boolean;
+}
+
+/** A failed call to the web app; `status` 503 means the web app knows SIRI is down. */
+export class WebApiError extends Error {
+    constructor(message: string, readonly status: number | null) {
+        super(message);
+    }
 }
 
 interface WebArrival {
@@ -59,6 +74,10 @@ interface WebArrival {
     destination?: string;
     expectedArrivalTime?: string;
     minutesRemaining?: number;
+    minutesLow?: number | null;
+    minutesHigh?: number | null;
+    approximate?: boolean;
+    closures?: { street?: string }[];
     isEstimate?: boolean;
 }
 
@@ -76,6 +95,7 @@ export function decodeEntities(text: string): string {
 class Cached<T> {
     private value?: T;
     private fetchedAt = 0;
+    private pending?: Promise<T>;
 
     constructor(private readonly load: () => Promise<T>, private readonly ttlMs: number) { }
 
@@ -83,10 +103,15 @@ class Cached<T> {
         if (this.value !== undefined && Date.now() - this.fetchedAt < this.ttlMs) {
             return this.value;
         }
-        const fresh = await this.load();
-        this.value = fresh;
-        this.fetchedAt = Date.now();
-        return fresh;
+        // Callers asking at the same moment share one request.
+        this.pending ??= this.load()
+            .then(fresh => {
+                this.value = fresh;
+                this.fetchedAt = Date.now();
+                return fresh;
+            })
+            .finally(() => { this.pending = undefined; });
+        return await this.pending;
     }
 
     /** The last value held, however old — used when a refresh fails but stale data still helps. */
@@ -100,7 +125,7 @@ export class WebApiClient {
     private readonly stops: Cached<BusStop[]>;
     private readonly lines: Cached<BusLine[]>;
 
-    constructor(baseUrl = process.env.WEB_API_URL) {
+    constructor(baseUrl = process.env.WEB_API_URL, private readonly timeoutMs = REQUEST_TIMEOUT_MS) {
         this.baseUrl = baseUrl?.replace(/\/+$/, '') || undefined;
         this.stops = new Cached(() => this.getJson<BusStop[]>('/api/bus/stops'), REFERENCE_TTL_MS);
         this.lines = new Cached(() => this.getJson<BusLine[]>('/api/bus/lines'), REFERENCE_TTL_MS);
@@ -111,12 +136,17 @@ export class WebApiClient {
     }
 
     private async getJson<T>(path: string): Promise<T> {
-        if (!this.baseUrl) throw new Error('WEB_API_URL is not set');
-        const response = await fetch(`${this.baseUrl}${path}`, {
-            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        });
+        if (!this.baseUrl) throw new WebApiError('WEB_API_URL is not set', null);
+        let response: Response;
+        try {
+            response = await fetch(`${this.baseUrl}${path}`, {
+                signal: AbortSignal.timeout(this.timeoutMs),
+            });
+        } catch (error) {
+            throw new WebApiError(`GET ${path} failed: ${(error as Error).message}`, null);
+        }
         if (!response.ok) {
-            throw new Error(`GET ${path} -> ${response.status}`);
+            throw new WebApiError(`GET ${path} -> ${response.status}`, response.status);
         }
         return await response.json() as T;
     }
@@ -152,6 +182,10 @@ export class WebApiClient {
                 lineName: decodeEntities(String(a.lineName || '')),
                 destination: decodeEntities(String(a.destination || '')),
                 minutesRemaining: a.minutesRemaining as number,
+                minutesLow: typeof a.minutesLow === 'number' ? a.minutesLow : null,
+                minutesHigh: typeof a.minutesHigh === 'number' ? a.minutesHigh : null,
+                approximate: Boolean(a.approximate),
+                closures: (Array.isArray(a.closures) ? a.closures : []).map(c => decodeEntities(String(c?.street || ''))).filter(Boolean),
                 expectedArrivalTime: String(a.expectedArrivalTime || ''),
                 isEstimate: Boolean(a.isEstimate),
             }));

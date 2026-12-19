@@ -128,6 +128,21 @@ now sends:
 * a Spanish `summary` in every result, which is the sentence Alexa says, plus the fields;
 * stop numbers accepted as digits or as spoken Spanish ("ciento noventa y nueve").
 
+Hardened after watching what an LLM orchestrator does with it:
+
+* the first content block is exactly the `summary`, short enough to be read aloud (the detail
+  block only appears with more than three buses), with no arrows or symbols;
+* minutes come from the web app's corrected arrival, the same one the website, the skill and the
+  widget show; an uncertain one is said as "unos 12 minutos" or "5 a 9 minutos", and the
+  instructions tell the model to repeat it like that instead of turning it into an exact minute;
+* a street closure on a bus's route (city open data) is said once at the end;
+* stop numbers also digit by digit ("uno nueve nueve", "1 9 9"), with filler words around them,
+  or as a street name: one match answers it, several ask which one;
+* a stop that does not exist gets "No existe la parada N", never "no hay autobuses";
+* fast: once the stop catalogue is cached (it is warmed at start), a call is one request to the
+  web app, with a 4 s timeout; if the web app cannot answer, the tool says the service is down
+  instead of guessing. (The classic skill also falls back to SIRI directly, within 6.5 s.)
+
 Public URL, no account linking (the timetable is public):
 
 ```
@@ -156,7 +171,19 @@ the existing-skill evaluation form.
 
 ## Testing locally
 
+Everything that does not need Amazon runs in process, against a fake web API and a fake SIRI
+(no server to start, no credentials, no network):
+
 ```bash
-VERIFY_SIGNATURE=false npm run dev      # terminal 1
-npm run test:local                       # terminal 2 – 13 request types incl. CanFulfillIntentRequest
+npm test   # skill (launch, intents with word/digit numbers, Alexa+ extra intents, CanFulfill),
+           # MCP tools, the HTTP app (Alexa endpoint, Action API, /mcp), number parser, phrasing
 ```
+
+Against a running server (`STORAGE=memory` skips the sqlite3 native module):
+
+```bash
+STORAGE=memory VERIFY_SIGNATURE=false WEB_API_URL=http://localhost:3000 npm run dev   # terminal 1
+TEST_URL=http://localhost:3000/ npm run test:local                                     # terminal 2, 15 cases
+```
+
+(`WEB_API_URL` points at a local `web/` server; without it the skill reads the public site.)

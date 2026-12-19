@@ -1,7 +1,8 @@
 import { BusService } from './BusService.js';
 import { DataStoreService } from './DataStoreService.js';
 import { IStorageService, WidgetDevice } from './StorageService.js';
-import { StopSnapshot, WebApiClient } from './WebApiClient.js';
+import { StopSnapshot } from './WebApiClient.js';
+import { sharedWebApi } from './ArrivalsService.js';
 import { createHash } from 'crypto';
 
 /**
@@ -15,9 +16,10 @@ import { createHash } from 'crypto';
  *
  * - SIRI is a third-party service and the only source of arrival times. Polling it once per
  *   device would multiply load by the number of installs, so a tick fetches each *distinct stop*
- *   once and shares the answer between everyone watching that stop. When WEB_API_URL is set
- *   the fetch goes through the web app's arrivals route, which already coalesces callers per
- *   stop, so the widget and everyone reading the site share one SIRI call instead of two.
+ *   once and shares the answer between everyone watching that stop. The fetch goes through the
+ *   web app's arrivals route (WEB_API_URL, else the public site), which already coalesces callers
+ *   per stop and applies the arrival model, so the widget shows the minutes the web and the skill
+ *   say, and everyone shares one SIRI call. SIRI directly is only the fallback.
  * - Buses do not run all night, and pushing "no arrivals" every 30 seconds until 6am spends
  *   SIRI calls and device wake-ups on nothing. Outside service hours the loop idles.
  */
@@ -76,7 +78,8 @@ function madridTimeLabel(): string {
 
 export class WidgetRefresher {
     private readonly busService = new BusService();
-    private readonly webApi = new WebApiClient();
+    /** The web app's API (WEB_API_URL, else the public site): the minutes the web and the skill say. */
+    private readonly webApi = sharedWebApi;
     private readonly intervalMs: number;
     private readonly activeHours: ActiveHours;
     private timer?: NodeJS.Timeout;
@@ -147,9 +150,8 @@ export class WidgetRefresher {
 
     /**
      * Prefers the web app's arrivals route, which shares one SIRI call per stop with the site and
-     * adds its interpolation of buses that briefly drop out of the feed. Falls back to calling
-     * SIRI directly, so the widget keeps working when the web container is down or WEB_API_URL is
-     * not set.
+     * gives the arrival model's minutes. Falls back to calling SIRI directly, so the widget keeps
+     * working when the web container is down.
      */
     private async fetchStop(stop: number): Promise<StopSnapshot | null> {
         if (this.webApi.isConfigured) {

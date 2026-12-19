@@ -74,6 +74,12 @@ networks:
     external: true
 ```
 
+Since the `mejora-radical` branch the skill reads every arrival from the web app, so the `alexa`
+service should get `WEB_API_URL=http://web:3000` (same docker network, no Traefik/TLS hop);
+without it, it reads the public site. The web's `/data` volume now also keeps the arrival model
+(`arrival-model.json`): keep it mounted or the learnt history starts over on every deploy. Other
+web switches (`ARRIVAL_FOLLOW_UP`, `TRAFFIC_CLOSURES`) are described in [web/README.md](web/README.md).
+
 The `nip.io` host resolves to the server IP without any DNS record, so the endpoint can be
 tested before `bus-alexa.juanman.tech` (an A record to the same IP) has propagated. Both get a
 real Let's Encrypt certificate, which is what Alexa requires.
@@ -110,4 +116,6 @@ You can verify the image locally before deploying:
    ```bash
    npm run test:local
    ```
-   13 request types (LaunchRequest, intents with word-number slots, CanFulfillIntentRequest, …) must answer HTTP 200.
+   15 cases (LaunchRequest, intents with word-number slots, CanFulfillIntentRequest, an Alexa+ sized
+   envelope, an oversized body, …) must pass. `npm test` covers the same and more in process,
+   without a server.

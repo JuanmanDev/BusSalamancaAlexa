@@ -1,13 +1,16 @@
 import { HandlerInput, RequestHandler, RequestInterceptor, ResponseInterceptor } from 'ask-sdk-core';
 import { Response, canfulfill } from 'ask-sdk-model';
 import * as Alexa from 'ask-sdk-core';
-import { BusService, SERVICE_UNAVAILABLE } from '../services/BusService.js';
+import { SERVICE_UNAVAILABLE } from '../services/BusService.js';
+import { arrivalsService } from '../services/ArrivalsService.js';
+import { arrivalsSentence, closuresSentence, whenShort } from '../utils/ArrivalSpeech.js';
 import { IStorageService } from '../services/StorageService.js';
 import { APLUtils } from '../utils/APLUtils.js';
 import { parseStopNumber } from '../utils/StopNumberParser.js';
 import { WIDGET_PACKAGE_ID } from '../services/WidgetRefresher.js';
 
-const busService = new BusService();
+/** At most this many buses are read out: a short answer Alexa can say in one breath. */
+const SPOKEN_ARRIVALS = 4;
 
 const CARD_IMAGE_SMALL = "https://m.media-amazon.com/images/I/41E21ldSofL.png";
 const CARD_IMAGE_LARGE = "https://bussalamanca.s3.eu-west-1.amazonaws.com/publicimages/BusSalamancaBackground.png";
@@ -204,7 +207,7 @@ export class Handlers {
 
             let addressText = '';
             try {
-                const stopName = await busService.getStopName(stopInfo);
+                const stopName = await arrivalsService.getStopName(Number(stopInfo));
                 if (stopName) addressText = ` Está en ${stopName}.`;
             } catch (err) {
                 console.error('Error fetching stop details:', err);
@@ -363,12 +366,22 @@ export class Handlers {
         }
     };
 
-    /** Any IntentRequest we don't know (e.g. a new built-in Alexa+ sends) → treat like fallback. */
+    /**
+     * Any IntentRequest we don't know (e.g. a new built-in Alexa+ sends). When it carries a stop
+     * number anyway ("number", "parada"...), the person asked about a stop: answer that. Otherwise
+     * treat it like fallback.
+     */
     public UnknownIntentHandler: RequestHandler = {
         canHandle: (handlerInput: HandlerInput): boolean =>
             Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest',
-        handle: (handlerInput: HandlerInput): Response => {
-            console.warn(`Unhandled intent: ${Alexa.getIntentName(handlerInput.requestEnvelope)}`);
+        handle: async (handlerInput: HandlerInput): Promise<Response> => {
+            const name = Alexa.getIntentName(handlerInput.requestEnvelope);
+            const n = this.getStopNumberFromAnySlot(handlerInput);
+            if (n !== null) {
+                console.warn(`Unhandled intent ${name} carried stop ${n}: answering it`);
+                return await this.returnInfoResponse(handlerInput, String(n));
+            }
+            console.warn(`Unhandled intent: ${name}`);
             return this.FallbackIntentHandler.handle(handlerInput) as Response;
         }
     };
@@ -462,6 +475,18 @@ export class Handlers {
         return parseStopNumber(resolved) ?? parseStopNumber(slot.value) ?? parseStopNumber((slot as any).slotValue?.value);
     }
 
+    /** A stop number in a slot whose name says it is one, for intents this model does not define. */
+    private getStopNumberFromAnySlot(handlerInput: HandlerInput): number | null {
+        const request = handlerInput.requestEnvelope.request;
+        if (request.type !== 'IntentRequest') return null;
+        for (const [slotName, slot] of Object.entries(request.intent.slots ?? {})) {
+            if (!/stop|parada|numero|número|number/i.test(slotName)) continue;
+            const n = parseStopNumber(slot.value) ?? parseStopNumber((slot as any).slotValue?.value);
+            if (n !== null) return n;
+        }
+        return null;
+    }
+
     private setPending(handlerInput: HandlerInput, action: PendingAction) {
         const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
         attrs.pendingAction = action;
@@ -489,7 +514,7 @@ export class Handlers {
 
         let addressText = '';
         try {
-            const stopName = await busService.getStopName(stopNumber);
+            const stopName = await arrivalsService.getStopName(stopNumber);
             if (stopName) addressText = ` (${stopName})`;
         } catch { /* best effort */ }
 
@@ -505,20 +530,11 @@ export class Handlers {
     private async returnInfoResponse(handlerInput: HandlerInput, stopInfo: string): Promise<Response> {
         try {
             console.debug('returnInfoResponse - stopInfo', stopInfo);
-            const data = await busService.getStopInfo(Number(stopInfo));
+            const report = await arrivalsService.getStopReport(Number(stopInfo));
 
-            if (typeof data === 'string') {
-                return handlerInput.responseBuilder
-                    .speak(data)
-                    .withStandardCard("Bus Salamanca - Parada " + stopInfo, data, CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
-                    .withShouldEndSession(true)
-                    .getResponse();
-            }
-
-            // SIRI answering with nothing at all — no arrivals and not even the stop's name —
-            // means the service is down, not that the street is quiet. Saying "no buses are
-            // due" to someone standing at a stop would send them home on bad information.
-            if (data.serviceAvailable === false) {
+            // SIRI down (or answering with nothing at all) is not "no buses are coming": saying
+            // that to someone standing at a stop would send them home on bad information.
+            if (!report.available) {
                 return APLUtils.cardForText(handlerInput, {
                     title: "Bus Salamanca - Servicio no disponible",
                     subtitle: "No se puede consultar",
@@ -528,11 +544,21 @@ export class Handlers {
                 });
             }
 
-            if (data.arrivalData.length === 0) {
+            if (report.arrivals.length === 0 && report.known === false) {
+                return APLUtils.cardForText(handlerInput, {
+                    title: "Bus Salamanca - Parada " + stopInfo,
+                    subtitle: "Parada desconocida",
+                    mainText: `No encuentro la parada ${stopInfo} en los autobuses urbanos de Salamanca. El número está en el poste de la parada.`,
+                    hint: "Prueba \"consulta la parada 199\".",
+                    endSession: true,
+                });
+            }
+
+            if (report.arrivals.length === 0) {
                 return APLUtils.cardForText(handlerInput, {
                     title: "Bus Salamanca - Parada " + stopInfo,
                     subtitle: "Sin autobuses previstos",
-                    mainText: `Ahora mismo no hay autobuses previstos para la parada ${stopInfo}${data.stopData.address ? ', ' + data.stopData.address : ''}.`,
+                    mainText: `Ahora mismo no hay autobuses previstos para la parada ${stopInfo}${report.stopName ? ', ' + report.stopName : ''}.`,
                     hint: "Prueba \"consulta la parada 199\".",
                     endSession: true,
                 });
@@ -540,17 +566,23 @@ export class Handlers {
 
             if (Alexa.getSupportedInterfaces(handlerInput.requestEnvelope)['Alexa.Presentation.APL']) {
                 handlerInput.responseBuilder.addDirective(
-                    APLUtils.createDirectivePayload(stopInfo, data.stopData.address, data.arrivalData)
+                    APLUtils.createDirectivePayload(stopInfo, report.stopName, report.arrivals.slice(0, 6).map(a => ({
+                        line: a.lineId,
+                        minutesRemaining: a.minutesRemaining,
+                        when: whenShort(a),
+                    })))
                 );
             }
 
-            const intro = data.stopData.address
-                ? `Parada ${stopInfo}, ${data.stopData.address}. `
+            const intro = report.stopName
+                ? `Parada ${stopInfo}, ${report.stopName}. `
                 : `Parada ${stopInfo}. `;
+            const spoken = report.arrivals.slice(0, SPOKEN_ARRIVALS);
+            const linesText = [arrivalsSentence(spoken, SPOKEN_ARRIVALS), closuresSentence(spoken)].filter(Boolean).join(' ');
 
             return handlerInput.responseBuilder
-                .speak(intro + data.linesText)
-                .withStandardCard("Bus Salamanca - Parada " + stopInfo, data.linesText, CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
+                .speak(intro + linesText)
+                .withStandardCard("Bus Salamanca - Parada " + stopInfo, linesText, CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
                 .withShouldEndSession(true)
                 .getResponse();
 

@@ -1,5 +1,9 @@
-import sqlite3 from 'sqlite3';
-import { Database } from 'sqlite3';
+import type { Database } from 'sqlite3';
+import { createRequire } from 'module';
+
+// sqlite3 is a native module. It is loaded when a SQLiteStorage is built, not when this file is
+// imported, so the tests and STORAGE=memory runs work where the binary was never compiled.
+const require = createRequire(import.meta.url);
 
 /** A device that has the widget installed, joined with the stop its owner saved. */
 export interface WidgetDevice {
@@ -26,6 +30,7 @@ export class SQLiteStorage implements IStorageService {
 
     constructor(dbPath?: string) {
         const path = dbPath || process.env.DATABASE_PATH || 'storage.db';
+        const sqlite3 = require('sqlite3') as typeof import('sqlite3');
         this.db = new sqlite3.Database(path, (err) => {
             if (err) {
                 console.error('[SQLiteStorage] Could not connect to database', err);
@@ -134,4 +139,52 @@ export class SQLiteStorage implements IStorageService {
             );
         });
     }
+}
+
+/**
+ * Keeps everything in memory: for the tests, and for a local run without the sqlite3 binary
+ * (STORAGE=memory). Saved stops are lost on restart, so never use it in production.
+ */
+export class MemoryStorage implements IStorageService {
+    private readonly stops = new Map<string, number>();
+    private readonly devices = new Map<string, { userId: string; packageId: string; lastPushHash?: string }>();
+
+    async getStop(userId: string): Promise<number | undefined> {
+        return this.stops.get(userId);
+    }
+
+    async saveStop(userId: string, stopNumber: number): Promise<void> {
+        this.stops.set(userId, stopNumber);
+    }
+
+    async addWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void> {
+        this.devices.set(deviceId, { userId, packageId });
+    }
+
+    async removeWidgetDevice(deviceId: string, packageId: string): Promise<void> {
+        if (this.devices.get(deviceId)?.packageId === packageId) this.devices.delete(deviceId);
+    }
+
+    async getWidgetDevices(): Promise<WidgetDevice[]> {
+        return [...this.devices].map(([deviceId, d]) => ({
+            deviceId,
+            userId: d.userId,
+            stopNumber: this.stops.get(d.userId),
+            lastPushHash: d.lastPushHash,
+        }));
+    }
+
+    async setWidgetPushHash(deviceId: string, hash: string): Promise<void> {
+        const device = this.devices.get(deviceId);
+        if (device) device.lastPushHash = hash;
+    }
+}
+
+/** SQLite unless STORAGE=memory (local runs without the native sqlite3 binary). */
+export function createStorage(): IStorageService {
+    if (process.env.STORAGE === 'memory') {
+        console.warn('[storage] STORAGE=memory: saved stops live in memory and are lost on restart. Local use only.');
+        return new MemoryStorage();
+    }
+    return new SQLiteStorage();
 }
