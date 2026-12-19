@@ -6,7 +6,7 @@
  * and the store manages all map logic, data fetching, and refresh intervals internally.
  */
 
-import type { BusStop, BusVehicle, BusArrival, RouteOption, BusLine } from '~/types/bus'
+import type { BusStop, BusVehicle, RouteOption, BusLine } from '~/types/bus'
 
 // ===== Centralized Padding Configuration (12-Factor: Config) =====
 // Single source of truth for all map padding values.
@@ -75,17 +75,6 @@ export interface MapPositionEvent {
 // Context types
 export type MapContext = 'home' | 'stop' | 'line' | 'map' | 'stops-list' | 'lines-list' | 'route'
 
-/**
- * Which of the two failures this is, as a translation key rather than a sentence: a 503 from
- * the arrivals route means Salamanca de Transportes cannot be reached at all, and telling
- * someone waiting at a stop that there are simply no buses would be worse than saying nothing.
- */
-function classifyArrivalsError(e: unknown): string {
-    const status = (e as { statusCode?: number; response?: { status?: number } })?.statusCode
-        ?? (e as { response?: { status?: number } })?.response?.status
-    return status === 503 ? 'service_unavailable' : 'load_failed'
-}
-
 export const useMapStore = defineStore('map', () => {
     // Default center: Salamanca Plaza Mayor
     const center = ref<[number, number]>([-5.6635, 40.9701])
@@ -106,12 +95,6 @@ export const useMapStore = defineStore('map', () => {
     const showVehicles = ref(true)
     const showRoutes = ref(true)
 
-    // Arrivals for stop context (exposed for stop page to read)
-    const arrivals = ref<BusArrival[]>([])
-    const previousArrivals = ref<BusArrival[]>([])
-    const arrivalsLoading = ref(false)
-    const arrivalsError = ref<string | null>(null)
-    const lastUpdated = ref<Date | null>(null)
 
     // Event triggered positioning
     const positionEvent = ref<MapPositionEvent | null>(null)
@@ -272,8 +255,6 @@ export const useMapStore = defineStore('map', () => {
     // ===== Context Management =====
     const currentContext = ref<MapContext | null>(null)
     const currentContextId = ref<string | null>(null)
-    let refreshInterval: ReturnType<typeof setInterval> | null = null
-    let vehicleInterval: ReturnType<typeof setInterval> | null = null
 
     // Track whether the general-view map animation has already played.
     // Prevents repeating the fly-to animation on every navigation between home/lines/stops.
@@ -281,33 +262,14 @@ export const useMapStore = defineStore('map', () => {
 
     // ===== Internal Helpers =====
 
-    function clearRefreshInterval() {
-        if (refreshInterval) {
-            clearInterval(refreshInterval)
-            refreshInterval = null
-        }
-    }
-
-    function clearVehicleInterval() {
-        if (vehicleInterval) {
-            clearInterval(vehicleInterval)
-            vehicleInterval = null
-        }
-    }
-
     function clearContext(keepVehicles = true) {
         console.log('[MapStore] Clearing context:', currentContext.value, 'keepVehicles:', keepVehicles)
-        clearRefreshInterval()
-        clearVehicleInterval()
+        stopVehicleUpdates()
         // Reset state
         if (!keepVehicles) {
             vehicles.value = []
             rawVehicles.value = [] // Also clear raw if we really want to clear
         }
-        arrivals.value = []
-        previousArrivals.value = []
-        arrivalsLoading.value = false
-        arrivalsError.value = null
         highlightStopId.value = null
         highlightLineId.value = null
         highlightVehicleId.value = null
@@ -603,7 +565,6 @@ export const useMapStore = defineStore('map', () => {
         rotation.value = 0
         pitch.value = 0
         rawVehicles.value = []
-        arrivals.value = []
         highlightStopId.value = null
         highlightLineId.value = null
         highlightVehicleId.value = null
@@ -622,8 +583,7 @@ export const useMapStore = defineStore('map', () => {
         showVehicles.value = true
         showRoutes.value = true
 
-        clearRefreshInterval()
-        clearVehicleInterval()
+        stopVehicleUpdates()
     }
 
     // Deprecated direct fitBounds - prefer updatePosition with multiple points
@@ -824,121 +784,9 @@ export const useMapStore = defineStore('map', () => {
             focusOnStop(stopInfo)
         }
 
-        // Fetch arrivals and extract vehicles
-        await fetchArrivalsForStop(stopId)
-
-
-        // Start auto-refresh for ARRIVALS (stop specific)
-        refreshInterval = setInterval(() => {
-            if (currentContext.value === 'stop' && currentContextId.value === stopId) {
-                fetchArrivalsForStop(stopId)
-            }
-        }, 10000)
-
+        // Arrivals are the page's own business (useStopArrivals); the map shows live vehicles.
         // Use global updates for VEHICLES (3s)
         startGlobalVehicleUpdates()
-    }
-
-    async function fetchArrivalsForStop(stopId: string) {
-        const busService = useBusService()
-
-        // Store previous arrivals before fetching new ones
-        if (arrivals.value.length > 0) {
-            previousArrivals.value = [...arrivals.value]
-        }
-
-        try {
-            arrivalsLoading.value = arrivals.value.length === 0
-            arrivalsError.value = null
-
-            const fetchedArrivals = await busService.fetchArrivals(stopId)
-
-            // Smart merging logic
-            let finalArrivals = [...fetchedArrivals]
-
-            if (previousArrivals.value.length > 0) {
-                const now = new Date()
-                const lastUpdate = lastUpdated.value || now
-                const elapsedMinutes = (now.getTime() - lastUpdate.getTime()) / 60000
-
-                // Check for missing buses that should still be there
-                previousArrivals.value.forEach(prev => {
-                    // Only consider if it had enough time remaining (> 2 mins)
-                    // If it was < 2 mins, it might have just arrived/passed
-                    if (prev.minutesRemaining > 2) {
-                        const isStillPresent = finalArrivals.some(curr =>
-                            curr.lineId === prev.lineId &&
-                            // Match by vehicleRef if available, or roughly by time (tolerance 2 mins)
-                            (curr.vehicleRef === prev.vehicleRef ||
-                                Math.abs(curr.expectedArrivalTime.getTime() - prev.expectedArrivalTime.getTime()) < 120000)
-                        )
-
-                        if (!isStillPresent) {
-                            // Bus disappeared but should be here -> add as estimate
-                            const adjustedMinutes = Math.max(0, Math.round(prev.minutesRemaining - elapsedMinutes))
-
-                            // Only add if it still hasn't "arrived" (min > 0)
-                            if (adjustedMinutes > 0) {
-                                finalArrivals.push({
-                                    ...prev,
-                                    minutesRemaining: adjustedMinutes,
-                                    isEstimate: true
-                                })
-                            }
-                        }
-                    }
-                })
-            }
-
-            // Sort by time
-            finalArrivals.sort((a, b) => a.minutesRemaining - b.minutesRemaining)
-
-            arrivals.value = finalArrivals
-
-            // Extract vehicles from arrivals
-            const arrivalVehicles = finalArrivals
-                .filter(a => a.location && a.vehicleRef && !a.isEstimate)
-                .map(a => ({
-                    id: a.vehicleRef!,
-                    lineId: a.lineId,
-                    lineName: a.lineName,
-                    latitude: a.location!.latitude,
-                    longitude: a.location!.longitude,
-                    destination: a.destination
-                }))
-
-            // vehicles.value = arrivalVehicles // DON'T OVERWRITE GLOBAL VEHICLES WITH PARTIAL ARRIVALS
-            lastUpdated.value = new Date()
-        } catch (e) {
-            console.error('Error fetching arrivals:', e)
-
-            // On error, try to use previous arrivals as estimates
-            if (previousArrivals.value.length > 0) {
-                const now = new Date()
-                const lastUpdate = lastUpdated.value || now
-                const elapsedMinutes = (now.getTime() - lastUpdate.getTime()) / 60000
-
-                const estimatedArrivals = previousArrivals.value.map(prev => {
-                    const adjustedMinutes = Math.max(0, Math.round(prev.minutesRemaining - elapsedMinutes))
-                    return {
-                        ...prev,
-                        minutesRemaining: adjustedMinutes,
-                        isEstimate: true
-                    }
-                }).filter(a => a.minutesRemaining > 0)
-
-                if (estimatedArrivals.length > 0) {
-                    arrivals.value = estimatedArrivals
-                    // Note: We don't update vehicles here to avoid showing stale positions
-                } else {
-                    arrivalsError.value = classifyArrivalsError(e)
-                }
-            } else {
-                arrivalsError.value = classifyArrivalsError(e)
-            }
-        } finally {
-            arrivalsLoading.value = false
-        }
     }
 
     /**
@@ -1065,62 +913,97 @@ export const useMapStore = defineStore('map', () => {
         }
     }
 
+    // ===== Live vehicles =====
+    // Positions are polled every VEHICLE_POLL_MS while the page is visible, and not at all while
+    // it is hidden. `vehiclesReceivedAt` is when the last good answer arrived: the map stops
+    // drawing buses once that is older than VEHICLES_STALE_MS, so a phone coming back from the
+    // background never shows where the buses were ten minutes ago as if they were there now.
+    const VEHICLE_POLL_MS = 3000
+    const vehiclesReceivedAt = ref<number | null>(null)
+    const vehiclesLoading = ref(false)
+    let vehiclePollTimer: ReturnType<typeof setTimeout> | null = null
+    let vehiclePolling = false
+    let vehicleRequestSeq = 0
+    let vehicleAppliedSeq = 0
+    let vehicleLifecycleBound = false
+
     async function updateVehiclesGlobal() {
         const busService = useBusService()
+        const mySeq = ++vehicleRequestSeq
+        vehiclesLoading.value = true
         try {
             const globalData = await busService.fetchVehicles()
+            // A slow answer from an earlier poll must not overwrite a newer one.
+            if (mySeq < vehicleAppliedSeq) return
+            vehicleAppliedSeq = mySeq
 
-            // Updates raw data always
             if (globalData.length > 0) {
                 rawVehicles.value = globalData
+                vehiclesReceivedAt.value = Date.now()
             }
-
-            // Context-aware update of DISPLAY vehicles
-            // If we are in 'map' context, we use the centralized filter logic
-            // If we are in 'home', 'line', 'stop', we want to show relevant vehicles.
-            // But now we want to support 'show all' even there, or at least 'show relevant'.
 
             if (currentContext.value === 'map') {
                 updateDisplay()
                 return
             }
 
-            // For other contexts, update display vehicles directly (if not null)
-            // But wait, if context is 'line', we might want to filter by line?
-            // Actually, BaseMap takes `vehicles` prop.
-            // Let's safe-guard: if context is 'home' or 'line' or 'stop', we update provided we have data.
-
             if (globalData.length > 0) {
                 vehicles.value = globalData
-
-                // Update followed vehicle if exists
                 if (selectedVehicle.value) {
                     updateFollowedVehicle(globalData)
                 }
-            } else if (vehicles.value.length > 0) {
-                console.warn('[MapStore] Received 0 vehicles, keeping stale data to prevent flickering')
             }
+            // An empty answer keeps the previous positions on screen only until they go stale.
         } catch (e) {
             console.error('Error updating vehicles:', e)
+        } finally {
+            if (mySeq === vehicleRequestSeq) vehiclesLoading.value = false
         }
     }
 
+    function scheduleVehiclePoll(delay = VEHICLE_POLL_MS) {
+        if (vehiclePollTimer) clearTimeout(vehiclePollTimer)
+        vehiclePollTimer = null
+        if (!vehiclePolling || !import.meta.client) return
+        vehiclePollTimer = setTimeout(async () => {
+            vehiclePollTimer = null
+            if (document.visibilityState === 'hidden') return // resumed by the lifecycle handler
+            await updateVehiclesGlobal()
+            scheduleVehiclePoll()
+        }, delay)
+    }
+
+    function bindVehicleLifecycle() {
+        if (vehicleLifecycleBound || !import.meta.client) return
+        vehicleLifecycleBound = true
+        useAppLifecycle().onResume(async () => {
+            if (!vehiclePolling) return
+            await updateVehiclesGlobal()
+            scheduleVehiclePoll()
+        })
+    }
+
     function startGlobalVehicleUpdates() {
-        clearVehicleInterval()
-        updateVehiclesGlobal() // Initial fetch
-        vehicleInterval = setInterval(() => {
-            updateVehiclesGlobal()
-        }, 3000)
+        if (!import.meta.client) return
+        bindVehicleLifecycle()
+        vehiclePolling = true
+        // Moving between pages restarts the poller; it only fetches at once if the last answer is old.
+        const age = vehiclesReceivedAt.value ? Date.now() - vehiclesReceivedAt.value : Infinity
+        if (age > VEHICLE_POLL_MS) {
+            updateVehiclesGlobal().finally(() => scheduleVehiclePoll())
+        } else {
+            scheduleVehiclePoll(VEHICLE_POLL_MS - age)
+        }
+    }
+
+    function stopVehicleUpdates() {
+        vehiclePolling = false
+        if (vehiclePollTimer) clearTimeout(vehiclePollTimer)
+        vehiclePollTimer = null
     }
 
     // Deprecated / Reused logic
-    async function updateVehiclesInternal(busService: any, lineId?: string, lineStops?: BusStop[]) {
-        // With global updates, we don't need context-specific internal updates for vehicles?
-        // Actually, line page context might want to filter?
-        // User said "show *all* vehicles ... active, ghost/transparent or highlighted".
-        // So we should fetch ALL vehicles even in Line page.
-        // And the VIEW (template) handles highlighting the line vehicles.
-        // So `updateVehiclesInternal` is obsolete, we use `updateVehiclesGlobal`.
+    async function updateVehiclesInternal(_busService: unknown, _lineId?: string, _lineStops?: BusStop[]) {
         await updateVehiclesGlobal()
     }
 
@@ -1163,16 +1046,6 @@ export const useMapStore = defineStore('map', () => {
         startGlobalVehicleUpdates()
     }
 
-
-    async function fetchAllVehicles(busService: ReturnType<typeof useBusService>) {
-        try {
-            const fetched = await busService.fetchVehicles()
-            vehicles.value = fetched
-            updateFollowedVehicle(fetched)
-        } catch (e) {
-            console.error('Error fetching vehicles:', e)
-        }
-    }
 
     /**
      * Stops list page context: Simple list, no map interaction
@@ -1419,10 +1292,8 @@ export const useMapStore = defineStore('map', () => {
         allStops,
         rawVehicles,
         vehicles,
-        arrivals,
-        arrivalsLoading,
-        arrivalsError,
-        lastUpdated,
+        vehiclesReceivedAt,
+        vehiclesLoading,
         highlightStopId,
         highlightLineId,
         highlightVehicleId,

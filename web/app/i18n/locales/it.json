@@ -43,7 +43,12 @@
     "no_arrivals": "Nessun arrivo previsto",
     "minutes": "min",
     "notify": "Notifica con avvisi",
-    "minutes_short": "min"
+    "minutes_short": "min",
+    "live": "In tempo reale",
+    "updating": "Aggiornamento…",
+    "updated_ago": "Aggiornato {age}",
+    "approx": "circa",
+    "no_recent_data": "Nessun dato recente per questa fermata."
   },
   "search_modal": {
     "lines": "Linee",
@@ -211,7 +216,9 @@
     "search_route": "Cerca percorso",
     "from_here": "Da qui",
     "to_here": "A qui",
-    "searching": "Ricerca..."
+    "searching": "Ricerca...",
+    "instruction_bus": "Autobus",
+    "instruction_walk": "A piedi"
   },
   "notifications": {
     "unsupported_browser": "Il tuo browser non supporta le notifiche native.",

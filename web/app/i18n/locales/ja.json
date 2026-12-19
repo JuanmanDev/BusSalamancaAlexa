@@ -43,7 +43,12 @@
     "no_arrivals": "到着予定はありません",
     "minutes": "分",
     "notify": "通知でアラート",
-    "minutes_short": "分"
+    "minutes_short": "分",
+    "live": "リアルタイム",
+    "updating": "更新中…",
+    "updated_ago": "{age}に更新",
+    "approx": "約",
+    "no_recent_data": "この停留所の最新データがありません。"
   },
   "search_modal": {
     "lines": "路線",
@@ -211,7 +216,9 @@
     "search_route": "ルートを検索",
     "from_here": "ここから",
     "to_here": "ここへ",
-    "searching": "検索中..."
+    "searching": "検索中...",
+    "instruction_bus": "バス",
+    "instruction_walk": "徒歩"
   },
   "notifications": {
     "unsupported_browser": "お使いのブラウザはネイティブ通知をサポートしていません。",

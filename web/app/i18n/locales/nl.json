@@ -43,7 +43,12 @@
     "no_arrivals": "Geen geplande aankomsten",
     "minutes": "min",
     "notify": "Meldingen ontvangen",
-    "minutes_short": "min"
+    "minutes_short": "min",
+    "live": "Live",
+    "updating": "Bijwerken…",
+    "updated_ago": "Bijgewerkt {age}",
+    "approx": "ca.",
+    "no_recent_data": "Geen recente gegevens voor deze halte."
   },
   "search_modal": {
     "lines": "Lijnen",
@@ -211,7 +216,9 @@
     "search_route": "Route zoeken",
     "from_here": "Vanaf hier",
     "to_here": "Naar hier",
-    "searching": "Zoeken..."
+    "searching": "Zoeken...",
+    "instruction_bus": "Bus",
+    "instruction_walk": "Lopen"
   },
   "notifications": {
     "unsupported_browser": "Je browser ondersteunt geen eigen meldingen.",

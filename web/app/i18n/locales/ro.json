@@ -43,7 +43,12 @@
     "no_arrivals": "Nu există sosiri planificate",
     "minutes": "min",
     "notify": "Notificați prin alerte",
-    "minutes_short": "min"
+    "minutes_short": "min",
+    "live": "În timp real",
+    "updating": "Se actualizează…",
+    "updated_ago": "Actualizat {age}",
+    "approx": "aprox.",
+    "no_recent_data": "Nu există date recente pentru această stație."
   },
   "search_modal": {
     "lines": "Linii",
@@ -211,7 +216,9 @@
     "search_route": "Caută ruta",
     "from_here": "De aici",
     "to_here": "Până aici",
-    "searching": "Căutare..."
+    "searching": "Căutare...",
+    "instruction_bus": "Autobuz",
+    "instruction_walk": "Pe jos"
   },
   "notifications": {
     "unsupported_browser": "Browser-ul tău nu suportă notificări native.",

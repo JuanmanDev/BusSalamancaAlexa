@@ -43,7 +43,12 @@
     "no_arrivals": "No arrivals scheduled",
     "minutes": "min",
     "notify": "Notify with alerts",
-    "minutes_short": "min"
+    "minutes_short": "min",
+    "live": "Live",
+    "updating": "Updating…",
+    "updated_ago": "Updated {age}",
+    "approx": "approx.",
+    "no_recent_data": "No recent data for this stop."
   },
   "search_modal": {
     "lines": "Lines",
@@ -98,9 +103,7 @@
     "arrival": "Arrival",
     "from_to": "From {from} to {to}",
     "transfers": "transfers",
-    "calculating": "Calculating the best route...",
-    "from": "From",
-    "to_stop": "to"
+    "calculating": "Calculating the best route..."
   },
   "line_detail": {
     "loading": "Loading line...",

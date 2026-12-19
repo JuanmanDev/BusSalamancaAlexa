@@ -43,7 +43,12 @@
     "no_arrivals": "No hay llegadas previstas",
     "minutes": "min",
     "notify": "Avisar con notificaciones",
-    "minutes_short": "min"
+    "minutes_short": "min",
+    "live": "En directo",
+    "updating": "Actualizando…",
+    "updated_ago": "Actualizado {age}",
+    "approx": "aprox.",
+    "no_recent_data": "No hay datos recientes de esta parada."
   },
   "search_modal": {
     "lines": "Líneas",
@@ -98,9 +103,7 @@
     "arrival": "Llegada",
     "from_to": "Desde {from} hasta {to}",
     "transfers": "trasbordos",
-    "calculating": "Calculando la mejor ruta...",
-    "from": "Desde",
-    "to_stop": "hasta"
+    "calculating": "Calculando la mejor ruta..."
   },
   "line_detail": {
     "loading": "Cargando línea...",

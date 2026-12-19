@@ -120,8 +120,8 @@ export default defineCachedEventHandler(async (event) => {
                     geomPoints.push(...task.points)
                 }
 
-                if (!allGeometry[task.lineId]) allGeometry[task.lineId] = []
-                allGeometry[task.lineId].push({
+                const lineGeometry = allGeometry[task.lineId] ??= []
+                lineGeometry.push({
                     id: task.dirId,
                     color: '', // Will be assigned by client
                     points: geomPoints

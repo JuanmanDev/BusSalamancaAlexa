@@ -49,12 +49,9 @@ useHead({
   }],
 })
 
-// Arrivals from store (managed by context)
-const arrivals = computed(() => mapStore.arrivals)
-const loading = computed(() => mapStore.arrivalsLoading)
-const isRefreshing = computed(() => mapStore.arrivalsLoading && mapStore.arrivals.length > 0)
-const error = computed(() => mapStore.arrivalsError)
-const lastUpdated = computed(() => mapStore.lastUpdated)
+// Live arrivals: subscribed while this page is mounted, polled while it is visible, refreshed as
+// soon as it comes back from the background.
+const { view: arrivalsView, refresh: refreshArrivals } = useStopArrivals(stopId)
 
 // Set map context on mount
 onMounted(async () => {
@@ -81,20 +78,6 @@ function toggleFavorite() {
   if (stopInfo.value) {
     storage.toggleFavorite('stop', stopId.value, stopInfo.value.name)
   }
-}
-
-function formatLastUpdated(): string {
-  if (!lastUpdated.value) return ''
-  return new Intl.DateTimeFormat('es-ES', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(lastUpdated.value)
-}
-
-// Manual refresh
-async function refreshArrivals() {
-  await mapStore.setContextToStopPage(stopId.value)
 }
 
 // Open in external maps
@@ -163,50 +146,28 @@ function openInAppleMaps() {
         </div>
       </div>
 
-      <!-- Error -->
-      <div 
-        v-if="error"
-        class="glass-card p-4 border-l-4 border-red-500"
-      >
-        <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
-          <UIcon name="i-lucide-alert-circle" class="w-5 h-5 shrink-0" />
-          <span class="flex-1">{{ $t(`errors.${error}`) }}</span>
-          <UButton size="sm" variant="ghost" @click="refreshArrivals">
-            {{ $t('stop_detail.error_retry') }}
-          </UButton>
-        </div>
-      </div>
-
       <!-- Arrivals -->
       <div class="glass-card p-5">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ $t('stop_detail.next_arrivals') }}
-          </h2>
-
-          <div class="flex items-center gap-2">
-            <UButton
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-refresh-cw"
-              :loading="loading || isRefreshing"
-              v-track-click="{ id: 'stop_detail_refresh', data: { stopId: stopId } }"
-              @click="refreshArrivals"
-            >
-              {{ $t('stop_detail.refresh') }}
-            </UButton>
+        <div class="flex items-center justify-between mb-4 gap-2">
+          <div class="min-w-0">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+              {{ $t('stop_detail.next_arrivals') }}
+            </h2>
+            <ArrivalsFreshness :view="arrivalsView" />
           </div>
+
+          <UButton
+            variant="ghost"
+            size="sm"
+            icon="i-lucide-refresh-cw"
+            :loading="arrivalsView.loading || arrivalsView.refreshing"
+            v-track-click="{ id: 'stop_detail_refresh', data: { stopId: stopId } }"
+            @click="refreshArrivals"
+          >
+            {{ $t('stop_detail.refresh') }}
+          </UButton>
         </div>
-        <BusArrivals
-          :arrivals="arrivals"
-          :loading="loading"
-        />
-        
-        <span v-if="lastUpdated" class="flex items-center justify-center gap-1">
-          <span class="text-xs text-gray-500 mt-2" v-if="lastUpdated">
-             {{ $t('stop_detail.last_updated') }} {{ formatLastUpdated() }}
-          </span>
-        </span>
+        <BusArrivals :view="arrivalsView" :stop-id="stopId" @retry="refreshArrivals" />
       </div>
 
       <!-- Actions -->

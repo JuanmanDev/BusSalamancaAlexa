@@ -4,7 +4,6 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import maplibregl from 'maplibre-gl'
 import type { BusStop, BusVehicle, BusLine } from '~/types/bus'
 import { getLineColor, getLineColorHex } from '~/utils/bus'
-import { useNow } from '@vueuse/core'
 
 // ===== Map Configuration =====
 const MAP_CONFIG = {
@@ -52,6 +51,7 @@ const geolocation = useGeolocation()
 const mapStore = useMapStore()
 const router = useRouter()
 const localePath = useLocalePath()
+const { locale } = useI18n()
 
 // Map styles
 const LIGHT_STYLE = 'https://tiles.openfreemap.org/styles/bright'
@@ -108,23 +108,30 @@ function getVehicleState(vehicle: BusVehicle): 'highlighted' | 'dimmed' | 'norma
 }
 
 
-// ===== Vehicle Staleness Monitoring =====
-const now = useNow({ interval: 1000 })
-const selectedVehicleAge = computed(() => mapStore.selectedVehicle?.timestamp ? now.value.getTime() - mapStore.selectedVehicle.timestamp : 0)
-const isSelectedVehicleStale = computed(() => selectedVehicleAge.value > 30000)
+// ===== Vehicle Staleness =====
+// One app-wide clock (paused while the page is hidden) instead of a timer per map.
+const { now: nowMs } = useAppLifecycle()
+const now = computed(() => new Date(nowMs.value))
+// Positions older than this are not drawn: a bus shown where it was a while ago is a lie.
+const VEHICLES_STALE_MS = 30_000
+const VEHICLE_MAX_AGE_MS = 2 * 60_000
+const selectedVehicleAge = computed(() => mapStore.selectedVehicle?.timestamp ? nowMs.value - mapStore.selectedVehicle.timestamp : 0)
+const isSelectedVehicleStale = computed(() => selectedVehicleAge.value > VEHICLES_STALE_MS)
 const lastUpdateFormatted = computed(() => {
   if (!mapStore.selectedVehicle?.timestamp) return ''
   const date = new Date(mapStore.selectedVehicle.timestamp)
-  return date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+})
+
+const vehiclesAreFresh = computed(() => {
+  const receivedAt = mapStore.vehiclesReceivedAt
+  return receivedAt !== null && nowMs.value - receivedAt < VEHICLES_STALE_MS
 })
 
 const activeVehicles = computed(() => {
-  if (!props.vehicles) return []
-  const current = now.value.getTime()
-  return props.vehicles.filter(v => {
-    if (!v.timestamp) return true
-    return (current - v.timestamp) <= 600000 // 10 minutes in ms
-  })
+  if (!props.vehicles || !vehiclesAreFresh.value) return []
+  const current = nowMs.value
+  return props.vehicles.filter(v => !v.timestamp || current - v.timestamp <= VEHICLE_MAX_AGE_MS)
 })
 
 const formattedLineName = computed(() => {
@@ -140,29 +147,13 @@ const selectedStopData = computed(() => {
   return props.stops.find(s => s.id === mapStore.highlightStopId)
 })
 
-const stopArrivals = ref<any[]>([])
-
-watch(selectedStopData, async (stop) => {
-  if (stop) {
-    const busService = useBusService()
-    stopArrivals.value = await busService.fetchArrivals(stop.id)
-  } else {
-    stopArrivals.value = []
-  }
-}, { immediate: true })
+// Same live source as the stop page: refreshed while shown, never a one-off fetch left to age.
+const { view: selectedStopArrivals } = useStopArrivals(() => selectedStopData.value?.id)
 
 function getNextArrivalMinutes(lineId: string): number | null {
-  const lineArrivals = stopArrivals.value.filter((a: any) => a.lineId === lineId)
-  if (lineArrivals.length === 0) return null
-  
-  const minArrival = Math.min(...lineArrivals.map((a: any) => a.minutesRemaining))
-  if (minArrival <= 30) {
-    return minArrival
-  }
-  return null
+  const next = selectedStopArrivals.value.arrivals.find(a => a.lineId === lineId)
+  return next && next.minutes <= 30 ? next.minutes : null
 }
-
-
 
 // Discrete Zoom Scale (CSS custom property — avoids classes on root div)
 const zoomScale = computed(() => {

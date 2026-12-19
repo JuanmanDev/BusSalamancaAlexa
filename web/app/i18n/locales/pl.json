@@ -43,7 +43,12 @@
     "no_arrivals": "Brak zaplanowanych przyjazdów",
     "minutes": "min",
     "notify": "Powiadomienia",
-    "minutes_short": "min"
+    "minutes_short": "min",
+    "live": "Na żywo",
+    "updating": "Aktualizowanie…",
+    "updated_ago": "Zaktualizowano {age}",
+    "approx": "ok.",
+    "no_recent_data": "Brak aktualnych danych dla tego przystanku."
   },
   "search_modal": {
     "lines": "Linie",
@@ -211,7 +216,9 @@
     "search_route": "Szukaj trasy",
     "from_here": "Stąd",
     "to_here": "Dotąd",
-    "searching": "Szukanie..."
+    "searching": "Szukanie...",
+    "instruction_bus": "Autobus",
+    "instruction_walk": "Pieszo"
   },
   "notifications": {
     "unsupported_browser": "Twoja przeglądarka nie obsługuje natywnych powiadomień.",

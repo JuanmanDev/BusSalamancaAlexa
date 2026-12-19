@@ -43,7 +43,12 @@
     "no_arrivals": "لا توجد وصولات مجدولة",
     "minutes": "دقيقة",
     "notify": "الإشعار باستخدام التنبيهات",
-    "minutes_short": "يق"
+    "minutes_short": "يق",
+    "live": "مباشر",
+    "updating": "جارٍ التحديث…",
+    "updated_ago": "آخر تحديث {age}",
+    "approx": "تقريبًا",
+    "no_recent_data": "لا توجد بيانات حديثة لهذه المحطة."
   },
   "search_modal": {
     "lines": "الخطوط",
@@ -211,7 +216,9 @@
     "search_route": "البحث عن مسار",
     "from_here": "من هنا",
     "to_here": "إلى هنا",
-    "searching": "جارٍ البحث..."
+    "searching": "جارٍ البحث...",
+    "instruction_bus": "حافلة",
+    "instruction_walk": "المشي"
   },
   "notifications": {
     "unsupported_browser": "متصفحك لا يدعم الإشعارات الأصلية.",

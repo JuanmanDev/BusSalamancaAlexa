@@ -112,7 +112,7 @@ const lineVehicles = computed(() =>
   mapStore.vehicles.filter((v: any) => v.lineId === lineId.value)
 )
 
-const isRefreshing = computed(() => mapStore.arrivalsLoading)
+const isRefreshing = computed(() => mapStore.vehiclesLoading)
 
 // Set map context on mount
 onMounted(async () => {

@@ -43,7 +43,12 @@
     "no_arrivals": "没有预计到达计划",
     "minutes": "分钟",
     "notify": "添加行程提醒",
-    "minutes_short": "分钟"
+    "minutes_short": "分钟",
+    "live": "实时",
+    "updating": "正在更新…",
+    "updated_ago": "{age}更新",
+    "approx": "约",
+    "no_recent_data": "该站点暂无最新数据。"
   },
   "search_modal": {
     "lines": "线路",
@@ -211,7 +216,9 @@
     "search_route": "搜索路线",
     "from_here": "从这里出发",
     "to_here": "到达这里",
-    "searching": "搜索中..."
+    "searching": "搜索中...",
+    "instruction_bus": "公交",
+    "instruction_walk": "步行"
   },
   "notifications": {
     "unsupported_browser": "您的浏览器不支持原生通知。",

@@ -241,7 +241,7 @@ function formatDistance(meters: number) {
                                     </p>
                                     <p class="text-xs text-gray-500">
                                         {{ segment.duration.toFixed(0) }} min · {{ formatDistance(segment.distance) }}
-                                        <span v-if="segment.type === 'bus'">· {{ $t('route_results.from') }} {{ segment.from.name }} {{ $t('route_results.to_stop') }} {{ segment.to.name }}</span>
+                                        <span v-if="segment.type === 'bus'">· {{ $t('route_results.from_to', { from: segment.from.name, to: segment.to.name }) }}</span>
                                     </p>
                                 </div>
                             </div>

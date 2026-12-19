@@ -107,10 +107,56 @@ se cierra (código + comprobación) antes de abrir el siguiente.
 
 | Punto | Estado |
 |---|---|
-| 1. Datos viejos | pendiente |
+| 1. Datos viejos | **cerrado** |
 | 2. Mapa: encuadre y orden | pendiente |
 | 3. Home móvil | pendiente |
 | 4. Mismo mapa, capas | pendiente |
 | 5. Llegadas más reales | pendiente |
 | 6. Alexa+ | pendiente |
 | 7. Rendimiento y errores | pendiente |
+
+## Resultado
+
+### 1. Datos viejos al volver — cerrado
+
+Qué cambió:
+- `composables/useAppLifecycle.ts` (+ `plugins/lifecycle.client.ts`): escucha `visibilitychange`,
+  `pageshow` con `persisted` (bfcache), `focus`/`blur`, `online`, `freeze`/`resume` (Page Lifecycle
+  de Chrome/Android) y un latido que detecta que los temporizadores estuvieron parados. Los agrupa
+  en un único "resume" con el tiempo fuera. Da además un reloj único (`now`, 1 s) que se para con
+  la página oculta.
+- `server/utils/stopArrivals.ts`: una sola función de llegadas por parada para todas las rutas
+  (caché de 8 s compartida, peticiones en vuelo compartidas, respaldo de como mucho 5 min si SIRI
+  falla) con `observedAt` = cuándo se leyó de SIRI. `presentArrivals()` recalcula los minutos en
+  el momento de responder y quita los autobuses que ya pasaron.
+- `GET /api/bus/arrivals?stops=41,103`: llegadas de varias paradas en una petición, cada una con
+  su `observedAt` (o su error), y `serverTime` para corregir el reloj del móvil. La ruta de una
+  parada sigue igual (array) y añade `X-Observed-At`. Llegadas y posiciones van con `no-store`.
+- `stores/arrivals.ts`: un sondeo para todas las paradas en pantalla (12 s, solo con la página
+  visible), número de petición para descartar respuestas fuera de orden, `AbortController` para
+  tirar lo que estaba en vuelo al volver, y petición inmediata en cada "resume".
+- `utils/liveArrivals.ts`: los minutos se calculan cada segundo desde la hora prevista y la hora del
+  servidor; no se guarda ningún "faltan N min". Edad < 45 s: "En directo". 45 s – 3 min: se
+  muestra con "Actualizado hace X" en ámbar y los números atenuados. ≥ 3 min: no se muestran
+  minutos; se dice "No hay datos recientes de esta parada" con botón de reintentar.
+- Se quitó del store del mapa la mezcla de llegadas en el cliente que restaba minutos a datos viejos
+  y los mostraba como estimación, y el intervalo de 10 s que seguía vivo en segundo plano.
+- Posiciones de autobuses: sondeo de 3 s que se para con la página oculta y pide al volver;
+  respuestas fuera de orden descartadas; si la última posición buena tiene más de 30 s no se
+  dibuja ningún autobús (antes, 10 minutos).
+- La tarjeta de parada del mapa usa la misma suscripción en vivo (antes pedía una vez y no
+  refrescaba nunca).
+- Textos nuevos en los 13 idiomas: `arrivals.live`, `arrivals.updating`, `arrivals.updated_ago`,
+  `arrivals.approx`, `arrivals.no_recent_data`. La edad se formatea con `Intl.RelativeTimeFormat`
+  en el idioma de la página.
+
+Cómo se comprobó (Chromium headless contra el build de producción, datos reales de SIRI):
+- 9/9: carga en directo; con la página oculta no hay peticiones en 14 s; al volver
+  (`visibilitychange`) hay petición en ~75 ms; igual con `pageshow persisted` y con
+  `freeze`/`resume`; un dato de 2 min se muestra como "Actualizado hace 2 min" y nunca como
+  "En directo"; uno de 4 min no enseña minutos; con SIRI caído se explica el fallo en vez de decir
+  "no hay llegadas".
+- 5/5 en el mapa: sondeo de posiciones solo con la página visible, petición inmediata al volver, y
+  sin posiciones nuevas durante más de 30 s no queda ningún autobús dibujado.
+- Límite: Chromium headless no congela una página visible por CDP, así que `freeze`/`resume` se
+  probaron despachando los eventos, no con un Android real.

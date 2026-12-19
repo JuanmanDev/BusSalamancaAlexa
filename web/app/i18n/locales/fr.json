@@ -43,7 +43,12 @@
     "no_arrivals": "Aucune arrivée prévue",
     "minutes": "min",
     "notify": "Notifier avec des alertes",
-    "minutes_short": "min"
+    "minutes_short": "min",
+    "live": "En direct",
+    "updating": "Mise à jour…",
+    "updated_ago": "Mis à jour {age}",
+    "approx": "env.",
+    "no_recent_data": "Aucune donnée récente pour cet arrêt."
   },
   "search_modal": {
     "lines": "Lignes",
@@ -211,7 +216,9 @@
     "search_route": "Rechercher l'itinéraire",
     "from_here": "D'ici",
     "to_here": "Vers ici",
-    "searching": "Recherche..."
+    "searching": "Recherche...",
+    "instruction_bus": "Bus",
+    "instruction_walk": "À pied"
   },
   "notifications": {
     "unsupported_browser": "Votre navigateur ne prend pas en charge les notifications natives.",

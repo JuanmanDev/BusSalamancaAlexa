@@ -43,7 +43,12 @@
     "no_arrivals": "예정된 도착 없음",
     "minutes": "분",
     "notify": "알림 받기",
-    "minutes_short": "분"
+    "minutes_short": "분",
+    "live": "실시간",
+    "updating": "업데이트 중…",
+    "updated_ago": "{age} 업데이트됨",
+    "approx": "약",
+    "no_recent_data": "이 정류장의 최신 정보가 없습니다."
   },
   "search_modal": {
     "lines": "노선",
@@ -211,7 +216,9 @@
     "search_route": "경로 검색",
     "from_here": "여기서 출발",
     "to_here": "여기로 도착",
-    "searching": "검색 중..."
+    "searching": "검색 중...",
+    "instruction_bus": "버스",
+    "instruction_walk": "도보"
   },
   "notifications": {
     "unsupported_browser": "브라우저가 기본 알림을 지원하지 않습니다.",
