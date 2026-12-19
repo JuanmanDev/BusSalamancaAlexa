@@ -442,12 +442,23 @@ watch(
 )
 
 // ===== Map Events =====
+/**
+ * Bound through the component, which attaches it as soon as the map exists: attached on `load`,
+ * it came after the first tiles had already asked for the style's missing POI icons, and each one
+ * logged a warning.
+ */
+function onStyleImageMissing(e: { map: MlMap, event: { id: string } }) {
+  handleMissingImage(e.map, e.event.id)
+}
+
 function onMapLoad() {
   const m = currentMap()
   if (!m) return
 
   mapStore.mapInstance = markRaw(m)
   emit('mapReady', m)
+  // Read by the headless checks in tests/e2e (framing, layer order). Harmless: the same map is
+  // reachable from the devtools anyway.
   ;(window as any).__busMap = m
 
   // 3D buildings cost GPU time and add nothing to a bus map.
@@ -455,7 +466,6 @@ function onMapLoad() {
     if (layer.type === 'fill-extrusion') m.setLayoutProperty(layer.id, 'visibility', 'none')
   }
 
-  m.on('styleimagemissing', (e: { id: string }) => handleMissingImage(m, e.id))
   installLayers(m)
   // Switching light/dark replaces the style and with it every source and layer we added.
   m.on('styledata', () => {
@@ -578,6 +588,7 @@ defineExpose({
       width="100%"
       height="100%"
       @map:load="onMapLoad"
+      @map:styleimagemissing="onStyleImageMissing"
     >
       <MglAttributionControl v-if="showControls && interactive" position="bottom-left" :compact="true" />
     </MglMap>

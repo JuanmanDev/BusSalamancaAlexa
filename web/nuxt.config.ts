@@ -111,34 +111,45 @@ export default defineNuxtConfig({
     },
     workbox: {
       globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
+      // Pages are rendered on the server, so there is no precached "/" to fall back to. The default
+      // fallback route threw while the worker started (non-precached-url), and that stopped every
+      // route registered after it: none of the runtime caching below was ever active.
+      navigateFallback: null,
+      // Workbox tests a RegExp against the full URL (https://…), so the old `^\/api\/…` patterns
+      // never matched, and the map's tiles come from openfreemap, not openstreetmap.org: none of
+      // these rules ever applied. Functions on the parsed URL say exactly what is meant. Live data
+      // (arrivals, vehicle positions) is deliberately absent: it must always come from the network.
       runtimeCaching: [
         {
-          urlPattern: /^\/api\/bus\/stops.*/i,
-          handler: 'CacheFirst',
+          // Stop and line catalogues: shown at once from the cache, refreshed behind.
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && (url.pathname === '/api/bus/stops' || url.pathname === '/api/bus/lines'),
+          handler: 'StaleWhileRevalidate',
           options: {
-            cacheName: 'api-stops-cache',
-            expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 * 7 }, // 1 week
-            cacheableResponse: { statuses: [0, 200] }
-          }
+            cacheName: 'api-catalogue',
+            expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 7 },
+            cacheableResponse: { statuses: [200] },
+          },
         },
         {
-          urlPattern: /^\/api\/bus\/lines.*/i,
-          handler: 'CacheFirst',
+          // Map styles and the tile index: they point at the current tile build, so refresh them.
+          urlPattern: ({ url }) => url.hostname === 'tiles.openfreemap.org' && (url.pathname.startsWith('/styles/') || url.pathname === '/planet'),
+          handler: 'StaleWhileRevalidate',
           options: {
-            cacheName: 'api-lines-cache',
-            expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 * 7 },
-            cacheableResponse: { statuses: [0, 200] }
-          }
+            cacheName: 'map-style',
+            expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 7 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
         },
         {
-          urlPattern: /^https:\/\/.*\.tile\.openstreetmap\.org\/.*/i,
+          // Tiles (versioned paths), fonts and sprites never change under the same URL.
+          urlPattern: ({ url }) => url.hostname === 'tiles.openfreemap.org',
           handler: 'CacheFirst',
           options: {
-            cacheName: 'osm-tiles-cache',
-            expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
-            cacheableResponse: { statuses: [0, 200] }
-          }
-        }
+            cacheName: 'map-tiles',
+            expiration: { maxEntries: 1500, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        },
       ]
     },
     devOptions: {

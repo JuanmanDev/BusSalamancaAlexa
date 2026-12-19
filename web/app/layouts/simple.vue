@@ -2,7 +2,7 @@
 const router = useRouter()
 const route = useRoute()
 const localePath = useLocalePath()
-const notification = useArrivalNotification()
+const notification = useArrivalNotification({ listen: true })
 
 const handleBack = () => {
   // If we have history, we might want to go back, but Nuxt i18n locale switching 

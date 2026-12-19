@@ -95,20 +95,45 @@ function handleBusArrived(payload: any) {
     }
 }
 
-export function useArrivalNotification() {
+/** SIRI moves a bus's expected time on every poll; within this, it is still the same bus. */
+const SAME_BUS_WITHIN_MS = 4 * 60_000
+
+/**
+ * The tracked notification for this bus, if any. A tracked bus is known by its vehicle when the
+ * feed names one, else by its expected time: the id keeps the time tracking started with, and
+ * SIRI's time drifts with every poll, so comparing ids made the bell switch itself off after the
+ * first update and a second tap start a duplicate.
+ */
+function findTracked(lineId: string, stopId: string, targetTime: number, vehicleRef?: string): TrackedNotification | undefined {
+    return activeNotifications.value.find((n) => {
+        if (n.lineId !== lineId || n.stopId !== stopId) return false
+        if (vehicleRef && n.vehicleRef) return n.vehicleRef === vehicleRef
+        const latest = n.expectedArrival ? Date.parse(n.expectedArrival) : NaN
+        return Math.abs(n.targetTime - targetTime) <= SAME_BUS_WITHIN_MS
+            || (Number.isFinite(latest) && Math.abs(latest - targetTime) <= SAME_BUS_WITHIN_MS)
+    })
+}
+
+/**
+ * `listen`: also turn the worker's updates into system notifications. Only the layout does it;
+ * every arrivals list doing it too (a dozen on the home screen) made a notification per list.
+ */
+export function useArrivalNotification(options: { listen?: boolean } = {}) {
     const { t } = useI18n()
     const toast = useToast()
 
-    onMounted(() => {
-        initWorker()
-        window.addEventListener('bus-notification-update', handleUpdateEvent as EventListener)
-        window.addEventListener('bus-notification-arrived', handleArrivedEvent as EventListener)
-    })
+    if (options.listen) {
+        onMounted(() => {
+            initWorker()
+            window.addEventListener('bus-notification-update', handleUpdateEvent as EventListener)
+            window.addEventListener('bus-notification-arrived', handleArrivedEvent as EventListener)
+        })
 
-    onBeforeUnmount(() => {
-        window.removeEventListener('bus-notification-update', handleUpdateEvent as EventListener)
-        window.removeEventListener('bus-notification-arrived', handleArrivedEvent as EventListener)
-    })
+        onBeforeUnmount(() => {
+            window.removeEventListener('bus-notification-update', handleUpdateEvent as EventListener)
+            window.removeEventListener('bus-notification-arrived', handleArrivedEvent as EventListener)
+        })
+    }
 
     function handleUpdateEvent(e: CustomEvent) {
         const payload = e.detail
@@ -137,16 +162,22 @@ export function useArrivalNotification() {
         }
     }
 
-    function isTracking(lineId: string, stopId: string, targetTime: number) {
-        return activeNotifications.value.some(n => n.id === `${lineId}_${stopId}_${targetTime}`)
+    function isTracking(lineId: string, stopId: string, targetTime: number, vehicleRef?: string) {
+        return findTracked(lineId, stopId, targetTime, vehicleRef) !== undefined
     }
 
     async function toggleTracking(lineId: string, stopId: string, destination: string, targetTime: number, expectedArrivalStr: string, vehicleRef?: string) {
-        if (isTracking(lineId, stopId, targetTime)) {
-            stopTracking(lineId, stopId, targetTime)
+        const tracked = findTracked(lineId, stopId, targetTime, vehicleRef)
+        if (tracked) {
+            removeTracked(tracked.id)
         } else {
             await startTracking(lineId, stopId, destination, targetTime, expectedArrivalStr, vehicleRef)
         }
+    }
+
+    function removeTracked(id: string) {
+        activeNotifications.value = activeNotifications.value.filter(n => n.id !== id)
+        worker?.postMessage({ type: 'REMOVE_TRACKING', payload: { id } })
     }
 
     async function startTracking(lineId: string, stopId: string, destination: string, targetTime: number, expectedArrivalStr: string, vehicleRef?: string) {
@@ -166,10 +197,9 @@ export function useArrivalNotification() {
         }
 
         if (permission === 'granted') {
+            if (findTracked(lineId, stopId, targetTime, vehicleRef)) return
             const id = `${lineId}_${stopId}_${targetTime}`
-            if (!activeNotifications.value.some(n => n.id === id)) {
-                activeNotifications.value.push({ id, lineId, stopId, destination, targetTime, expectedArrival: expectedArrivalStr, vehicleRef })
-            }
+            activeNotifications.value.push({ id, lineId, stopId, destination, targetTime, expectedArrival: expectedArrivalStr, vehicleRef })
 
             initWorker()
             worker?.postMessage({
@@ -202,12 +232,8 @@ export function useArrivalNotification() {
 
     function stopTracking(lineId: string, stopId: string, targetTime?: number) {
         if (targetTime !== undefined) {
-            const id = `${lineId}_${stopId}_${targetTime}`
-            activeNotifications.value = activeNotifications.value.filter(n => n.id !== id)
-            worker?.postMessage({
-                type: 'REMOVE_TRACKING',
-                payload: { id }
-            })
+            const tracked = findTracked(lineId, stopId, targetTime)
+            if (tracked) removeTracked(tracked.id)
         } else {
             // fallback if someone just passes lineId and stopId for some reason (e.g. from Notifications Center where targetTime might be accessed differently)
             const matches = activeNotifications.value.filter(n => n.lineId === lineId && n.stopId === stopId)

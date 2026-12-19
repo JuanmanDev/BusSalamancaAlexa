@@ -158,16 +158,16 @@ function toggleNotification(arrival: StopArrivalsView['arrivals'][number]) {
           <button
             v-if="!compact"
             class="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center justify-center shrink-0"
-            :class="notification.isTracking(arrival.lineId, stopId, arrival.siriAt) ? 'text-primary-500 bg-primary-50 dark:bg-primary-900/30' : 'text-gray-400'"
+            :class="notification.isTracking(arrival.lineId, stopId, arrival.siriAt, arrival.vehicleRef ?? undefined) ? 'text-primary-500 bg-primary-50 dark:bg-primary-900/30' : 'text-gray-400'"
             :title="$t('arrivals.notify')"
             :aria-label="$t('arrivals.notify')"
             v-track-click="{ id: 'arrival_notify_toggle', data: { lineId: arrival.lineId, destination: arrival.destination, stopId, minutesRemaining: arrival.minutes } }"
             @click.stop.prevent="toggleNotification(arrival)"
           >
             <UIcon
-              :name="notification.isTracking(arrival.lineId, stopId, arrival.siriAt) ? 'i-lucide-bell-ring' : 'i-lucide-bell'"
+              :name="notification.isTracking(arrival.lineId, stopId, arrival.siriAt, arrival.vehicleRef ?? undefined) ? 'i-lucide-bell-ring' : 'i-lucide-bell'"
               class="w-6 h-6"
-              :class="notification.isTracking(arrival.lineId, stopId, arrival.siriAt) ? 'animate-pulse-subtle opacity-60' : 'opacity-50'"
+              :class="notification.isTracking(arrival.lineId, stopId, arrival.siriAt, arrival.vehicleRef ?? undefined) ? 'animate-pulse-subtle opacity-60' : 'opacity-50'"
             />
           </button>
 
