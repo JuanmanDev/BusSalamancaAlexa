@@ -18,10 +18,16 @@ users, and what this repository does about it.
   invocation on Alexa+** to submit it through the evaluation form linked from the blog post
   above (section *"Existing skills"*). **This is a manual step the skill owner must do in the
   developer console / that form – it cannot be done from code.**
-* New, first-class Alexa+ integrations use the **Alexa AI Action SDK** (an OpenAPI-described
-  REST API that the LLM calls directly). It is currently in a gated early-access program.
-  This repo already exposes such an API (`openapi.yaml`, `/api/action/...`) so the skill can be
-  onboarded as an Action when the program opens.
+* A bus skill does not fit an Alexa+ category (reservas, comida, taxi, entradas). The path
+  Amazon documents for any other service is the **MCP Toolkit**: Alexa+ connects to a
+  Streamable HTTP MCP server (protocol `2025-11-25`), reads the tool descriptions and calls
+  them. Round trip under 500 ms, no OAuth when the data is public.
+  ([MCP Toolkit](https://developer.amazon.com/docs/alexaplus/add-ons/mcp-toolkit-overview),
+  [choose an approach](https://developer.amazon.com/docs/alexaplus/add-ons/choose-the-proper-alexaplus-integration-approach)).
+  Publishing the add-on needs the Alexa AI CLI and an allowlisted developer account. That
+  step is not something this repository can do.
+* The older Action SDK (`openapi.yaml`, `/api/action/...`) stays available for other agents.
+  Alexa+ does not call it.
 
 ## What changed in this repository
 
@@ -40,6 +46,7 @@ users, and what this repository does about it.
 | Speech includes stop address, shorter texts | LLM summarises spoken output; concise, well-formed text survives better. |
 | Request/response logging interceptors | See exactly what Alexa+ sends (`[REQ] type=… intent=… slots=…`). |
 | `ALEXA_SKILL_ID` env → `withSkillId()` | Recommended security hardening. |
+| `CanFulfillIntentRequest` ignores slots the model does not use | Alexa+ adds slots (a city, a time). Marking them `NO` turned a request we can answer into `MAYBE`, and the router skipped the skill. |
 
 ### 2. Skill package (`skill-package/`)
 
@@ -107,6 +114,45 @@ Two notes on the move off Lambda: the skill's availability is now the server's a
 where Lambda was managed; and stop preferences live in SQLite on that host (`/data/storage.db`,
 bind-mounted from `/docker/bussalamancaalexa/bus-data`), not in DynamoDB, so users who saved a
 stop under the Lambda version start empty.
+
+### 5. Alexa+ add-on (the MCP server)
+
+`POST /mcp` is the surface Alexa+ calls. It already speaks Streamable HTTP and protocol
+`2025-11-25`. What Alexa+ needs on top of a generic MCP server, and what `src/mcp/server.ts`
+now sends:
+
+* server `instructions` naming Salamanca, Spanish, and the "service down" failure, so the
+  orchestrator does not invent minutes or treat a SIRI outage as "no buses";
+* each tool description says **when to call it** and what it must not be used for;
+* `readOnlyHint` / `idempotentHint` / `openWorldHint`, because these are live lookups;
+* a Spanish `summary` in every result, which is the sentence Alexa says, plus the fields;
+* stop numbers accepted as digits or as spoken Spanish ("ciento noventa y nueve").
+
+Public URL, no account linking (the timetable is public):
+
+```
+https://mcp.bussalamanca.juanman.tech/mcp
+```
+
+Registering it as an Alexa+ add-on is the part only the skill owner can do, and only with
+an allowlisted Amazon developer account
+([build with a coding assistant](https://developer.amazon.com/docs/alexaplus/add-ons/build-an-alexa-add-on-with-your-coding-assistant)):
+
+```bash
+npm install -g @alexa-ai/cli@latest
+alexa-ai auth
+```
+
+The CLI's `new mcp` flow is interactive: it connects to
+`https://mcp.bussalamanca.juanman.tech/mcp`, lists the tools and asks you to confirm the
+add-on name, descriptions and example phrases before uploading. The
+[coding-assistant guide](https://developer.amazon.com/docs/alexaplus/add-ons/build-an-alexa-add-on-with-your-coding-assistant)
+walks through that. It needs Node 24 and runs on macOS or Linux.
+
+Until that add-on is published, Alexa+ can still open the classic skill by name
+("abre Bus Salamanca") once the live stage is re-certified. Name-free questions
+("¿cuándo llega el autobús a la parada 199?") depend on the add-on or on Amazon accepting
+the existing-skill evaluation form.
 
 ## Testing locally
 

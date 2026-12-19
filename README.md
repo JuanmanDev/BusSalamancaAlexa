@@ -24,12 +24,12 @@ Both use the public SIRI web service of *Salamanca de Transportes*.
 
 ## 🤖 Alexa+ compatibility
 
-Alexa+ (the LLM-based Alexa) routes requests to skills differently: it reads the skill's
-description/utterances, sends `CanFulfillIntentRequest`, fills slots with free text
-("ciento noventa y nueve"), and sends built-in intents the old model never sent. The skill
-has been updated for that — see **[ALEXA_PLUS.md](ALEXA_PLUS.md)** for the full list of
-changes, the manual steps the skill owner still has to do in the developer console, and how
-to deploy the updated manifest + interaction model from `skill-package/`.
+Alexa+ answers a bus question by calling the MCP server (`POST /mcp`), not by opening the
+classic skill. That server describes each tool for spoken Spanish, returns a sentence Alexa
+can say, and accepts stop numbers as digits or as words. The classic skill still handles
+"abre Bus Salamanca", including the slots and built-in intents Alexa+ sends. See
+**[ALEXA_PLUS.md](ALEXA_PLUS.md)** for both paths and for the add-on registration, which
+needs an allowlisted Amazon developer account.
 
 ## 🧱 Repository layout
 
@@ -78,9 +78,9 @@ Details in [DEPLOY.md](DEPLOY.md).
 
 ## 🔌 MCP server
 
-The same bus data is exposed over the [Model Context Protocol](https://modelcontextprotocol.io),
-so Claude, an editor or any other MCP host can answer "when is the next bus to Ledesma?" without
-going near Alexa. Streamable HTTP, stateless, no authentication — the data is public.
+The same bus data is exposed over the [Model Context Protocol](https://modelcontextprotocol.io).
+Alexa+ uses this endpoint as its add-on. Claude, an editor or any other MCP host can use it
+too. Streamable HTTP, protocol 2025-11-25, stateless, no authentication — the data is public.
 
 ```
 https://mcp.bussalamanca.juanman.tech/mcp

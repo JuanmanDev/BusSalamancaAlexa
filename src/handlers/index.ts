@@ -78,18 +78,20 @@ export class Handlers {
             let allSlotsOk = true;
 
             for (const [slotName, slot] of Object.entries(slots)) {
-                if (slotName === 'stopNumber') {
-                    const n = parseStopNumber(slot.value);
-                    const ok = n !== null;
-                    allSlotsOk = allSlotsOk && ok;
-                    slotResults[slotName] = {
-                        canUnderstand: ok ? 'YES' : 'NO',
-                        canFulfill: ok ? 'YES' : 'NO'
-                    };
-                } else {
-                    slotResults[slotName] = { canUnderstand: 'NO', canFulfill: 'NO' };
-                    allSlotsOk = false;
+                if (slotName !== 'stopNumber') {
+                    // Alexa+ adds slots this model does not use (a city, a time of day).
+                    // Marking them NO downgrades a request we can answer to MAYBE, and the
+                    // router then skips the skill. They do not change the verdict.
+                    slotResults[slotName] = { canUnderstand: 'YES', canFulfill: 'YES' };
+                    continue;
                 }
+                const n = parseStopNumber(slot.value);
+                const ok = n !== null;
+                allSlotsOk = allSlotsOk && ok;
+                slotResults[slotName] = {
+                    canUnderstand: ok ? 'YES' : 'NO',
+                    canFulfill: ok ? 'YES' : 'NO'
+                };
             }
 
             const canFulfill: canfulfill.CanFulfillIntentValues = supported ? (allSlotsOk ? 'YES' : 'MAYBE') : 'NO';
