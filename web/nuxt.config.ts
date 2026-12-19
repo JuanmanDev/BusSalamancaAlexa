@@ -147,6 +147,18 @@ export default defineNuxtConfig({
     },
   },
 
+  // Vite 8 transpiles each <script lang="ts"> with oxc, which picks the tsconfig whose `include`
+  // matches the file. Nuxt's generated `../**/*` only matches .ts/.tsx, so for a .vue file oxc
+  // kept walking up and landed on the repository's root tsconfig.json — the skill's, whose
+  // `extends: @tsconfig/node22` only resolves after installing the root dependencies. The build
+  // then failed with TSCONFIG_ERROR on any machine (or worktree) without them. Naming the .vue
+  // files explicitly keeps the lookup inside web/.
+  typescript: {
+    tsConfig: {
+      include: ['../app/**/*.vue'],
+    },
+  },
+
   css: ['~/assets/css/main.css'],
 
   app: {
