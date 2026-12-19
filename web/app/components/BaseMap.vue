@@ -126,10 +126,18 @@ const vehiclesAreFresh = computed(() => {
   return receivedAt !== null && nowMs.value - receivedAt < VEHICLES_STALE_MS
 })
 
+// Re-evaluated every second (the age check), but it keeps the same array while the set of buses
+// is unchanged, so the map layer is rewritten only when positions or membership change.
+let lastActiveVehicles: BusVehicle[] = []
 const activeVehicles = computed(() => {
-  if (!props.vehicles || !vehiclesAreFresh.value) return []
-  const current = nowMs.value
-  return props.vehicles.filter(v => !v.timestamp || current - v.timestamp <= VEHICLE_MAX_AGE_MS)
+  let next: BusVehicle[] = []
+  if (props.vehicles && vehiclesAreFresh.value) {
+    const current = nowMs.value
+    next = props.vehicles.filter(v => !v.timestamp || current - v.timestamp <= VEHICLE_MAX_AGE_MS)
+  }
+  const same = next.length === lastActiveVehicles.length && next.every((v, i) => v === lastActiveVehicles[i])
+  if (!same) lastActiveVehicles = next
+  return lastActiveVehicles
 })
 
 const formattedLineName = computed(() => {
@@ -173,8 +181,14 @@ watch(routesData, data => { const m = currentMap(); if (m && layersReady) setSou
 watch(isDark, dark => { const m = currentMap(); if (m && layersReady) setRouteTheme(m, dark) })
 
 // Buses glide to each new position instead of jumping (positions arrive every 3 s). One loop for
-// all of them, at most ~30 updates a second, and only while something is moving.
+// all of them, and only while something visible is moving. Every write re-tiles the source in
+// MapLibre's worker, so it is capped at ~12 writes a second (a bus moves a few pixels per
+// update) and paused while the map itself moves; buses off screen or moving less than a pixel
+// are placed directly.
 const VEHICLE_GLIDE_MS = 2500
+const GLIDE_MIN_PX = 1
+/** Time between writes: about one per pixel the fastest bus on screen moves, 80–800 ms. */
+let glideWriteMs = 80
 const glides = new Map<string, { fromLng: number, fromLat: number, toLng: number, toLat: number, start: number }>()
 let glideFrame: number | null = null
 let lastGlideWrite = 0
@@ -195,11 +209,30 @@ function writeVehicles(at = performance.now()) {
   setSourceData(m, BUS_SOURCES.vehicles, vehiclesCollection(placedVehicles(at), getVehicleState))
 }
 
+/**
+ * How many pixels a bus moves on screen, or 0 when it is not worth animating (off screen, or
+ * less than a pixel).
+ */
+function glidePixels(fromLng: number, fromLat: number, toLng: number, toLat: number): number {
+  const m = currentMap()
+  if (!m) return 0
+  const a = m.project([fromLng, fromLat])
+  const b = m.project([toLng, toLat])
+  const px = Math.hypot(b.x - a.x, b.y - a.y)
+  if (px < GLIDE_MIN_PX) return 0
+  const c = m.getContainer()
+  const pad = 60
+  const onScreen = (p: { x: number, y: number }) => p.x > -pad && p.y > -pad && p.x < c.clientWidth + pad && p.y < c.clientHeight + pad
+  return onScreen(a) || onScreen(b) ? px : 0
+}
+
 function glideLoop(at: number) {
   glideFrame = null
   let moving = false
   for (const g of glides.values()) if (at - g.start < VEHICLE_GLIDE_MS) { moving = true; break }
-  if (at - lastGlideWrite >= 33 || !moving) {
+  const m = currentMap()
+  const mapMoving = !!m && m.isMoving()
+  if ((at - lastGlideWrite >= glideWriteMs && !mapMoving) || !moving) {
     lastGlideWrite = at
     writeVehicles(at)
   }
@@ -209,6 +242,7 @@ function glideLoop(at: number) {
 watch(activeVehicles, (list) => {
   const at = performance.now()
   const seen = new Set<string>()
+  let fastestPx = 0
   for (const v of list) {
     seen.add(v.id)
     const g = glides.get(v.id)
@@ -224,13 +258,18 @@ watch(activeVehicles, (list) => {
     const fromLat = g.fromLat + (g.toLat - g.fromLat) * ease
     // A jump of more than ~1 km is a different trip or a GPS glitch: place it, do not slide it.
     const far = Math.abs(v.longitude - fromLng) > 0.012 || Math.abs(v.latitude - fromLat) > 0.009
-    glides.set(v.id, far
+    const px = far ? 0 : glidePixels(fromLng, fromLat, v.longitude, v.latitude)
+    fastestPx = Math.max(fastestPx, px)
+    glides.set(v.id, px === 0
       ? { fromLng: v.longitude, fromLat: v.latitude, toLng: v.longitude, toLat: v.latitude, start: at - VEHICLE_GLIDE_MS }
       : { fromLng, fromLat, toLng: v.longitude, toLat: v.latitude, start: at })
   }
   for (const id of glides.keys()) if (!seen.has(id)) glides.delete(id)
+  glideWriteMs = fastestPx > 0 ? Math.min(800, Math.max(80, VEHICLE_GLIDE_MS / fastestPx)) : 80
   writeVehicles(at)
-  if (glideFrame === null) glideFrame = requestAnimationFrame(glideLoop)
+  lastGlideWrite = at
+  const gliding = [...glides.values()].some(g => at - g.start < VEHICLE_GLIDE_MS)
+  if (gliding && glideFrame === null) glideFrame = requestAnimationFrame(glideLoop)
 })
 
 // Highlight changes restyle the buses right away, without waiting for the next position.

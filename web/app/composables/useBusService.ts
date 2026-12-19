@@ -9,14 +9,14 @@ export function useBusService() {
     const isLoading = ref(false)
     const error = ref<string | null>(null)
 
+    // The stop and line catalogue changes a few times a year; every page context used to fetch
+    // and parse it again on each navigation. On the client it is kept for a while and shared.
     async function fetchLines(): Promise<BusLine[]> {
-        const data = await $fetch<BusLine[]>('/api/bus/lines')
-        return data || []
+        return cachedCatalogue('lines', () => $fetch<BusLine[]>('/api/bus/lines'))
     }
 
     async function fetchStops(): Promise<BusStop[]> {
-        const data = await $fetch<BusStop[]>('/api/bus/stops')
-        return data || []
+        return cachedCatalogue('stops', () => $fetch<BusStop[]>('/api/bus/stops'))
     }
 
     async function fetchArrivals(stopId: string): Promise<BusArrival[]> {
@@ -44,4 +44,18 @@ export function useBusService() {
         fetchArrivals,
         fetchVehicles,
     }
+}
+
+const CATALOGUE_TTL_MS = 10 * 60 * 1000
+const catalogue = new Map<string, { at: number, value: Promise<any[]> }>()
+
+function cachedCatalogue<T>(key: string, load: () => Promise<T[] | null | undefined>): Promise<T[]> {
+    if (import.meta.server) return load().then(d => d || [])
+    const hit = catalogue.get(key)
+    if (hit && Date.now() - hit.at < CATALOGUE_TTL_MS) return hit.value as Promise<T[]>
+    const value = load().then(d => d || [])
+    catalogue.set(key, { at: Date.now(), value })
+    // A failed load is not kept: the next caller tries again.
+    value.catch(() => { if (catalogue.get(key)?.value === value) catalogue.delete(key) })
+    return value
 }

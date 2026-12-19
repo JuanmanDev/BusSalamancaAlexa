@@ -174,6 +174,8 @@ export default defineNuxtConfig({
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'alternate icon', href: '/favicon.ico' },
+        // Map style, tiles, glyphs and sprites all come from here: open the connection early.
+        { rel: 'preconnect', href: 'https://tiles.openfreemap.org', crossorigin: '' },
       ],
     },
     pageTransition: { name: 'page', mode: 'out-in' },
@@ -193,5 +195,8 @@ export default defineNuxtConfig({
   // the sitemaps were written to .output/public/__sitemap__/*.xml with 12 URLs instead of ~390
   // because the build ran while SIRI was returning an empty catalogue, and they stayed that way
   // until the next deploy. Rendering per request costs little and is always current.
-  nitro: {}
+  nitro: {
+    // Serve pre-compressed (brotli/gzip) JS and CSS: the map chunk alone is ~1 MB raw.
+    compressPublicAssets: true,
+  }
 })

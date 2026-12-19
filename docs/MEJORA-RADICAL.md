@@ -110,7 +110,7 @@ se cierra (código + comprobación) antes de abrir el siguiente.
 | 1. Datos viejos | **cerrado** |
 | 2. Mapa: encuadre y orden | **cerrado** |
 | 3. Home móvil | **cerrado** |
-| 4. Mismo mapa, capas | pendiente |
+| 4. Mismo mapa, capas | **cerrado** |
 | 5. Llegadas más reales | pendiente |
 | 6. Alexa+ | pendiente |
 | 7. Rendimiento y errores | pendiente |
@@ -234,3 +234,53 @@ por lotes (`stops=41,103` y luego `stops=151,160,34,139` cuando llega la ubicaci
 búsqueda abre el buscador con el foco en el campo; un toque en la tarjeta abre `/stop/41`;
 primera visita sin favoritas ni ubicación: lo primero es "Activa tu ubicación". 10/10. Capturas
 en claro, oscuro y escritorio revisadas a ojo.
+
+### 4. El mismo mapa en todas partes, rápido — cerrado
+
+Ya había un único mapa global (`layouts/default.vue`) detrás de las "ventanas" de cada página; lo
+que lo hacía pesado eran ~400 marcadores DOM de Vue (349 paradas + ~50 buses) y que MapLibre
+viajaba en el paquete de entrada. Qué cambió:
+- Paradas, buses, usuario y líneas son capas de MapLibre (punto 2). HTML solo para la tarjeta de lo
+  seleccionado.
+- El componente del mapa se carga en diferido (`LazyBaseMap`): ~1 MB de JS fuera de la ruta
+  crítica; Nuxt deja un `prefetch` para que se descargue en paralelo. `preconnect` al servidor de
+  teselas.
+- Activos estáticos precomprimidos (brotli/gzip, `nitro.compressPublicAssets`): el chunk del mapa
+  baja de 1,07 MB a 231 KB transferidos.
+- Animación de los buses: se escribía la capa a 30 fps; ahora unas ~1 escritura por píxel que se
+  mueve el bus más rápido en pantalla (80–800 ms), nada mientras el mapa se arrastra, y los buses
+  fuera de pantalla o que se mueven menos de un píxel se colocan sin animar. Además la lista de
+  buses activos se recalculaba cada segundo (reloj de 1 s) y reescribía la capa sin posiciones
+  nuevas: ahora conserva la misma lista mientras no cambie.
+- El catálogo de paradas y líneas se pedía y se parseaba en cada cambio de página: en cliente se
+  guarda 10 min y se comparte. Las geometrías de todas las líneas (1,35 MB de JSON, más el parseo
+  desde localStorage) se precargaban al arrancar: ahora 8 s después, en tiempo ocioso, y nunca con
+  ahorro de datos o 2G/3G (la ficha de línea pide la suya si hace falta). `shallowRef` para esas
+  geometrías (miles de puntos que no necesitan proxies reactivos).
+
+Cómo se comprobó. Antes = commit `732dcce` (punto 1 hecho, mapa aún con marcadores DOM), después =
+esta rama; los dos construidos en producción y servidos en local con los mismos datos en vivo.
+Chromium headless a 390×844, CPU ×4 y 4G rápida emuladas, visita sin caché, mediana de 3:
+
+| | antes | después |
+|---|---|---|
+| `/stop/41` hidratada | 2641 ms | 988 ms |
+| `/stop/41` llegadas en pantalla | 2964 ms | 1063 ms |
+| `/stop/41` mapa con paradas pintado | 5676 ms | 5256 ms |
+| `/map` hidratada | 2470 ms | 1017 ms |
+| `/map` mapa con paradas pintado | 5043 ms | 4584 ms |
+| nodos DOM (`/stop/41`) | 4290 | 397 |
+| tareas largas al arrastrar 3 s (`/stop/41`) | 366 ms | 0 ms |
+| hilo principal en 15 s de reposo con buses vivos (`/stop/41`) | 8840 ms | 2322 ms |
+
+Matices honestos: parte de la mejora de carga es la compresión; si en producción ya hay un proxy
+que comprime, esa parte no se notará (la del mapa diferido sí). Los fotogramas por segundo al
+arrastrar salen más bajos en headless (63 → 40 en `/stop/41`) porque allí la GPU se emula en CPU y
+los iconos pasan a dibujarse con WebGL; en un móvil real eso lo hace la GPU, y lo que bloqueaba el
+dedo (las tareas largas) desaparece. El tiempo de script en reposo sube (281 → 1636 ms) aunque el
+total del hilo principal baje un 74 %: ya no hay recálculo de estilos de 400 elementos, pero sí
+mensajes con el worker del mapa.
+
+Funcional (11/11, móvil): home, `/map`, `/stop/41` y `/line/4` usan la misma instancia de mapa
+(marcada al cargar y comprobada en cada página), con las 349 paradas y los ~49 buses en vivo; la
+ficha de línea resalta sus 48 paradas y solo sus buses; volver atrás reutiliza el mapa.

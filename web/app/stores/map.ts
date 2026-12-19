@@ -149,7 +149,9 @@ export const useMapStore = defineStore('map', () => {
     const linesToDraw = ref<{ id: string; color: string; points: { lat: number; lng: number }[]; width?: number; opacity?: number }[]>([])
 
     // Preloaded Geometries
-    const preloadedLineGeometries = ref<Record<string, { id: string, color: string, points: { lat: number, lng: number }[] }[]> | null>(null)
+    // shallowRef: thousands of points that are replaced whole, never edited; a deep ref would
+    // wrap every point in a reactive proxy.
+    const preloadedLineGeometries = shallowRef<Record<string, { id: string, color: string, points: { lat: number, lng: number }[] }[]> | null>(null)
     const geometriesCacheTime = ref<number>(0)
 
     // Manual localStorage sync to avoid VueUse serializer issues with complex nested objects/nulls

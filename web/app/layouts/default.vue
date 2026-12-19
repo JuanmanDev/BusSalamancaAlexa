@@ -46,11 +46,18 @@ const isRunningOnDebug = computed(() => {
   return process.env.NODE_ENV === 'development'
 })
 
-onMounted(async () => {
-  if (process.client) {
-    watchLocation()
-    mapStore.preloadAllLineGeometries()
-  }
+onMounted(() => {
+  watchLocation()
+  // Warm the line shapes the line pages draw (1.3 MB of JSON on a first visit, a big parse from
+  // localStorage after that), but well after start-up, when the browser is idle, and never on a
+  // data-saving or slow connection: the line page fetches its own line when it needs it.
+  const connection = (navigator as any).connection
+  if (connection?.saveData || /(^|-)2g$|3g/.test(connection?.effectiveType ?? '')) return
+  const warm = () => mapStore.preloadAllLineGeometries()
+  setTimeout(() => {
+    if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 20000 })
+    else warm()
+  }, 8000)
 })
 </script>
 
@@ -58,8 +65,10 @@ onMounted(async () => {
   <div class="min-h-[100dvh] flex flex-col relative">
     <!-- Background Map Layer (behind everything) -->
     <div class="fixed inset-0 z-0">
+      <!-- Lazy: MapLibre is ~1 MB of JS; keeping it out of the entry lets the page (arrivals,
+           lists) hydrate first, and the map follows a moment later. -->
       <ClientOnly>
-        <BaseMap
+        <LazyBaseMap
           :center="mapStore.center"
           :zoom="mapStore.zoom"
           :interactive="mapStore.isInteractive"
