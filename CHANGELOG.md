@@ -1,3 +1,25 @@
+# [1.6.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.5.1...v1.6.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* **web:** frame the map from the page's window, stops always above buses ([e4ad9c5](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/e4ad9c54d1194d770069356675de226c3bcfdf2d))
+* **web:** keep oxc's tsconfig lookup for .vue files inside web/ ([2bdbd5e](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/2bdbd5e7e5099be06ec9ad367ce39f2ed313ee61))
+* **web:** service worker caching that never ran, bell that lost its bus ([16ac80a](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/16ac80aa8bea51c2b7d8ba2cfa9e8a4c00d7a027))
+
+
+### Features
+
+* **alexa:** one arrival for voice, skill and MCP; harden what Alexa+ gets wrong ([c9f8c84](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/c9f8c84756ac4f66b6cf26f7bb81a35b71087ab2))
+* **web:** home answers "when is my bus" at a glance ([f2d2f43](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/f2d2f4391538b1ec12abf3574455008d75bb935e))
+* **web:** learn SIRI's arrival error and say how sure an arrival is ([c57c084](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/c57c084c6f6dbe1b24b24ba3c1da1ce7d7dfa0f1))
+* **web:** never show old arrivals or bus positions as live ([732dcce](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/732dcce7e7d665fc9650b5276a95caa54858d60a))
+
+
+### Performance Improvements
+
+* **web:** one live map everywhere, off the critical path ([491f2e9](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/491f2e9d3c9151b2cfc5ae777110782feaca9e26))
+
 ## [1.5.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.5.0...v1.5.1) (2026-12-18)
 
 
