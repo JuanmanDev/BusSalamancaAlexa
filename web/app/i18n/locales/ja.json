@@ -50,7 +50,8 @@
     "updating": "更新中…",
     "updated_ago": "{age}に更新",
     "approx": "約",
-    "no_recent_data": "この停留所の最新データがありません。"
+    "no_recent_data": "この停留所の最新データがありません。",
+    "road_closure": "{street} は {date} まで通行止め：バスが迂回することがあります。"
   },
   "search_modal": {
     "lines": "路線",

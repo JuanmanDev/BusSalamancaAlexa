@@ -50,7 +50,8 @@
     "updating": "업데이트 중…",
     "updated_ago": "{age} 업데이트됨",
     "approx": "약",
-    "no_recent_data": "이 정류장의 최신 정보가 없습니다."
+    "no_recent_data": "이 정류장의 최신 정보가 없습니다.",
+    "road_closure": "{street} 도로가 {date}까지 통제됩니다: 버스가 우회할 수 있습니다."
   },
   "search_modal": {
     "lines": "노선",

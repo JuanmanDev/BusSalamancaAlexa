@@ -50,7 +50,8 @@
     "updating": "Wird aktualisiert…",
     "updated_ago": "Aktualisiert {age}",
     "approx": "ca.",
-    "no_recent_data": "Keine aktuellen Daten für diese Haltestelle."
+    "no_recent_data": "Keine aktuellen Daten für diese Haltestelle.",
+    "road_closure": "{street} ist bis {date} gesperrt: Umleitungen sind möglich."
   },
   "search_modal": {
     "lines": "Linien",

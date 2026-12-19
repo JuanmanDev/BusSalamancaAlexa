@@ -50,7 +50,8 @@
     "updating": "Updating…",
     "updated_ago": "Updated {age}",
     "approx": "approx.",
-    "no_recent_data": "No recent data for this stop."
+    "no_recent_data": "No recent data for this stop.",
+    "road_closure": "{street} is closed to traffic until {date}: buses may be diverted."
   },
   "search_modal": {
     "lines": "Lines",

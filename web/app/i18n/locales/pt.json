@@ -50,7 +50,8 @@
     "updating": "Atualizando…",
     "updated_ago": "Atualizado {age}",
     "approx": "aprox.",
-    "no_recent_data": "Não há dados recentes desta parada."
+    "no_recent_data": "Não há dados recentes desta parada.",
+    "road_closure": "Interdição de trânsito em {street} até {date}: pode haver desvios."
   },
   "search_modal": {
     "lines": "Linhas",

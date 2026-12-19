@@ -50,7 +50,8 @@
     "updating": "Aktualizowanie…",
     "updated_ago": "Zaktualizowano {age}",
     "approx": "ok.",
-    "no_recent_data": "Brak aktualnych danych dla tego przystanku."
+    "no_recent_data": "Brak aktualnych danych dla tego przystanku.",
+    "road_closure": "{street} zamknięta dla ruchu do {date}: możliwe objazdy."
   },
   "search_modal": {
     "lines": "Linie",

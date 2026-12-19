@@ -1,5 +1,6 @@
 
 import { fetchArrivals } from './siri'
+import { learnFromStop } from './arrivalPredictor'
 
 export interface BusVehicle {
     id: string
@@ -61,6 +62,8 @@ export async function fetchVehiclesFromHubs(): Promise<BusVehicle[]> {
         const results = await Promise.all(promises)
 
         const now = Date.now()
+        // The same answers teach the arrival model, at no extra cost to SIRI.
+        results.forEach((arrivals, i) => learnFromStop(HUB_STOPS[i]!, arrivals, now))
         const seenVehicleIds = new Set<string>()
 
         // 1. Process new arrivals

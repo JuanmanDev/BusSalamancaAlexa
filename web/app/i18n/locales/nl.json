@@ -50,7 +50,8 @@
     "updating": "Bijwerken…",
     "updated_ago": "Bijgewerkt {age}",
     "approx": "ca.",
-    "no_recent_data": "Geen recente gegevens voor deze halte."
+    "no_recent_data": "Geen recente gegevens voor deze halte.",
+    "road_closure": "{street} is tot {date} afgesloten: omleidingen zijn mogelijk."
   },
   "search_modal": {
     "lines": "Lijnen",

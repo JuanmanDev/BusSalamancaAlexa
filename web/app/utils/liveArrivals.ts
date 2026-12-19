@@ -38,6 +38,14 @@ export interface ArrivalDTO {
     isEstimate?: boolean
     observedAt?: string
     prediction?: ArrivalPredictionDTO
+    /** Streets the city has closed today along this line's route (open data). */
+    closures?: RoadClosure[]
+}
+
+export interface RoadClosure {
+    street: string
+    /** Last day of the closure, YYYY-MM-DD. */
+    until: string
 }
 
 export interface LiveArrival {
@@ -56,6 +64,7 @@ export interface LiveArrival {
     isEstimate: boolean
     vehicleRef: string | null
     location: { latitude: number, longitude: number } | null
+    closures: RoadClosure[]
 }
 
 export interface ArrivalView extends LiveArrival {
@@ -90,6 +99,7 @@ export function parseLiveArrival(dto: ArrivalDTO): LiveArrival | null {
         isEstimate: !!dto.isEstimate,
         vehicleRef,
         location: dto.location && Number.isFinite(dto.location.latitude) ? dto.location : null,
+        closures: Array.isArray(dto.closures) ? dto.closures.filter(c => c && typeof c.street === 'string' && c.street) : [],
     }
 }
 

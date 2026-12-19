@@ -81,6 +81,8 @@ export async function fetchTransportesArrivals(stopId: string) {
             aimedArrivalTime: aimed ? aimed.toISOString() : null,
             minutesRemaining: Math.max(0, Math.round((expectedDate.getTime() - now) / 60000)),
             vehicleRef: visit.vehicleId ? String(visit.vehicleId) : null,
+            // Metres along the route to the stop, signed: negative once the bus has passed it.
+            distance: Number.isFinite(parseFloat(visit.distance)) ? parseFloat(visit.distance) : null,
             location: Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0
                 ? { latitude, longitude }
                 : undefined,

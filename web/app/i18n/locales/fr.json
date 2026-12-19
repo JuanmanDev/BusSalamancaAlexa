@@ -50,7 +50,8 @@
     "updating": "Mise à jour…",
     "updated_ago": "Mis à jour {age}",
     "approx": "env.",
-    "no_recent_data": "Aucune donnée récente pour cet arrêt."
+    "no_recent_data": "Aucune donnée récente pour cet arrêt.",
+    "road_closure": "{street} fermée à la circulation jusqu’au {date} : déviations possibles."
   },
   "search_modal": {
     "lines": "Lignes",

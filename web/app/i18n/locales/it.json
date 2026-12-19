@@ -50,7 +50,8 @@
     "updating": "Aggiornamento…",
     "updated_ago": "Aggiornato {age}",
     "approx": "circa",
-    "no_recent_data": "Nessun dato recente per questa fermata."
+    "no_recent_data": "Nessun dato recente per questa fermata.",
+    "road_closure": "{street} chiusa al traffico fino al {date}: possibili deviazioni."
   },
   "search_modal": {
     "lines": "Linee",

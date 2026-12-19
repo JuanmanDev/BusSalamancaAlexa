@@ -17,6 +17,17 @@ const notification = useArrivalNotification()
 
 const shown = computed(() => props.limit ? props.view.arrivals.slice(0, props.limit) : props.view.arrivals)
 
+/** Each street closed along the route of a bus shown, once. */
+const closureNotes = computed(() => {
+  const byStreet = new Map<string, string>()
+  for (const a of shown.value) for (const c of a.closures) byStreet.set(c.street, c.until)
+  return [...byStreet].map(([street, until]) => ({ street, until }))
+})
+
+function formatDay(day: string): string {
+  return new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long' }).format(Date.parse(`${day}T12:00:00`))
+}
+
 function getTimeColor(minutes: number): string {
   if (minutes <= 2) return 'text-red-500 dark:text-red-400'
   if (minutes <= 5) return 'text-orange-500 dark:text-orange-400'
@@ -127,6 +138,12 @@ function toggleNotification(arrival: StopArrivalsView['arrivals'][number]) {
 
             <div class="flex-1 min-w-0">
               <p class="font-medium text-gray-900 dark:text-white truncate text-sm">
+                <UIcon
+                  v-if="arrival.closures.length"
+                  name="i-lucide-construction"
+                  class="w-3.5 h-3.5 mr-0.5 align-[-2px] text-amber-600 dark:text-amber-400"
+                  :aria-label="$t('arrivals.road_closure', { street: arrival.closures[0]!.street, date: formatDay(arrival.closures[0]!.until) })"
+                />
                 {{ arrival.destination || $t('arrivals.unknown_destination') }}
               </p>
               <p v-if="!compact" class="text-xs text-gray-500 dark:text-gray-400 truncate">
@@ -166,6 +183,16 @@ function toggleNotification(arrival: StopArrivalsView['arrivals'][number]) {
         </div>
       </li>
     </TransitionGroup>
+    <ul v-if="!compact && closureNotes.length && view.arrivals.length" class="mt-3 space-y-1">
+      <li
+        v-for="note in closureNotes"
+        :key="note.street"
+        class="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400"
+      >
+        <UIcon name="i-lucide-construction" class="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
+        <span>{{ $t('arrivals.road_closure', { street: note.street, date: formatDay(note.until) }) }}</span>
+      </li>
+    </ul>
   </div>
 </template>
 

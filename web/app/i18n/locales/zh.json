@@ -50,7 +50,8 @@
     "updating": "正在更新…",
     "updated_ago": "{age}更新",
     "approx": "约",
-    "no_recent_data": "该站点暂无最新数据。"
+    "no_recent_data": "该站点暂无最新数据。",
+    "road_closure": "{street} 封闭至 {date}：公交可能绕行。"
   },
   "search_modal": {
     "lines": "线路",

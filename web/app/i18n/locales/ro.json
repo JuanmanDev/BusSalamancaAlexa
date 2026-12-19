@@ -50,7 +50,8 @@
     "updating": "Se actualizează…",
     "updated_ago": "Actualizat {age}",
     "approx": "aprox.",
-    "no_recent_data": "Nu există date recente pentru această stație."
+    "no_recent_data": "Nu există date recente pentru această stație.",
+    "road_closure": "{street} este închisă circulației până pe {date}: pot exista devieri."
   },
   "search_modal": {
     "lines": "Linii",
