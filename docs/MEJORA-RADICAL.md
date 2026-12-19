@@ -111,9 +111,24 @@ se cierra (código + comprobación) antes de abrir el siguiente.
 | 2. Mapa: encuadre y orden | **cerrado** |
 | 3. Home móvil | **cerrado** |
 | 4. Mismo mapa, capas | **cerrado** |
-| 5. Llegadas más reales | pendiente |
-| 6. Alexa+ | pendiente |
-| 7. Rendimiento y errores | pendiente |
+| 5. Llegadas más reales | **cerrado** (el modelo funciona; con horas de datos iguala a SIRI, aún no lo mejora) |
+| 6. Alexa+ | **cerrado** (en local; nada publicado en Amazon) |
+| 7. Rendimiento y errores | **cerrado** (lo encontrado al construir y probar) |
+
+Commits de la rama:
+
+| Commit | Qué |
+|---|---|
+| `a4d1e72` | Trabajo de Alexa+ que había sin commit en el árbol, tal cual |
+| `2bdbd5e` | Build: tsconfig de los `.vue` para oxc, y este plan |
+| `732dcce` | Punto 1: nunca enseñar llegadas ni buses viejos como en directo |
+| `e4ad9c5` | Punto 2: encuadre desde la ventana de la página, paradas siempre encima |
+| `f2d2f43` | Punto 3: la home responde "cuándo llega mi bus" de un vistazo |
+| `491f2e9` | Punto 4: un solo mapa vivo en todas partes, fuera de la ruta crítica |
+| `c57c084` | Punto 5 (web): modelo de error de SIRI, calendario, cortes de tráfico |
+| `c9f8c84` | Puntos 5 (voz) y 6: una llegada para skill, widget, Action API y MCP; Alexa+ endurecido |
+| `16ac80a` | Punto 7: caché del service worker, campana, avisos del mapa |
+| (último) | Este documento, READMEs y las comprobaciones headless en `web/tests/e2e/` |
 
 ## Resultado
 
@@ -284,3 +299,258 @@ mensajes con el worker del mapa.
 Funcional (11/11, móvil): home, `/map`, `/stop/41` y `/line/4` usan la misma instancia de mapa
 (marcada al cargar y comprobada en cada página), con las 349 paradas y los ~49 buses en vivo; la
 ficha de línea resalta sus 48 paradas y solo sus buses; volver atrás reutiliza el mapa.
+
+### 5. Llegadas más reales — cerrado
+
+**Una sola llegada.** `presentArrivals()` (`web/server/utils/stopArrivals.ts`) pasa cada llegada
+de SIRI por `predict()` (`web/server/utils/arrivalModel.ts`). Es lo único que leen la página y el
+API web (`/api/bus/stop/:id/arrivals`). La skill, el widget, `/api/action/stop/:n` y el MCP leen
+ese mismo API a través de un cliente compartido (`sharedWebApi`, en
+`src/services/ArrivalsService.ts`). Cuando la web no responde:
+- la skill, la Action API y el widget van a SIRI directo (SOAP), y la respuesta sale como "aprox.";
+- el MCP dice que el servicio no está disponible.
+
+**Cómo aprende, sin inventar nada.**
+- Cada lectura de una parada guarda lo que SIRI predijo para cada autobús. Cuando ese autobús
+  llega, se conoce la hora real y cada predicción anterior deja un error (real − predicho). Se
+  considera que llegó cuando SIRI lo da a ≤30 m o ya pasado (la distancia se vuelve negativa), o
+  cuando desaparece de la lista justo cuando tocaba, con una lectura reciente y estando cerca.
+- Los errores se agrupan de lo general a lo concreto: horizonte (0–2, 2–5, 5–10, 10–20, 20+ min),
+  luego tipo de día, línea, sentido y franja horaria, y por último parada. Cada nivel con ≥5
+  muestras aporta su mediana, encogida hacia la del nivel superior (peso 8). Así un puñado de
+  muestras en una parada no manda sobre cientos en la línea.
+- Límites: corrección máxima ±10 min, 28 días de retención, 160 muestras por grupo, nada a más de
+  45 min vista.
+- **Señal de hoy**: cuenta cuando, en la última hora, al menos 3 autobuses de la línea llegaron
+  más tarde (o antes) de lo que el histórico ya esperaba. Esa deriva se suma escalada por el
+  horizonte y encogida (n/(n+3)), con un máximo de ±5 min. Cada autobús cuenta una vez y nunca se
+  mira el futuro.
+- **Seguimiento.** Para aprender aunque nadie mire la parada cuando llega el bus, el servidor la
+  relee una vez justo después de que un bus debiera llegar. Solo lo hace con paradas consultadas
+  en los últimos 10 min, con un máximo de 40 pendientes; `ARRIVAL_FOLLOW_UP=0` lo apaga. También
+  aprende de las paradas troncales que ya lee para situar los vehículos.
+- **Persistencia**: `NUXT_DATA_DIR/arrival-model.json`, con escritura atómica cada 2 min y al
+  apagar (plugin Nitro `close`). Las escrituras van en cola, para que dos no se pisen.
+
+**Incertidumbre dicha, no escondida.**
+- El modelo mira la dispersión (p10–p90) de los errores pasados en el grupo más concreto que tenga
+  ≥12 muestras: desde 2 min dice "aprox."; desde 4 min da un rango ("5–9 min").
+- Sin histórico, lo que está a ≥10 min se dice "aprox.". Un bus sin GPS (hora de horario) es
+  siempre "aprox.".
+- En voz se oye "llega en unos 12 minutos" o "llega en 5 a 9 minutos" (`src/utils/ArrivalSpeech.ts`).
+
+**Calendario** (`web/server/utils/serviceCalendar.ts`): laborable, sábado y domingo/festivo. Usa
+una tabla estática 2026–2027 de festivos nacionales, de Castilla y León y locales de Salamanca, y
+calcula la Semana Santa. En 2026, Todos los Santos y la Constitución pasan al lunes (2 nov y 7 dic).
+Los festivos locales de 2027 (12 jun y 8 sep) están marcados `verified: false` porque el
+Ayuntamiento aún no los ha publicado. Fuentes:
+- [Decreto 7/2026 (CyL 2027)](https://vlex.es/vid/decreto-7-2026-26-1115454523)
+- [Diario de León, calendario 2027](https://www.diariodeleon.es/economia/260326/2079973/calendario-laboral-2027-castilla-leon-conocen-12-dias-festivos.html)
+- [Diario de León, traslados de 2026](https://www.diariodeleon.es/leon/250529/2049544/castilla-leon-consejo-calendario-laboral-2026-pasa-lunes-2-noviembre-santos-7-diciembre-constitucion.html)
+- [Artículo 14, calendario 2026](https://www.articulo14.es/espana-por-la-igualdad/castilla-y-leon/calendario-laboral-de-castilla-y-leon-en-2026-5-puentes-y-14-festivos-20250926.html)
+- [Cuestiones Laborales, Salamanca 2027](https://www.cuestioneslaborales.es/calendario-laboral/2027/castilla-y-leon/salamanca/)
+
+**Saturación y eventos.** Busqué una fuente usable sin clave nueva y no hay ninguna para Salamanca:
+- el catálogo de datos abiertos del Ayuntamiento no da resultados para tráfico en tiempo real,
+  agenda ni eventos;
+- el conjunto de "observaciones de tráfico en tiempo real" de datos.gob.es es de otro municipio
+  (código l01150780).
+
+No se inventa ningún dato. Lo que sí existe son los **cortes de tráfico** del Ayuntamiento
+([conjunto](https://opendata.aytosalamanca.es/datosabiertos/catalogo/dataset/mapa-cortes-trafico),
+GeoJSON abierto que se actualiza a diario). Está conectado como primer `ContextSignalProvider`:
+- Un corte cuenta para una línea si el corte está activo hoy y va a lo largo de su recorrido: ≥40 %
+  de la calle cortada a ≤30 m del trazado entre sus paradas.
+- Las llegadas de esa línea salen "aprox." con el aviso "Corte de tráfico en X hasta el D: puede
+  haber desvíos". En la web va en los 13 idiomas, con un icono en la fila; la voz y el MCP lo dicen
+  al final.
+- **No mueve el minuto**: no hay datos de cuánto retrasa un corte.
+
+Otras fuentes se enchufan con `registerContextSignalProvider` (`contextSignals.ts`).
+`TRAFFIC_CLOSURES=0` lo apaga. `GET /api/bus/prediction-stats` enseña:
+- lo aprendido: muestras, error de SIRI frente al del modelo, deriva de hoy;
+- el tipo de día;
+- los cortes que se aplican hoy.
+
+**Cómo se comprobó.**
+- 42 tests unitarios en `web/` (`npm test`):
+  - modelo, 19: detección de llegada, encogimiento, rango, señal de hoy, persistencia;
+  - calendario, 5;
+  - cortes, 6: paralela, perpendicular, sentido;
+  - cámara, 12.
+- **Datos reales.** El sábado 19-12-2026 de 15:40 a 16:05, en local: 74 lecturas de 8 paradas más
+  las troncales, que dieron 112 muestras de error (cada predicción de SIRI frente a la llegada
+  real). En evaluación prequential (cada predicción se
+  puntúa antes de aprender de ella) el error medio absoluto fue de 63 s para SIRI y 64 s para el
+  modelo, con un rango que acierta el 71 %. Más tarde, con 131 predicciones: 60 s frente a 60 s y
+  75 %. **Lectura honesta**: con horas de historia el modelo iguala a SIRI y aún no lo mejora.
+  Necesita días, y de distintos tipos, para que los grupos concretos tengan muestras.
+- Lo que ya enseña ese primer día, el error de SIRI según lo lejos que esté el bus:
+
+  | horizonte | n | error medio | mediana | error medio absoluto |
+  |---|---|---|---|---|
+  | 0–2 min | 31 | +11 s | +13 s | 27 s |
+  | 2–5 min | 30 | −5 s | +0,5 s | 31 s |
+  | 5–10 min | 25 | +22 s | −18 s | 104 s |
+  | 10–20 min | 19 | +40 s | +8 s | 124 s |
+
+  SIRI acierta ±30 s a menos de 5 min y falla unos 2 min entre 5 y 20. Justo ahí la app dice ahora
+  "aprox." o un rango.
+- Tras un reinicio el modelo se recarga del disco (117 muestras). Con SIGTERM el fichero se
+  escribe en el mismo segundo.
+- **Cortes con datos del día**: C/ Carolina Coronado toca las líneas 1, 11 y 92; las calles
+  residenciales (Diego Losada, Guzmán de Alfarache, Regato del Anís) no tocan ninguna. En
+  `/stop/10` se ve el aviso y las filas de la 1 y la 11 llevan el icono (`p7-checks.mjs`).
+- **Misma llegada en todas partes**: los tests de la skill y del HTTP comprueban que voz, Action
+  API y MCP dicen los minutos y rangos del API web. En vivo, `/api/action/stop/41` leyendo la web
+  local dijo: "Línea 9 llega en unos 8 minutos. Línea 13 llega en 11 a 16 minutos."
+
+### 6. Alexa+ — cerrado (nada publicado en Amazon)
+
+Qué cambió:
+- **Una fuente para la voz.** `ArrivalsService` (skill y Action API) pide primero a la web y, si
+  falla, va a SIRI directo con lo que quede de 6,5 s (Alexa corta a los 8 s). El widget y el MCP
+  leen el mismo cliente web (`sharedWebApi`). Eso supone un catálogo de paradas compartido,
+  peticiones simultáneas agrupadas en una y el catálogo precargado al arrancar. El MCP no tiene
+  reserva: tras 4 s sin web dice que el servicio no está disponible.
+- **Frases.** "Línea 4 llega en 3 minutos", "llega en unos 12 minutos", "llega en 5 a 9 minutos",
+  "está llegando". Como mucho 4 buses en voz; el corte de tráfico, al final.
+- **Número de parada.** Se entiende en cifras, en palabras ("ciento noventa y nueve"), dígito a
+  dígito ("uno nueve nueve", "1 9 9", "1, 9, 9") y con relleno ("la parada número 199 por favor").
+  "La 199 a las 8" sigue siendo la 199.
+- **Parada que no existe**: "No encuentro la parada N…". Antes decía "no hay autobuses". Con SIRI
+  caído se dice que el servicio no está disponible, nunca "no hay autobuses".
+- **Intents que Alexa+ se inventa**: ya caían en la ayuda. Ahora, si traen un número de parada en
+  cualquier slot, se responde esa parada. CanFulfill sigue diciendo YES con los slots de más que
+  mete Alexa+ (ciudad, hora) y nunca llama a los servicios.
+- **MCP.**
+  - El primer bloque es exactamente el resumen corto, sin flechas ni símbolos; el detalle solo
+    aparece con más de 3 buses.
+  - Busca la parada por nombre de calle y pregunta cuál si hay varias.
+  - Sus instrucciones piden repetir "unos 12" o "5 a 9" tal cual.
+  - El esquema de salida lleva `minutesLow`, `minutesHigh`, `approximate` y `closures`.
+- **Estructura.**
+  - `src/app.ts` monta Express sin efectos al importar; `src/server.ts` solo arranca y apaga.
+  - `createSkill(storage)` recibe el almacenamiento.
+  - `MemoryStorage` (`STORAGE=memory`) existe, y sqlite3 solo se carga si se usa. Así los tests no
+    necesitan el módulo nativo, que no se compila con `ignore-scripts`.
+- **BusService** usa `ExpectedArrivalTime` o, si falta, `AimedArrivalTime`, y resta horas teniendo
+  en cuenta la zona horaria.
+
+Cómo se comprobó:
+- `npm test` en la raíz pasa 92 tests en proceso, con una web y un SIRI falsos en puertos locales,
+  sin red ni credenciales:
+  - skill, 31: arranque, intents con cifras, palabras y dígitos, intents de Alexa+, CanFulfill;
+  - MCP, 18;
+  - HTTP, 11: endpoint Alexa y `/alexa`, sobre de más de 100 KB aceptado, más de 2 MB → 413, Action
+    API con 404 y 503, MCP Streamable HTTP sin estado;
+  - parser, 25;
+  - frases, 7.
+- `npx tsc --noEmit` sale limpio.
+- Contra un servidor local (`STORAGE=memory`, leyendo la web local), `npm run test:local` pasa 15/15.
+- Nada publicado en la consola de Amazon y ningún `ask smapi`.
+
+### 7. Rendimiento general y errores — cerrado (lo encontrado)
+
+Errores reales que salieron al construir y probar:
+
+- **Build**: oxc no encontraba el tsconfig de los `.vue` dentro de `web/` (`2bdbd5e`).
+- **PWA**: el service worker no guardaba nada en caché durante el uso. Fallaban dos cosas:
+  1. Las reglas eran RegExp del tipo `^\/api…`, que Workbox compara con la URL completa: nunca
+     coincidían. Además apuntaban a openstreetmap.org, y las teselas vienen de openfreemap.
+  2. La ruta de navegación por defecto (`createHandlerBoundToURL('/')`) lanzaba
+     `non-precached-url` al arrancar el worker (con SSR, "/" no está precacheado). Eso cortaba el
+     registro de todas las rutas que venían detrás.
+
+  Ahora:
+  - catálogo de paradas y líneas: `StaleWhileRevalidate`;
+  - estilo del mapa: `StaleWhileRevalidate`;
+  - teselas, fuentes y sprites: `CacheFirst` (1500 entradas, 30 días);
+  - llegadas y posiciones: nunca en caché.
+
+  En headless, al volver a la página las 6 teselas pedidas salieron del service worker (6/6).
+- **Campana de aviso de llegada**: identificaba el bus por su hora exacta. Cuando SIRI movía la
+  hora en el siguiente sondeo, la campana se apagaba y otro toque creaba un segundo aviso del mismo
+  bus. Ahora lo identifica por vehículo y, si no lo hay, por hora ±4 min. Además cada lista de
+  llegadas registraba sus propios oyentes globales, duplicados; ahora solo escuchan los layouts.
+  Comprobado moviendo SIRI 50 s entre sondeos: la campana sigue encendida y un toque la apaga.
+- **Modelo de llegadas**: se guarda al apagar, y las escrituras van en cola.
+- **Skill**: usa una sola conexión SQLite compartida. El catálogo agrupa las peticiones
+  simultáneas; antes, N peticiones a la vez eran N descargas.
+- **Mapa**: los iconos de puntos de interés que faltan en el estilo base se atienden desde que se
+  crea el mapa. Antes se atendían desde `load` y salían 14 avisos por carga.
+- **Traducciones**: claves nuevas traducidas de verdad en los 13 idiomas; los 13 tienen las mismas
+  219 claves.
+
+**No tocado a propósito.** El aviso de consola "Expected value to be of type number, but found
+null instead" (3 por carga) viene de los filtros `rank` del estilo de openfreemap: sale también con
+todas nuestras capas quitadas. Quitarlo obligaría a descargar y reescribir el estilo nosotros, o a
+reprocesar todas las teselas tras cargar, y eso cuesta más que el aviso.
+
+**Regresión de 1–4 con todo junto**, sobre el build final: p1 9/9 y 5/5, p2 17/17, p3 10/10,
+p4 11/11, p7 12/12. Los scripts están en `web/tests/e2e/`, con un README para repetirlos.
+
+## Qué queda fuera
+
+- **Saturación y eventos**: no hay fuente abierta usable para Salamanca. La interfaz está lista y
+  no se inventa nada.
+- **El modelo aún no mejora a SIRI**: hoy lo iguala. Conviene revisar `/api/bus/prediction-stats`
+  (`evaluation.siriMeanAbsErrorS` frente a `modelMeanAbsErrorS`) tras una o dos semanas en
+  producción. Si no baja, el modelo se limita a decir "aprox." y rangos, que ya es honesto.
+- **Los cortes no mueven el minuto.** El cruce calle-recorrido es geométrico, contra el trazado
+  entre paradas y no contra la calle exacta por la que va el bus: puede haber algún falso positivo
+  o negativo.
+- **Festivos locales de Salamanca de 2027**: pendientes de verificar.
+- **Registro del add-on MCP en Alexa+ y recertificación de la skill**: solo los puede hacer el
+  dueño (ALEXA_PLUS.md §4–5).
+- **Pruebas headless**: no van en `npm test` porque necesitan servidor, navegador y buses en la
+  calle.
+- **Aviso de consola del estilo base**: ver el punto 7.
+
+## Cómo arrancar en local
+
+Web:
+
+```bash
+cd web
+npm ci
+npm test                       # 42 tests unitarios
+npm run dev                    # http://localhost:3000, o en producción:
+npm run build && PORT=3000 NUXT_DATA_DIR=./data node .output/server/index.mjs
+```
+
+Skill y MCP:
+
+```bash
+npm ci
+npm test                       # 92 tests en proceso, sin servidor ni credenciales
+STORAGE=memory VERIFY_SIGNATURE=false PORT=3001 WEB_API_URL=http://localhost:3000 npm run dev
+TEST_URL=http://localhost:3001/ npm run test:local   # 15 casos contra ese servidor
+```
+
+## Riesgos antes de desplegar
+
+- **Desplegar es fusionar.** Watchtower trae `:latest` solo: fusionar en `main` despliega en minutos
+  (DEPLOY.md).
+- **Volumen `/data` de la web.** Ahora guarda también `arrival-model.json`. Sin volumen, el modelo
+  empieza de cero en cada despliegue. En el compose actual ya está montado.
+- **La skill depende de la web.** Hay que poner `WEB_API_URL=http://web:3000` en el servicio
+  `alexa`; si no, lee la web pública, que funciona pero da una vuelta por Traefik. Si la web cae,
+  la skill va a SIRI directo con el tiempo que quede: más lento y sin corrección.
+- **Más carga a SIRI.** Las relecturas de seguimiento suben algo las peticiones a SIRI (como mucho
+  40 pendientes, y solo para paradas consultadas en los últimos 10 min). `ARRIVAL_FOLLOW_UP=0` las
+  apaga.
+- **Cortes de tráfico.** El servidor pide cada hora el GeoJSON al portal del Ayuntamiento. Si falla,
+  se queda con la última lista buena. `TRAFFIC_CLOSURES=0` lo apaga.
+- **Caché del service worker.** Las teselas ocupan hasta 1500 entradas en el móvil; se purgan si
+  falta espacio. Los usuarios con el worker antiguo pasan al nuevo solos (`autoUpdate`).
+- **Compresión.** `nitro.compressPublicAssets` sirve brotli/gzip precomprimidos. Si Traefik también
+  comprime, no pasa nada, pero esa parte de la mejora no se notará.
+- **Mapa diferido.** El mapa se carga después de la primera pintura, a propósito. Conviene revisar
+  en un móvil real que el hueco del mapa no salte.
+- **sqlite3.** La imagen Docker de la skill sigue necesitando el módulo nativo compilado, igual que
+  antes. `STORAGE=memory` es solo para local y tests.
+- **Copia principal del repo.** El trabajo de Alexa+ que había sin commit está en el primer commit
+  de la rama (`a4d1e72`) y también sigue sin commit en la copia principal. Antes de cambiar a esta
+  rama allí hay que descartar esa copia (`git checkout -- ALEXA_PLUS.md README.md src/handlers/index.ts src/mcp/server.ts`)
+  y quitar el worktree (`git worktree remove .claude/worktrees/mejora-radical`).
