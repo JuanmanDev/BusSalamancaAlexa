@@ -182,8 +182,7 @@ onMounted(async () => {
       class="fixed bottom-0 right-0 z-50 bg-black/50 text-white px-2 py-1 text-[10px] overflow-x-auto whitespace-nowrap [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       v-if="isRunningOnDebug && !false"
     >
-      paddings {{ mapStore.padding }}
-      pagePadding {{ mapStore.pagePadding }}
+      camera padding {{ mapStore.mapInstance?.getPadding?.() }}
       <!-- rotation {{ mapStore.rotation }}
       3d {{ mapStore.pitch }} -->
       context {{ mapStore.currentContext }}

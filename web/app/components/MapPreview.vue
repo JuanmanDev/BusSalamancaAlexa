@@ -16,13 +16,8 @@ const clickLocationButton = async () => {
     const success = await geolocation.requestLocation({ timeout: 7000 })
     
     if (success && geolocation.userLocation.value) {
-      const loc = geolocation.userLocation.value as any
-      mapStore.mapInstance?.flyTo({
-        center: [loc.lng || loc.longitude, loc.lat || loc.latitude],
-        zoom: 15,
-        duration: 2000,
-        essential: mapStore.forceAnimations
-      })
+      const loc = geolocation.userLocation.value
+      mapStore.updatePosition([{ lng: loc.lng, lat: loc.lat }], { zoom: 16, type: 'user' })
     } else {
       // Handle errors
       if (geolocation.permissionDenied.value) {
@@ -54,21 +49,15 @@ const clickLocationButton = async () => {
       }
     }
   } else {
-    // Already have location, just fly there
-    const loc = geolocation.userLocation.value as any
-    if (loc) {
-        mapStore.mapInstance?.flyTo({
-          center: [loc.lng || loc.longitude, loc.lat || loc.latitude],
-          zoom: 15,
-          duration: 2000,
-          essential: mapStore.forceAnimations
-        })
-    }
+    // Already have location: frame it in this window
+    const loc = geolocation.userLocation.value
+    mapStore.updatePosition([{ lng: loc.lng, lat: loc.lat }], { zoom: 16, type: 'user' })
   }
 }
 
 const zoomInAnimated = () => {
   const map = mapStore.mapInstance
+  mapStore.markUserMovedMap()
   if (map) {
     const currentZoom = map.getZoom()
     map.flyTo({
@@ -81,6 +70,7 @@ const zoomInAnimated = () => {
 
 const zoomOutAnimated = () => {
   const map = mapStore.mapInstance
+  mapStore.markUserMovedMap()
   if (map) {
     const currentZoom = map.getZoom()
     map.flyTo({
@@ -225,16 +215,9 @@ const toggleFullscreen = async () => {
       // to handle window resizing natively while in fullscreen.
       containerStyle.value = {}
 
-      // 7. Re-center map content with fullscreen padding.
-      //    Now that the container is fully expanded, trigger a smooth flyTo
-      //    so the points of interest animate to the center of the full viewport.
-      await nextTick()
-      if (mapStore.positionEvent) {
-        mapStore.updatePositionWithMapPreviewContainer(
-          mapStore.positionEvent.points,
-          { ...mapStore.positionEvent, type: 'manual' }
-        )
-      }
+      // BaseMap re-frames the current intention for the new window (or, if the person moved
+      // the map, keeps their view and only re-centres the padding).
+      mapStore.windowLayoutVersion++
     }, 500)
 
   } else {
@@ -293,16 +276,9 @@ const toggleFullscreen = async () => {
       // 7. Clear explicit styles so the component drops back into its static relative DOM wrapper
       containerStyle.value = {}
 
-      // 8. Re-center the map content with the restored page padding.
-      //    Wait for DOM to settle so the MapPreview container is back in its layout
-      //    position and padding calculation is accurate.
-      await nextTick()
-      if (mapStore.positionEvent) {
-        mapStore.updatePositionWithMapPreviewContainer(
-          mapStore.positionEvent.points,
-          { ...mapStore.positionEvent, type: 'manual' }
-        )
-      }
+      // BaseMap re-frames the current intention for the new window (or, if the person moved
+      // the map, keeps their view and only re-centres the padding).
+      mapStore.windowLayoutVersion++
     }, 500)
   }
 }

@@ -108,7 +108,7 @@ se cierra (código + comprobación) antes de abrir el siguiente.
 | Punto | Estado |
 |---|---|
 | 1. Datos viejos | **cerrado** |
-| 2. Mapa: encuadre y orden | pendiente |
+| 2. Mapa: encuadre y orden | **cerrado** |
 | 3. Home móvil | pendiente |
 | 4. Mismo mapa, capas | pendiente |
 | 5. Llegadas más reales | pendiente |
@@ -160,3 +160,49 @@ Cómo se comprobó (Chromium headless contra el build de producción, datos real
   sin posiciones nuevas durante más de 30 s no queda ningún autobús dibujado.
 - Límite: Chromium headless no congela una página visible por CDP, así que `freeze`/`resume` se
   probaron despachando los eventos, no con un Android real.
+
+### 2. Mapa: encuadre y orden — cerrado
+
+La causa del mal encuadre, leída en el código de MapLibre 5.24 (`cameraForBoxAndBearing`): el
+zoom se calcula restando el padding persistente que dejó el movimiento anterior *más* el padding
+pedido, y el centro se desplaza solo por el padding pedido. El "arreglo" anterior pedía la
+diferencia de paddings: el zoom salía bien pero el centro quedaba corrido la mitad de esa
+diferencia (225 px al pasar de la ficha en escritorio a pantalla completa, por ejemplo), y si un
+`flyTo` seguía en vuelo leía un padding a medio animar.
+
+Qué cambió:
+- `utils/mapCamera.ts`: la cámara (centro, zoom y padding) se calcula a mano a partir de la
+  ventana del mapa de la página, en Mercator, con rumbo, sin depender de lo que hizo el mapa antes.
+  El padding nunca es negativo (MapLibre lanza "Invalid value for edge-insets") y, si no cabe, se
+  reduce en proporción en vez de ponerse a 0. Con la ventana medio fuera de pantalla, el zoom se
+  calcula para la ventana entera.
+- `BaseMap.vue`: cada evento de posición es una *intención* ("encuadra esta parada / esta línea /
+  al usuario con sus paradas cercanas") que se guarda. Se vuelve a aplicar al girar el móvil, al
+  cambiar el tamaño, al abrir o cerrar la pantalla completa, al volver a la pestaña y cuando el
+  contenedor medía 0 px la primera vez (queda pendiente hasta que mide algo). Si la persona ha
+  movido el mapa con el dedo o con los botones, se respeta su vista y solo se recoloca el padding.
+  Al hacer scroll, el centro sigue a la ventana. Margen de 28 px y una franja inferior de 44 px
+  para que los botones de zoom y pantalla completa no tapen paradas.
+- Se quitó el retraso de 800 ms de las peticiones de posición: las que llegan juntas se funden en
+  la última.
+- Home: encuadra al usuario junto con sus 4 paradas más cercanas (antes, solo al usuario a zoom 15).
+- Paradas, autobuses, usuario y líneas pasan de marcadores DOM a capas de MapLibre
+  (`utils/mapLayers.ts`, iconos dibujados en canvas con los mismos colores y forma). Orden fijo de
+  abajo arriba: líneas, halo de buses, buses, **paradas**, usuario. Un autobús ya no puede tapar
+  una parada. Al tocar, gana el elemento más cercano al dedo y, en empate, la parada.
+- Se borraron `StopMarker.vue`, `VehicleMarker.vue`, `UserLocationMarker.vue`,
+  `RouteLinesLayer.vue` y el generador SVG que ya no usaba nadie.
+
+Cómo se comprobó:
+- `web/tests/mapCamera.test.ts` (12 casos, `npm test` en `web/`): parada centrada, línea entera
+  dentro y ajustada en móvil y escritorio, ventana parcial o totalmente fuera de pantalla, padding
+  que no cabe, contenedor a 0, puntos inválidos, mapa girado 30/−45/90/180°.
+- Chromium headless contra el build de producción, midiendo con `map.project()` dónde cae cada
+  punto respecto a la ventana real de la página (17/17): parada centrada en móvil; tras girar a
+  horizontal; al abrir y al cerrar pantalla completa; línea 12 (63 paradas) dentro y ajustada en
+  móvil y escritorio tras haber estado en pantalla completa (el caso del fallo); al volver a la
+  pestaña con otro tamaño; con el contenedor a 0 px en el primer intento; escritorio con panel
+  lateral y tras redimensionar; home con usuario + paradas cercanas. Orden: en el estilo la capa
+  de paradas va por encima de la de buses; con un bus colocado exactamente encima de la parada 41,
+  `queryRenderedFeatures` devuelve primero la parada, la captura lo confirma, y tocar ahí abre la
+  parada.

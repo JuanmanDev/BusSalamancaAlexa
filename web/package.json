@@ -9,7 +9,8 @@
     "dev:local": "nuxt dev --host",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "test": "node --test \"tests/*.test.ts\""
   },
   "dependencies": {
     "@indoorequal/vue-maplibre-gl": "^8.4.2",

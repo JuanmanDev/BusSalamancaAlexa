@@ -299,71 +299,50 @@ export const useMapStore = defineStore('map', () => {
     }
 
     // ===== Position Actions =====
+    // A position event is an intention ("frame this stop", "frame this line"); BaseMap computes
+    // the camera for the page's map window and re-applies it when that window changes. Events
+    // issued in the same moment (a context setter, then a focus) collapse into the last one.
     let positionUpdateTimeout: ReturnType<typeof setTimeout> | null = null
-    let lastPositionUpdateTime = 0
+    let pendingPosition: MapPositionEvent | null = null
+    let positionSeq = 0
 
-    function executePositionUpdate(payload: any) {
-        positionEvent.value = payload
-        lastPositionUpdateTime = Date.now()
+    function queuePosition(payload: MapPositionEvent) {
+        pendingPosition = payload
+        if (positionUpdateTimeout) return
+        positionUpdateTimeout = setTimeout(() => {
+            positionUpdateTimeout = null
+            if (pendingPosition) positionEvent.value = pendingPosition
+            pendingPosition = null
+        }, 30)
     }
 
-    /** Reset debounce so the next position update fires immediately. */
-    function resetPositionDebounce() {
-        if (positionUpdateTimeout) clearTimeout(positionUpdateTimeout)
-        lastPositionUpdateTime = 0
-    }
+    /** Kept for callers that used to reset the old 800 ms debounce. */
+    function resetPositionDebounce() {}
 
     function updatePosition(points: { lat: number; lng: number }[], options: { zoom?: number, bearing?: number, pitch?: number, padding?: any, type?: PositionEventType, animate?: boolean } = {}) {
-        console.log('updatePosition', points, options);
-        const payload = {
-            id: Date.now(),
+        queuePosition({
+            id: ++positionSeq,
             type: options.type || 'manual',
             points,
             zoom: options.zoom,
             bearing: options.bearing,
             pitch: options.pitch,
             padding: options.padding,
-            animate: options.animate
-        }
-
-        const now = Date.now()
-        if (now - lastPositionUpdateTime < 800) {
-            if (positionUpdateTimeout) clearTimeout(positionUpdateTimeout)
-            positionUpdateTimeout = setTimeout(() => executePositionUpdate(payload), 800 - (now - lastPositionUpdateTime))
-        } else {
-            executePositionUpdate(payload)
-        }
+            animate: options.animate,
+        })
     }
 
+    /** Same as updatePosition: the window is measured by BaseMap when the camera is applied. */
     async function updatePositionWithMapPreviewContainer(points: { lat: number; lng: number }[], options: { zoom?: number, padding?: any, type?: PositionEventType, animate?: boolean } = {}) {
-        console.log('updatePositionWithMapPreviewContainer', points, options);
+        updatePosition(points, options)
+    }
 
-        await nextTick(); // Wait for any DOM changes to settle (like exiting fullscreen) before reading rect
-        setPagePaddingFromMapPreviewContainer();
-
-        // options.padding is passed through as-is to the position event.
-        // The final padding calculation (base + margin + extra) is done by getEffectivePadding()
-        // when consumed in BaseMap.vue, so we don't add any buffers here.
-        const payload = {
-            id: Date.now(),
-            type: options.type || 'manual',
-            points,
-            zoom: options.zoom,
-            padding: options.padding,
-            animate: options.animate
-        }
-
-        const now = Date.now()
-        if (now - lastPositionUpdateTime < 800) {
-            // Last-wins: cancel pending update and schedule the newest one
-            if (positionUpdateTimeout) {
-                clearTimeout(positionUpdateTimeout)
-                console.log('updatePositionWithMapPreviewContainer cleared timeout');
-            }
-            positionUpdateTimeout = setTimeout(() => executePositionUpdate(payload), 100)
-        } else {
-            executePositionUpdate(payload)
-        }
+    // The page's map window moved or resized (BaseMap re-frames), or the person moved the map
+    // themselves (BaseMap stops re-framing until the next intention).
+    const windowLayoutVersion = ref(0)
+    const userCameraVersion = ref(0)
+    function markUserMovedMap() {
+        userCameraVersion.value++
     }
 
     function setMapState(state: Partial<MapState>) {
@@ -440,13 +419,7 @@ export const useMapStore = defineStore('map', () => {
         selectedVehicle.value = vehicle
 
 
-        positionEvent.value = {
-            id: Date.now(),
-            points: [{ lng: vehicle.longitude, lat: vehicle.latitude }],
-            zoom: 16,
-            // No explicit padding — getEffectivePadding() handles it
-            type: 'vehicle'
-        }
+        updatePosition([{ lng: vehicle.longitude, lat: vehicle.latitude }], { zoom: 16, type: 'vehicle' })
         if (currentContext.value !== 'route') {
             setFullscreen(true);
         }
@@ -548,12 +521,9 @@ export const useMapStore = defineStore('map', () => {
         isInteractive.value = value
         showControls.value = value
 
-        // Only re-trigger position when ENTERING fullscreen (to adjust padding).
-        // Exiting defers to the destination page's context setter.
-        // Skipped when the caller handles positioning itself (e.g., focusOnStop).
-        if (value && !skipPositionUpdate && positionEvent.value) {
-            updatePositionWithMapPreviewContainer(positionEvent.value.points, { ...positionEvent.value, type: 'manual' })
-        }
+        // BaseMap re-frames the current intention for the new window once the transition ends
+        // (unless the person moved the map). `skipPositionUpdate` is kept for callers' clarity.
+        void skipPositionUpdate
     }
 
     function reset() {
@@ -733,18 +703,16 @@ export const useMapStore = defineStore('map', () => {
         startGlobalVehicleUpdates()
     }
 
+    /** Frame the user together with the closest stops, so "where is my stop" is one glance. */
     async function updateMapToUserLocation(allStopsData: BusStop[], geolocation: ReturnType<typeof useGeolocation>) {
-        if (!geolocation.userLocation.value) return
-
-        const points = [{
-            lng: geolocation.userLocation.value.lng,
-            lat: geolocation.userLocation.value.lat
-        }]
-
-        // Stops are already set by the caller — only trigger the position update
-        updatePositionWithMapPreviewContainer(points, {
-            zoom: 15
-        })
+        const here = geolocation.userLocation.value
+        if (!here) return
+        const nearby = geolocation.getNearbyStops(allStopsData, 0.6).slice(0, 4)
+        const points = [
+            { lng: here.lng, lat: here.lat },
+            ...nearby.map(s => ({ lng: s.longitude!, lat: s.latitude! })),
+        ]
+        updatePosition(points, { zoom: 16, type: nearby.length ? 'multi-stop' : 'user' })
     }
 
     async function setContextToStopPage(stopId: string) {
@@ -1254,6 +1222,7 @@ export const useMapStore = defineStore('map', () => {
         ro = new ResizeObserver(() => {
             if (hasPageMapPreview.value && !isFullscreen.value) {
                 setPagePaddingFromMapPreviewContainer();
+                windowLayoutVersion.value++
             }
         });
     }
@@ -1369,5 +1338,8 @@ export const useMapStore = defineStore('map', () => {
         registerMapPreview,
         unregisterMapPreview,
         activeMapPreviewElement,
+        windowLayoutVersion,
+        userCameraVersion,
+        markUserMovedMap,
     }
 })

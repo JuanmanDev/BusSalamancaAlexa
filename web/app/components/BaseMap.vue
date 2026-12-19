@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import { MglMap, MglAttributionControl, useMap } from '@indoorequal/vue-maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import maplibregl from 'maplibre-gl'
+import type { Map as MlMap, MapMouseEvent } from 'maplibre-gl'
 import type { BusStop, BusVehicle, BusLine } from '~/types/bus'
-import { getLineColor, getLineColorHex } from '~/utils/bus'
+import type { MapPositionEvent } from '~/stores/map'
+import { getLineColor } from '~/utils/bus'
+import { clampPadding, computeCamera, type Insets } from '~/utils/mapCamera'
+import {
+  handleMissingImage, installBusLayers, pickFeature, routesCollection, setRouteTheme, setSourceData,
+  stopsCollection, userCollection, vehiclesCollection, BUS_LAYERS, BUS_SOURCES,
+  type MarkerState, type PlacedVehicle,
+} from '~/utils/mapLayers'
 
 // ===== Map Configuration =====
 const MAP_CONFIG = {
   maxZoom: 18,
-  minZoom: 10, // Allow zooming out enough for fitBounds on wide lines
+  minZoom: 10, // Allow zooming out enough to frame the longest lines
   defaultCenter: [-5.6635, 40.9701] as [number, number],
 }
-
-// Map key for useMap() composable access
 const MAP_KEY = 'busMapKey'
-
-// Zoom-based visibility thresholds
-const STOP_VISIBILITY_ZOOM = 0
-const VEHICLE_VISIBILITY_ZOOM = 0
+/** Room between framed points and the edge of the page's map window (icons are ~30 px wide). */
+const WINDOW_MARGIN = 28
+const FULLSCREEN_MARGIN = 20
+/** The window's zoom and fullscreen buttons sit along its bottom edge: keep points above them. */
+const CONTROLS_BAND = 44
 
 const props = withDefaults(defineProps<{
   center?: [number, number]
@@ -43,7 +49,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   stopClick: [stop: BusStop]
   vehicleClick: [vehicle: BusVehicle]
-  mapReady: [map: maplibregl.Map]
+  mapReady: [map: MlMap]
 }>()
 
 const colorMode = useColorMode()
@@ -52,31 +58,25 @@ const mapStore = useMapStore()
 const router = useRouter()
 const localePath = useLocalePath()
 const { locale } = useI18n()
+const { trackClick } = useAnalytics()
+const lifecycle = useAppLifecycle()
 
-// Map styles
 const LIGHT_STYLE = 'https://tiles.openfreemap.org/styles/bright'
 const DARK_STYLE = 'https://tiles.openfreemap.org/styles/dark'
+const isDark = computed(() => colorMode.value === 'dark')
+const mapStyle = computed(() => isDark.value ? DARK_STYLE : LIGHT_STYLE)
 
-const mapStyle = computed(() =>
-  colorMode.value === 'dark' ? DARK_STYLE : LIGHT_STYLE
-)
+// The camera is driven by position events; these only seed the first frame.
+const initialCenter = props.center
+const initialZoom = props.zoom
 
-// Access map instance via useMap composable
 const mapInstance = useMap(MAP_KEY)
-
-// Current zoom level for dynamic sizing
-const currentZoom = ref(props.zoom)
-
-// Animation flag: suppresses marker transitions during flyTo/fitBounds
-const isAnimating = ref(false)
 
 // Get lines to display names in the card
 const { data: allLines } = await useBusLines() as { data: Ref<BusLine[]> }
 
-// ===== Marker State via CSS Cascade =====
-// Instead of computing state per-marker (300+ reactive evaluations),
 // ===== Marker States =====
-function getStopState(stop: BusStop): 'highlighted' | 'dimmed' | 'normal' {
+function getStopState(stop: BusStop): MarkerState {
   if (mapStore.selectedRoute && mapStore.selectedRoute.segments) {
     const isRouteStop = mapStore.selectedRoute.segments.some((s: any) => s.from?.id === stop.id || s.to?.id === stop.id)
     return isRouteStop ? 'highlighted' : 'dimmed'
@@ -93,7 +93,7 @@ function getStopState(stop: BusStop): 'highlighted' | 'dimmed' | 'normal' {
   return 'normal'
 }
 
-function getVehicleState(vehicle: BusVehicle): 'highlighted' | 'dimmed' | 'normal' {
+function getVehicleState(vehicle: BusVehicle): MarkerState {
   if (mapStore.selectedRoute && mapStore.selectedRoute.segments) {
     const isRouteLine = mapStore.selectedRoute.segments.some((s: any) => s.lineId === vehicle.lineId)
     return isRouteLine ? 'highlighted' : 'dimmed'
@@ -107,11 +107,9 @@ function getVehicleState(vehicle: BusVehicle): 'highlighted' | 'dimmed' | 'norma
   return 'normal'
 }
 
-
 // ===== Vehicle Staleness =====
 // One app-wide clock (paused while the page is hidden) instead of a timer per map.
-const { now: nowMs } = useAppLifecycle()
-const now = computed(() => new Date(nowMs.value))
+const nowMs = lifecycle.now
 // Positions older than this are not drawn: a bus shown where it was a while ago is a lie.
 const VEHICLES_STALE_MS = 30_000
 const VEHICLE_MAX_AGE_MS = 2 * 60_000
@@ -155,310 +153,335 @@ function getNextArrivalMinutes(lineId: string): number | null {
   return next && next.minutes <= 30 ? next.minutes : null
 }
 
-// Discrete Zoom Scale (CSS custom property — avoids classes on root div)
-const zoomScale = computed(() => {
-  const z = currentZoom.value
-  if (z < 13) return 0.6
-  if (z < 15) return 0.8
-  return 1.0
+// ===== Layers =====
+// Stops, buses, the user and route lines are MapLibre layers (see utils/mapLayers.ts): drawn by
+// the GPU with the map, in a fixed order that keeps stops above buses.
+let layersReady = false
+
+function currentMap(): MlMap | null {
+  return (mapInstance.map as MlMap | undefined) ?? null
+}
+
+const stopsData = computed(() => stopsCollection(props.stops ?? [], getStopState))
+const userLocation = computed(() => props.showUserLocation ? geolocation.userLocation.value : null)
+const userData = computed(() => userCollection(userLocation.value))
+const routesData = computed(() => routesCollection(mapStore.selectedRoute, mapStore.linesToDraw))
+
+watch(stopsData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.stops, data) })
+watch(userData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.user, data) })
+watch(routesData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.routes, data) })
+watch(isDark, dark => { const m = currentMap(); if (m && layersReady) setRouteTheme(m, dark) })
+
+// Buses glide to each new position instead of jumping (positions arrive every 3 s). One loop for
+// all of them, at most ~30 updates a second, and only while something is moving.
+const VEHICLE_GLIDE_MS = 2500
+const glides = new Map<string, { fromLng: number, fromLat: number, toLng: number, toLat: number, start: number }>()
+let glideFrame: number | null = null
+let lastGlideWrite = 0
+
+function placedVehicles(at: number): PlacedVehicle[] {
+  return activeVehicles.value.map((vehicle) => {
+    const g = glides.get(vehicle.id)
+    if (!g) return { vehicle, lng: vehicle.longitude, lat: vehicle.latitude }
+    const t = Math.min(1, (at - g.start) / VEHICLE_GLIDE_MS)
+    const ease = 1 - Math.pow(1 - t, 3)
+    return { vehicle, lng: g.fromLng + (g.toLng - g.fromLng) * ease, lat: g.fromLat + (g.toLat - g.fromLat) * ease }
+  })
+}
+
+function writeVehicles(at = performance.now()) {
+  const m = currentMap()
+  if (!m || !layersReady) return
+  setSourceData(m, BUS_SOURCES.vehicles, vehiclesCollection(placedVehicles(at), getVehicleState))
+}
+
+function glideLoop(at: number) {
+  glideFrame = null
+  let moving = false
+  for (const g of glides.values()) if (at - g.start < VEHICLE_GLIDE_MS) { moving = true; break }
+  if (at - lastGlideWrite >= 33 || !moving) {
+    lastGlideWrite = at
+    writeVehicles(at)
+  }
+  if (moving) glideFrame = requestAnimationFrame(glideLoop)
+}
+
+watch(activeVehicles, (list) => {
+  const at = performance.now()
+  const seen = new Set<string>()
+  for (const v of list) {
+    seen.add(v.id)
+    const g = glides.get(v.id)
+    if (!g) {
+      glides.set(v.id, { fromLng: v.longitude, fromLat: v.latitude, toLng: v.longitude, toLat: v.latitude, start: at - VEHICLE_GLIDE_MS })
+      continue
+    }
+    if (g.toLng === v.longitude && g.toLat === v.latitude) continue
+    // Start from wherever the bus is drawn right now, so a new position mid-glide does not jump.
+    const t = Math.min(1, (at - g.start) / VEHICLE_GLIDE_MS)
+    const ease = 1 - Math.pow(1 - t, 3)
+    const fromLng = g.fromLng + (g.toLng - g.fromLng) * ease
+    const fromLat = g.fromLat + (g.toLat - g.fromLat) * ease
+    // A jump of more than ~1 km is a different trip or a GPS glitch: place it, do not slide it.
+    const far = Math.abs(v.longitude - fromLng) > 0.012 || Math.abs(v.latitude - fromLat) > 0.009
+    glides.set(v.id, far
+      ? { fromLng: v.longitude, fromLat: v.latitude, toLng: v.longitude, toLat: v.latitude, start: at - VEHICLE_GLIDE_MS }
+      : { fromLng, fromLat, toLng: v.longitude, toLat: v.latitude, start: at })
+  }
+  for (const id of glides.keys()) if (!seen.has(id)) glides.delete(id)
+  writeVehicles(at)
+  if (glideFrame === null) glideFrame = requestAnimationFrame(glideLoop)
 })
 
-// Zoom throttling with debounce (avoids jank during flyTo)
-// During animations, zoom events are ignored by debounce naturally
-let zoomTimeout: ReturnType<typeof setTimeout> | null = null
-function updateZoom() {
-  if (zoomTimeout) clearTimeout(zoomTimeout)
-  zoomTimeout = setTimeout(() => {
-    if (mapInstance.map) {
-      currentZoom.value = mapInstance.map.getZoom()
-    }
-  }, isAnimating.value ? 500 : 100) // Longer debounce during flyTo
+// Highlight changes restyle the buses right away, without waiting for the next position.
+watch(() => [mapStore.selectedVehicle?.id, mapStore.highlightLineId, mapStore.selectedRoute], () => writeVehicles())
+
+function installLayers(m: MlMap) {
+  installBusLayers(m, { dark: isDark.value })
+  layersReady = true
+  setSourceData(m, BUS_SOURCES.stops, stopsData.value)
+  setSourceData(m, BUS_SOURCES.user, userData.value)
+  setSourceData(m, BUS_SOURCES.routes, routesData.value)
+  writeVehicles()
 }
 
-// Rotation/Pitch throttling
-let rotateFrame: number | null = null
-function updateCamera() {
-  if (rotateFrame) return
-  rotateFrame = requestAnimationFrame(() => {
-    if (mapInstance.map) {
-      mapStore.rotation = mapInstance.map.getBearing()
-      mapStore.pitch = mapInstance.map.getPitch()
-    }
-    rotateFrame = null
-  })
-}
+onBeforeUnmount(() => {
+  if (glideFrame !== null) cancelAnimationFrame(glideFrame)
+})
 
-// ===== Map Event Handlers =====
-function onMapReady(map: maplibregl.Map) {
-  mapStore.mapInstance = map
-  emit('mapReady', map)
-}
+// ===== Camera =====
+// A position event is an intention ("show this stop", "show this line"), kept after it has been
+// applied: when the window it was framed for changes — rotation, a panel opening, coming back to
+// the tab, a map that measured 0 px the first time — it is framed again, unless the person has
+// moved the map themselves since. See utils/mapCamera.ts for why the camera is computed here.
+let currentIntent: MapPositionEvent | null = null
+let pendingIntent: MapPositionEvent | null = null
+let userMoved = false
+const lastCamera = shallowRef<{ center: [number, number], zoom: number, padding: Insets } | null>(null)
 
-function onMapLoad() {
-  const mapRef = mapInstance.map
-  if (!mapRef) return
-
-  onMapReady(mapRef)
-
-  // Disable 3D buildings for performance
-  const style = mapRef.getStyle()
-  if (style?.layers) {
-    style.layers.forEach((layer: any) => {
-      if (layer.type === 'fill-extrusion') {
-        mapRef.setLayoutProperty(layer.id, 'visibility', 'none')
-      }
-    })
+function measureWindow(m: MlMap): { window: Insets, margin: number } | null {
+  const container = m.getContainer().getBoundingClientRect()
+  if (mapStore.isFullscreen) return { window: { top: 0, right: 0, bottom: CONTROLS_BAND, left: 0 }, margin: FULLSCREEN_MARGIN }
+  const el = mapStore.activeMapPreviewElement ?? document.getElementById('mapPreviewContainer')
+  if (!el) return { window: { top: 0, right: 0, bottom: 0, left: 0 }, margin: WINDOW_MARGIN }
+  const r = el.getBoundingClientRect()
+  if (r.width < 2 || r.height < 2) return null
+  return {
+    window: {
+      top: r.top - container.top,
+      left: r.left - container.left,
+      right: container.right - r.right,
+      bottom: container.bottom - r.bottom + CONTROLS_BAND,
+    },
+    margin: WINDOW_MARGIN,
   }
-
-  // Setup interaction listeners
-  setupMapListeners(mapRef)
-
-  // Suppress missing image warning from base map styles (like 'wood-pattern')
-  mapRef.on('styleimagemissing', (e: any) => {
-    // We intentionally ignore missing images from the base style to prevent console spam
-    // as we aren't using these textures (like wood-pattern) in our custom layers.
-  });
-
-  // Emit for legacy compatibility
-  emit('mapReady', mapRef)
-
-  // Force always enabled scrolling
-  mapRef.scrollZoom.enable()
-  mapRef.boxZoom.enable()
-  mapRef.dragRotate.enable()
-  mapRef.dragPan.enable()
-  mapRef.keyboard.enable()
-  mapRef.doubleClickZoom.enable()
-  mapRef.touchZoomRotate.enable()
-
-  mapRef.setPadding({ top: 20, bottom: 20, left: 20, right: 20 })
-
-  // Apply padding
-  if (props.padding) {
-    // mapRef.setPadding(props.padding)
-  }
-
-  // Retrigger any pending position
-  mapStore.setFullscreen(mapStore.isFullscreen)
 }
 
-function setupMapListeners(mapRef: maplibregl.Map) {
-  // Only clear highlight on direct map click (NOT on drag)
-  mapRef.on('click', (e: any) => {
-    if (e.defaultPrevented) return
-    if (mapStore.highlightStopId) {
-      mapStore.clearHighlight()
-    }
+function extraMargin(padding: MapPositionEvent['padding'] | number | undefined): number {
+  if (typeof padding === 'number') return padding
+  if (!padding) return 0
+  return Math.max(padding.top ?? 0, padding.bottom ?? 0, padding.left ?? 0, padding.right ?? 0)
+}
+
+function prefersReducedMotion() {
+  return !mapStore.forceAnimations && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+function applyIntent(intent: MapPositionEvent, how: 'fly' | 'ease' | 'jump') {
+  const m = currentMap()
+  if (!m) { pendingIntent = intent; return }
+  const container = m.getContainer()
+  const width = container.clientWidth
+  const height = container.clientHeight
+  const measured = width > 0 && height > 0 ? measureWindow(m) : null
+  if (!measured) { pendingIntent = intent; return }
+  // MapLibre notices container size changes through its own observer, a frame later.
+  const tr = (m as any).transform as { width: number, height: number }
+  if (tr.width !== width || tr.height !== height) m.resize()
+
+  const camera = computeCamera({
+    points: intent.points,
+    width,
+    height,
+    window: measured.window,
+    margin: measured.margin + extraMargin(intent.padding as any),
+    bearing: intent.bearing ?? m.getBearing(),
+    zoom: intent.zoom,
+    maxZoom: 17,
+    minZoom: MAP_CONFIG.minZoom,
   })
+  if (!camera) { pendingIntent = intent; return }
 
-  mapRef.on('moveend', () => {
-    const center = mapRef.getCenter()
-    const zoom = mapRef.getZoom()
-    const bearing = mapRef.getBearing()
-    const pitch = mapRef.getPitch()
-    mapStore.center = [center.lng, center.lat]
-    mapStore.zoom = zoom
-    mapStore.rotation = bearing
-    mapStore.pitch = pitch
+  pendingIntent = null
+  currentIntent = intent
+  userMoved = false
+  lastCamera.value = { center: camera.center, zoom: camera.zoom, padding: camera.padding }
+  const options = {
+    center: camera.center,
+    zoom: camera.zoom,
+    bearing: camera.bearing,
+    pitch: intent.pitch ?? m.getPitch(),
+    padding: camera.padding,
+  }
+  if (how === 'jump' || intent.animate === false || prefersReducedMotion()) m.jumpTo(options)
+  else if (how === 'ease') m.easeTo({ ...options, duration: 350 })
+  else m.flyTo({ ...options, duration: 800, essential: mapStore.forceAnimations })
+}
 
-    // Sync zoom scale to final level, then re-enable marker transitions
-    currentZoom.value = zoom
-    if (isAnimating.value) {
-      isAnimating.value = false
-    }
-  })
+/** Keep the camera's centre in the window while the window scrolls or the user has moved the map. */
+function followWindow() {
+  const m = currentMap()
+  if (!m || mapStore.isTransitioning || m.isMoving()) return
+  const container = m.getContainer()
+  // A hidden map (0 px) has no window to follow; MapLibre would get negative insets and throw.
+  if (!container.clientWidth || !container.clientHeight) return
+  const measured = measureWindow(m)
+  if (!measured) return
+  const padding = clampPadding(measured.window, measured.margin, container.clientWidth, container.clientHeight)
+  const current = m.getPadding()
+  if (padding.top === current.top && padding.bottom === current.bottom && padding.left === current.left && padding.right === current.right) return
+  m.setPadding(padding)
+}
 
-  // Track rotation & pitch
-  mapRef.on('rotate', updateCamera)
-  mapRef.on('pitch', updateCamera)
-
-  // Track zoom for dynamic marker sizing - THROTTLED
-  mapRef.on('zoom', updateZoom)
-
-  // Deselect vehicle on drag start
-  mapRef.on('dragstart', () => {
-    if (mapStore.selectedVehicle) {
-      mapStore.clearHighlight()
-    }
-  })
+let reframeTimer: ReturnType<typeof setTimeout> | null = null
+function scheduleReframe(how: 'ease' | 'jump', delay = 120) {
+  if (reframeTimer) clearTimeout(reframeTimer)
+  reframeTimer = setTimeout(() => {
+    reframeTimer = null
+    if (mapStore.isTransitioning) return scheduleReframe(how, 200)
+    if (pendingIntent) return applyIntent(pendingIntent, how)
+    if (currentIntent && !userMoved) return applyIntent(currentIntent, how)
+    followWindow()
+  }, delay)
 }
 
 watch(() => mapStore.positionEvent, (event) => {
-  const m = mapInstance.map
-  if (!m || !event) return
+  if (!event) return
+  applyIntent(event, 'fly')
+})
 
-  console.log('positionEvent', event)
+// The page's window changed size or place (panel opened, page layout settled, rotation).
+watch(() => mapStore.windowLayoutVersion, () => scheduleReframe('ease'))
+watch(() => mapStore.isFullscreen, () => scheduleReframe('ease', 60))
+watch(() => mapStore.userCameraVersion, () => { userMoved = true })
+lifecycle.onResume(() => scheduleReframe('jump', 0))
 
-  // NOTE: Do NOT call m.setPadding({0,0,0,0}) here!
-  // flyTo/fitBounds set persistent padding via their `padding` option automatically.
-  // Calling setPadding() beforehand would cause an INSTANT visual jump (resetting
-  // the old asymmetric padding), leaving almost nothing for flyTo to animate —
-  // especially for single-point stops where center/zoom don't change.
+let scrollFrame: number | null = null
+function onScroll() {
+  if (scrollFrame !== null) return
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = null
+    if (!mapStore.isFullscreen) followWindow()
+  })
+}
 
-  const points = event.points
-  const isSinglePoint = points.length === 1
-
-  if (isSinglePoint) {
-    const point = points[0]!
-
-    // Use centralized padding calculation — no inline buffers needed
-    const finalPadding = mapStore.getEffectivePadding()
-
-    console.log('finalPadding', finalPadding)
-
-    // Safe padding guard
-    const containerHeight = m.getContainer().clientHeight || 800
-    const containerWidth = m.getContainer().clientWidth || 800
-    
-    // Validate padding to prevent "null instead of number" crash in MapLibre
-    let safePadding = finalPadding
-    if (safePadding) {
-      if ((safePadding.top || 0) + (safePadding.bottom || 0) >= containerHeight * 0.9) {
-        console.warn('Padding vertically exceeds map height, defaulting to 0', safePadding, containerHeight)
-        safePadding = { top: 0, bottom: 0, left: 0, right: 0 }
-      }
-      if ((safePadding.left || 0) + (safePadding.right || 0) >= containerWidth * 0.9) {
-        console.warn('Padding horizontally exceeds map width, defaulting to 0', safePadding, containerWidth)
-        safePadding = { top: 0, bottom: 0, left: 0, right: 0 }
-      }
-    }
-
-    console.log('flying to', {
-      center: [point.lng, point.lat],
-      zoom: event.zoom,
-      padding: safePadding,
-      bearing: event.bearing ?? m.getBearing(),
-      pitch: event.pitch ?? m.getPitch(),
-    })
-
-    // Suppress marker transitions during flyTo to prevent jank
-    isAnimating.value = true
-
-    m.flyTo({
-      center: [point.lng, point.lat],
-      zoom: event.zoom,
-      padding: safePadding,
-      bearing: event.bearing ?? m.getBearing(),
-      pitch: event.pitch ?? m.getPitch(),
-      duration: event.animate === false ? 0 : 800,
-      essential: mapStore.forceAnimations,
-    })
-  } else if (points.length > 1) {
-
-    const bounds = new maplibregl.LngLatBounds()
-    let validPoints = 0
-    points.forEach((p: any) => {
-      if (typeof p.lng === 'number' && typeof p.lat === 'number' && !isNaN(p.lng) && !isNaN(p.lat)) {
-        bounds.extend([p.lng, p.lat])
-        validPoints++
-      }
-    })
-
-    if (validPoints < 2) {
-      console.warn("Not enough valid points for fitBounds!", points)
-      return
-    }
-
-    // Use centralized padding calculation with optional extra padding from the event
-    const finalPadding = mapStore.getEffectivePadding(event.padding)
-    
-    const containerHeight = m.getContainer().clientHeight || 800
-    const containerWidth = m.getContainer().clientWidth || 800
-    let safePadding = finalPadding
-    if (safePadding) {
-      if ((safePadding.top || 0) + (safePadding.bottom || 0) >= containerHeight * 0.9) {
-        console.warn('fitBounds: Padding vertically exceeds map height, defaulting to 0', safePadding, containerHeight)
-        safePadding = { top: 0, bottom: 0, left: 0, right: 0 }
-      }
-      if ((safePadding.left || 0) + (safePadding.right || 0) >= containerWidth * 0.9) {
-        console.warn('fitBounds: Padding horizontally exceeds map width, defaulting to 0', safePadding, containerWidth)
-        safePadding = { top: 0, bottom: 0, left: 0, right: 0 }
-      }
-    }
-
-    // Suppress marker transitions during fitBounds to prevent jank
-    isAnimating.value = true
-
-    // MapLibre quirk: `fitBounds()` computes zoom/center using the map's CURRENT persistent
-    // padding (left by a previous flyTo/easeTo) PLUS the `padding` option, and then strips the
-    // option before animating. When a previous flyTo left e.g. left=320 and we ask for
-    // left=320 again, the bounds get fitted with 640px on the left → "duplicated margin".
-    // Fix: compute the camera with the DIFFERENCE vs. the current padding, then flyTo with the
-    // desired padding so the persistent padding ends up exactly as requested.
-    const bearing = event.bearing ?? m.getBearing()
-    const pitch = event.pitch ?? m.getPitch()
-    const currentPadding = m.getPadding()
-    const paddingDelta = {
-      top: safePadding.top - (currentPadding.top || 0),
-      bottom: safePadding.bottom - (currentPadding.bottom || 0),
-      left: safePadding.left - (currentPadding.left || 0),
-      right: safePadding.right - (currentPadding.right || 0),
-    }
-
-    const camera = m.cameraForBounds(bounds, { padding: paddingDelta, bearing, maxZoom: MAP_CONFIG.maxZoom })
-    if (!camera) {
-      console.warn('fitBounds: could not compute camera for bounds', bounds)
-      return
-    }
-
-    m.flyTo({
-      center: camera.center,
-      zoom: camera.zoom,
-      padding: safePadding,
-      bearing,
-      pitch,
-      duration: event.animate === false ? 0 : 800,
-      essential: mapStore.forceAnimations,
-    })
-  }
-}, { deep: true })
-
-// Padding is now handled exclusively via flyTo/fitBounds padding parameter.
-// No persistent setPadding needed.
+onMounted(() => {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.visualViewport?.addEventListener('resize', onScroll)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll)
+  window.visualViewport?.removeEventListener('resize', onScroll)
+  if (scrollFrame !== null) cancelAnimationFrame(scrollFrame)
+  if (reframeTimer) clearTimeout(reframeTimer)
+})
 
 // ===== Vehicle Following =====
 watch(
   () => mapStore.selectedVehicle,
   (vehicle, oldVehicle) => {
     if (!vehicle) return
-    const m = mapInstance.map
+    const m = currentMap()
     if (!m) return
-
-    // flyTo/easeTo set persistent padding via their padding param — no need to pre-reset
-    const finalPadding = mapStore.getEffectivePadding()
-
-    // Case 1: Switched to a DIFFERENT vehicle -> Fly to it
-    const idChanged = !oldVehicle || vehicle.id !== oldVehicle.id
-    if (idChanged) {
-      m.flyTo({
-        center: [vehicle.longitude, vehicle.latitude],
-        zoom: 16,
-        padding: finalPadding,
-        duration: 1000,
-        essential: mapStore.forceAnimations
-      })
-      return
-    }
-
-    // Case 2: SAME vehicle moved -> Pan smoothly
-    const coordsChanged = vehicle.longitude !== oldVehicle.longitude || vehicle.latitude !== oldVehicle.latitude
-    if (coordsChanged) {
-      m.easeTo({
-        center: [vehicle.longitude, vehicle.latitude],
-        padding: finalPadding,
-        duration: 3000,
-        essential: true
-      })
+    if (oldVehicle && vehicle.id === oldVehicle.id
+      && (vehicle.longitude !== oldVehicle.longitude || vehicle.latitude !== oldVehicle.latitude)) {
+      // Same bus moved: follow it, and remember where it is for any later re-framing.
+      if (currentIntent?.type === 'vehicle') currentIntent = { ...currentIntent, points: [{ lng: vehicle.longitude, lat: vehicle.latitude }] }
+      if (!userMoved) m.easeTo({ center: [vehicle.longitude, vehicle.latitude], duration: 2500, essential: true })
     }
   },
-  { deep: true }
 )
+
+// ===== Map Events =====
+function onMapLoad() {
+  const m = currentMap()
+  if (!m) return
+
+  mapStore.mapInstance = markRaw(m)
+  emit('mapReady', m)
+  ;(window as any).__busMap = m
+
+  // 3D buildings cost GPU time and add nothing to a bus map.
+  for (const layer of m.getStyle()?.layers ?? []) {
+    if (layer.type === 'fill-extrusion') m.setLayoutProperty(layer.id, 'visibility', 'none')
+  }
+
+  m.on('styleimagemissing', (e: { id: string }) => handleMissingImage(m, e.id))
+  installLayers(m)
+  // Switching light/dark replaces the style and with it every source and layer we added.
+  m.on('styledata', () => {
+    if (!m.getLayer(BUS_LAYERS.stops)) installLayers(m)
+  })
+
+  m.on('click', onMapClick)
+  for (const layer of [BUS_LAYERS.stops, BUS_LAYERS.vehicles]) {
+    m.on('mouseenter', layer, () => { m.getCanvas().style.cursor = 'pointer' })
+    m.on('mouseleave', layer, () => { m.getCanvas().style.cursor = '' })
+  }
+
+  m.on('movestart', (e: { originalEvent?: Event }) => {
+    // Only gestures carry the DOM event; camera moves started by code do not.
+    if (e.originalEvent) userMoved = true
+  })
+  m.on('moveend', () => {
+    const c = m.getCenter()
+    mapStore.center = [c.lng, c.lat]
+    mapStore.zoom = m.getZoom()
+    mapStore.rotation = m.getBearing()
+    mapStore.pitch = m.getPitch()
+    // A scroll that happened during an animation is applied now.
+    if (!mapStore.isFullscreen) followWindow()
+  })
+  m.on('rotate', () => { mapStore.rotation = m.getBearing() })
+  m.on('pitch', () => { mapStore.pitch = m.getPitch() })
+  m.on('dragstart', () => {
+    if (mapStore.selectedVehicle) mapStore.clearHighlight()
+  })
+  // Rotation, window resize, a container that measured 0 at first.
+  m.on('resize', () => scheduleReframe('jump'))
+
+  if (pendingIntent) applyIntent(pendingIntent, 'jump')
+  else if (mapStore.positionEvent) applyIntent(mapStore.positionEvent, 'jump')
+  else followWindow()
+}
+
+function onMapClick(e: MapMouseEvent) {
+  const m = currentMap()
+  if (!m) return
+  const hit = pickFeature(m, e.point)
+  if (hit?.kind === 'stop') {
+    const stop = props.stops?.find(s => s.id === hit.id)
+    if (stop) {
+      trackClick('map_click_stop_marker', { stopId: stop.id, stopName: stop.name, lines: stop.lines })
+      handleStopClick(stop)
+      return
+    }
+  }
+  if (hit?.kind === 'vehicle') {
+    const vehicle = activeVehicles.value.find(v => v.id === hit.id)
+    if (vehicle) {
+      trackClick('map_click_vehicle_marker', { vehicleId: vehicle.id, lineId: vehicle.lineId, destination: vehicle.destination })
+      handleVehicleClick(vehicle)
+      return
+    }
+  }
+  if (mapStore.highlightStopId) mapStore.clearHighlight()
+}
 
 // ===== Stop/Vehicle Handlers =====
 function handleStopClick(stop: BusStop) {
   if (mapStore.currentContext === 'route') {
     // In route mode, just set the highlight so the route page watcher catches it
-    // Do not enter fullscreen or change the view aggressively
     mapStore.highlightStopId = stop.id
     emit('stopClick', stop)
     return
@@ -496,29 +519,18 @@ function getLineInfo(lineId: string) {
   return allLines.value?.find(l => l.id === lineId)
 }
 
-// User location
-const userLocation = computed(() =>
-  props.showUserLocation ? geolocation.userLocation.value : null
-)
-
-// Expose map for external access
 defineExpose({
   mapInstance,
-  flyTo: (center: [number, number], zoom?: number) => {
-    mapInstance.map?.flyTo({ center, zoom: zoom ?? props.zoom, duration: 800, essential: mapStore.forceAnimations })
-  },
-  fitBounds: (bounds: maplibregl.LngLatBoundsLike, padding?: number | maplibregl.PaddingOptions) => {
-    mapInstance.map?.fitBounds(bounds, { padding: padding ?? 50, duration: 800, essential: mapStore.forceAnimations })
-  },
+  lastCamera,
 })
 </script>
 
 <template>
-  <div class="h-dvh w-dvw" :class="[{ 'map-animating': isAnimating }]" :style="{ '--marker-zoom-scale': zoomScale }">
+  <div class="h-dvh w-dvw">
     <MglMap
       :map-style="mapStyle"
-      :center="center"
-      :zoom="zoom"
+      :center="initialCenter"
+      :zoom="initialZoom"
       :max-zoom="MAP_CONFIG.maxZoom"
       :min-zoom="MAP_CONFIG.minZoom"
       :attribution-control="false"
@@ -528,41 +540,8 @@ defineExpose({
       height="100%"
       @map:load="onMapLoad"
     >
-      <!-- Attribution Control -->
       <MglAttributionControl v-if="showControls && interactive" position="bottom-left" :compact="true" />
-
-      <!-- Route Lines & Custom Lines (GeoJSON Layers) -->
-      <MapRouteLinesLayer
-        :selected-route="mapStore.selectedRoute"
-        :lines-to-draw="mapStore.linesToDraw"
-      />
-
-      <!-- Stop Markers -->
-      <MapStopMarker
-        v-for="stop in (stops || [])"
-        :key="stop.id"
-        :stop="stop"
-        :state="getStopState(stop)"
-        @click="handleStopClick"
-      />
-
-      <!-- Vehicle Markers -->
-      <MapVehicleMarker
-        v-for="vehicle in activeVehicles"
-        :key="vehicle.id"
-        :vehicle="vehicle"
-        :now="now"
-        :state="getVehicleState(vehicle)"
-        @click="handleVehicleClick"
-      />
-
-      <!-- User Location -->
-      <MapUserLocationMarker
-        v-if="userLocation"
-        :location="userLocation"
-      />
     </MglMap>
-
 
     <!-- Selected Stop Card Overlay -->
     <Teleport to="body">
@@ -728,12 +707,10 @@ defineExpose({
         </div>
       </Transition>
     </Teleport>
-</div>
+  </div>
 </template>
 
 <style>
-@reference "tailwindcss";
-
 .slide-up-enter-active,
 .slide-up-leave-active {
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
@@ -753,23 +730,7 @@ defineExpose({
   }
 }
 
-.stop-marker-wrapper,
-.vehicle-marker-wrapper {
-  cursor: pointer;
-}
-
 .maplibregl-ctrl-logo {
   display: none !important;
-}
-
-/* ===== Animation Jank Prevention =====
-   When the map is performing a flyTo/fitBounds animation,
-   suppress all marker CSS transitions to prevent layout thrashing.
-   Markers will snap to their new state instantly, and the map
-   camera animation remains smooth. */
-:global(.map-animating) .stop-marker-wrapper,
-:global(.map-animating) .vehicle-marker-wrapper,
-:global(.map-animating) .zoom-scaler {
-  transition: none !important;
 }
 </style>
