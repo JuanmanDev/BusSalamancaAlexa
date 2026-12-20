@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.6.0...v1.7.0) (2026-12-20)
+
+
+### Features
+
+* **alexa:** say favourite and nearby stops, and find a stop by street ([d656ba6](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/d656ba6f7f6920a5f4b3e4d4435aec49801c524c))
+
 # [1.6.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.5.1...v1.6.0) (2026-12-19)
 
 
