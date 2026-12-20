@@ -32,7 +32,7 @@ const NEARBY_MAX_METERS = 700;
 const NEARBY_LIMIT = 3;
 
 const OFFER_HELP = 'Puedo decirte tus paradas favoritas, las que tienes cerca, o buscar una por una calle. '
-    + 'Di "mis paradas favoritas", "paradas cercanas", o "paradas de la calle Toro".';
+    + 'Di "mis paradas favoritas", "paradas cercanas", o "paradas de Gran Vía".';
 
 type PendingAction = 'check' | 'save';
 
@@ -255,7 +255,7 @@ export class Handlers {
             if (!favorites.length) {
                 const example = randomStop();
                 const speechText = `No tienes paradas favoritas guardadas. Di "guarda la parada ${example}" y la recordaré. `
-                    + `Si no sabes el número, dime una calle, por ejemplo "paradas de la calle Toro", o di "paradas cercanas".`;
+                    + `Si no sabes el número, dime una calle, por ejemplo "paradas de Gran Vía", o di "paradas cercanas".`;
                 this.setPending(handlerInput, 'save');
                 return APLUtils.cardForText(handlerInput, {
                     title: 'Bus Salamanca',
@@ -292,9 +292,9 @@ export class Handlers {
             if (where === 'denied' || where === 'missing') {
                 const speechText = where === 'denied'
                     ? 'No tengo permiso para ver dónde estás. Activa la localización en la tarjeta de la app de Alexa. '
-                        + 'Mientras tanto puedo buscar por una calle: di, por ejemplo, "paradas de la calle Toro".'
+                        + 'Mientras tanto puedo buscar por una calle: di, por ejemplo, "paradas de Gran Vía".'
                     : 'Para decirte las paradas cercanas necesito tu ubicación. Acepta el permiso en la tarjeta de la app de Alexa. '
-                        + 'Si lo prefieres, dime una calle, por ejemplo "paradas de la calle Toro".';
+                        + 'Si lo prefieres, dime una calle, por ejemplo "paradas de Gran Vía".';
                 this.setPending(handlerInput, 'check');
                 return handlerInput.responseBuilder
                     .speak(speechText)
@@ -313,13 +313,13 @@ export class Handlers {
             }
             const near = nearbyStops(stops, where.lat, where.lng, NEARBY_LIMIT, NEARBY_MAX_METERS);
             if (!near.length) {
-                const speechText = 'No veo paradas urbanas a menos de setecientos metros. Dime una calle, por ejemplo "paradas de la calle Toro", o el número del poste.';
+                const speechText = 'No veo paradas urbanas a menos de setecientos metros. Dime una calle, por ejemplo "paradas de Gran Vía", o el número del poste.';
                 this.setPending(handlerInput, 'check');
                 return APLUtils.cardForText(handlerInput, {
                     title: 'Bus Salamanca',
                     subtitle: 'Sin paradas cerca',
                     mainText: speechText,
-                    hint: 'Prueba "paradas de la calle Toro".',
+                    hint: 'Prueba "paradas de Gran Vía".',
                     reprompt: '¿Qué calle busco, o qué número de parada?',
                 });
             }
@@ -337,7 +337,7 @@ export class Handlers {
         }
     };
 
-    /** "paradas de la calle Toro" */
+    /** "paradas de Gran Vía" */
     public SearchStreetIntentHandler: RequestHandler = {
         canHandle: (handlerInput: HandlerInput): boolean =>
             Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
@@ -345,13 +345,13 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const query = this.getSlotText(handlerInput, 'street');
             if (!query || query === '?') {
-                const speechText = '¿De qué calle o plaza busco la parada? Por ejemplo, di "paradas de la calle Toro".';
+                const speechText = '¿De qué calle o plaza busco la parada? Por ejemplo, di "paradas de Gran Vía".';
                 this.setPending(handlerInput, 'check');
                 return APLUtils.cardForText(handlerInput, {
                     title: 'Bus Salamanca',
                     subtitle: 'Buscar por calle',
                     mainText: speechText,
-                    hint: 'Prueba "paradas de la calle Toro".',
+                    hint: 'Prueba "paradas de Gran Vía".',
                     reprompt: speechText,
                 });
             }
@@ -454,7 +454,7 @@ export class Handlers {
                 title: "Bus Salamanca",
                 subtitle: "Ayuda",
                 mainText: speechText,
-                hint: "Prueba \"paradas de la calle Toro\".",
+                hint: "Prueba \"paradas de Gran Vía\".",
                 reprompt: 'Di "mis paradas favoritas", "paradas cercanas", una calle, o un número de parada.',
             });
         }
@@ -497,7 +497,7 @@ export class Handlers {
         handle: (handlerInput: HandlerInput): Response => {
             const speechText = 'Lo siento, eso no lo sé hacer. Puedo consultar los próximos autobuses de una parada de Salamanca, '
                 + 'decirte tus favoritas, las que tienes cerca, o buscar una por una calle. '
-                + 'Di, por ejemplo, "consulta la parada 199", "mis paradas favoritas" o "paradas de la calle Toro".';
+                + 'Di, por ejemplo, "consulta la parada 199", "mis paradas favoritas" o "paradas de Gran Vía".';
             this.setPending(handlerInput, 'check');
             return handlerInput.responseBuilder
                 .speak(speechText)

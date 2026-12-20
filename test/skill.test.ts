@@ -249,7 +249,7 @@ describe('favourites, nearby stops and a street', () => {
         assert.equal(out.response.shouldEndSession, false);
         assert.equal(out.response.card?.type, 'AskForPermissionsConsent');
         assert.match(speechOf(out), /ubicación/);
-        assert.match(speechOf(out), /calle Toro/);
+        assert.match(speechOf(out), /Gran Vía/);
     });
 
     test('a denied location does not pretend to know where they are', async () => {
@@ -291,7 +291,7 @@ describe('favourites, nearby stops and a street', () => {
         const verdict = async (req: unknown) => (await invoke(envelope(req as any))).response.canFulfillIntent;
         assert.equal((await verdict(canFulfill('ListFavoritesIntent'))).canFulfill, 'YES');
         assert.equal((await verdict(canFulfill('NearbyStopsIntent'))).canFulfill, 'YES');
-        assert.equal((await verdict(canFulfill('SearchStreetIntent', { street: 'calle Toro' }))).canFulfill, 'YES');
+        assert.equal((await verdict(canFulfill('SearchStreetIntent', { street: 'Gran Vía' }))).canFulfill, 'YES');
         assert.equal((await verdict(canFulfill('SearchStreetIntent', { street: '?' }))).canFulfill, 'MAYBE');
     });
 });

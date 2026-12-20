@@ -7,7 +7,7 @@ export function normalise(text: string): string {
 
 /**
  * Stops whose name contains the words that were said, or whose number is that number.
- * Leading "parada de" is ignored, so "parada de la calle Toro" still finds "Toro".
+ * Leading "parada de" is ignored, so "parada de la calle Gran Vía" still finds "Gran Vía".
  */
 export function searchStops(stops: BusStop[], query: string, limit: number): BusStop[] {
     const raw = query.trim();
