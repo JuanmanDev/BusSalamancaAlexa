@@ -1,3 +1,10 @@
+## [1.7.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.7.0...v1.7.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **alexa:** offer Gran Vía, a street that has stops ([03b2e74](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/03b2e74f34844cea6f7cf2e7473d3ca8e561c179))
+
 # [1.7.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.6.0...v1.7.0) (2026-12-20)
 
 
