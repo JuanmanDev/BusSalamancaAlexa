@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { BusLine, BusStop, StopArrival, WebApiClient, decodeEntities } from '../services/WebApiClient.js';
 import { closuresSentence, whenPhrase, whenShort } from '../utils/ArrivalSpeech.js';
 import { parseStopNumber } from '../utils/StopNumberParser.js';
+import { distancePhrase, nearbyStops, searchStops } from '../utils/stopSearch.js';
 
 /**
  * MCP server exposing Salamanca's real-time bus data.
@@ -30,7 +31,9 @@ const SERVER_INSTRUCTIONS = [
     'Úsalo solo para esa ciudad. Responde siempre en español.',
     'No inventes minutos, líneas ni paradas: di únicamente lo que devuelvan las herramientas.',
     'Si una herramienta dice que el servicio no responde, dilo así. No lo conviertas en "no hay autobuses".',
-    'El número de parada es el que está impreso en el poste. Si la persona dice una calle o un nombre, busca la parada antes de consultar llegadas.',
+    'El número de parada es el que está impreso en el poste. Si dice una calle o un nombre, busca la parada con search_stops antes de consultar llegadas y ofrece leer el número.',
+    'Si pide las paradas de cerca y tienes su latitud y longitud, usa nearby_stops. Si no tienes la ubicación, pídele una calle.',
+    'Las paradas favoritas las guarda la skill Bus Salamanca en la cuenta de Alexa. Si pregunta por ellas, dile que diga: Alexa, abre Bus Salamanca y di mis paradas favoritas.',
     'Di el campo summary tal cual: ya es corto. Si dice "unos" minutos o un rango, repítelo así; no lo conviertas en un minuto exacto.',
 ].join(' ');
 
@@ -249,9 +252,9 @@ export function createMcpServer(api: WebApiClient): McpServer {
             title: 'Buscar una parada',
             description:
                 'Úsala cuando digan una calle, una plaza o el nombre de una parada de Salamanca en '
-                + 'vez de un número, o para comprobar que un número existe. Devuelve los números de '
-                + 'parada que hay que pasar a get_stop_arrivals. Ignora tildes y mayúsculas. No '
-                + 'devuelve minutos ni horarios.',
+                + 'vez de un número, cuando pidan ayuda para encontrar la parada de una calle cercana, '
+                + 'o para comprobar que un número existe. Devuelve los números de parada que hay que '
+                + 'pasar a get_stop_arrivals. Ignora tildes y mayúsculas. No devuelve minutos ni horarios.',
             annotations: READ_ONLY_LIVE,
             inputSchema: {
                 query: z.string().min(1).describe('Parte del nombre, de la calle, o el número de parada'),
@@ -276,10 +279,7 @@ export function createMcpServer(api: WebApiClient): McpServer {
             } catch (error) {
                 return unavailableBecause('search_stops', error);
             }
-            const needle = normalise(query);
-            const matches = stops
-                .filter(s => normalise(s.name).includes(needle) || String(s.id) === query.trim())
-                .slice(0, limit ?? MAX_STOP_MATCHES);
+            const matches = searchStops(stops, query, limit ?? MAX_STOP_MATCHES);
 
             const named = matches.slice(0, 5).map(s => `parada ${s.id} ${s.name}`).join(', ');
             const summary = matches.length
@@ -293,6 +293,54 @@ export function createMcpServer(api: WebApiClient): McpServer {
                     count: matches.length,
                     summary,
                     stops: matches.map(s => ({ id: String(s.id), name: s.name, lines: s.lines ?? [] })),
+                },
+            };
+        },
+    );
+
+    server.registerTool(
+        'nearby_stops',
+        {
+            title: 'Paradas cercanas',
+            description:
+                'Úsala cuando pregunten qué paradas tienen cerca, la parada más cercana, o pidan ayuda '
+                + 'para elegir una parada y dispongas de su ubicación. Necesita latitud y longitud. '
+                + 'Devuelve hasta tres paradas a menos de setecientos metros, con el número para '
+                + 'get_stop_arrivals. No devuelve minutos. Si no tienes la ubicación, no la inventes: '
+                + 'pide una calle y usa search_stops.',
+            annotations: READ_ONLY_LIVE,
+            inputSchema: {
+                latitude: z.number().describe('Latitud de la persona, en grados'),
+                longitude: z.number().describe('Longitud de la persona, en grados'),
+            },
+            outputSchema: {
+                count: z.number(),
+                summary: z.string(),
+                stops: z.array(z.object({
+                    id: z.string(),
+                    name: z.string(),
+                    meters: z.number(),
+                })),
+            },
+        },
+        async ({ latitude, longitude }) => {
+            let stops;
+            try {
+                stops = await api.getStops();
+            } catch (error) {
+                return unavailableBecause('nearby_stops', error);
+            }
+            const near = nearbyStops(stops, latitude, longitude, 3, 700);
+            const named = near.map(n => `parada ${n.stop.id}, ${n.stop.name}, ${distancePhrase(n.meters)}`).join(', ');
+            const summary = near.length
+                ? `Las paradas más cercanas son ${named}.`
+                : 'No hay paradas urbanas a menos de setecientos metros. Pide una calle o el número del poste.';
+            return {
+                content: [{ type: 'text' as const, text: summary }],
+                structuredContent: {
+                    count: near.length,
+                    summary,
+                    stops: near.map(n => ({ id: String(n.stop.id), name: n.stop.name, meters: Math.round(n.meters) })),
                 },
             };
         },

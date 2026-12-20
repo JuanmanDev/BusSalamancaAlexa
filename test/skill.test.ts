@@ -211,11 +211,96 @@ describe('CanFulfillIntentRequest (name-free routing)', () => {
     test('someone else\'s intent: NO', async () => {
         assert.equal((await verdict(canFulfill('OrderPizzaIntent'))).canFulfill, 'NO');
     });
+});
 
-    test('CanFulfill never calls the bus services', async () => {
+describe('favourites, nearby stops and a street', () => {
+    const userId = 'amzn1.ask.account.PLACES';
+
+    test('two saved stops are both said, newest first, and the session stays open', async () => {
+        await invoke(envelope(intent('AddStopIntent', { stopNumber: '41' }), { userId }));
+        await invoke(envelope(intent('AddStopIntent', { stopNumber: '199' }), { userId }));
+        const out = await invoke(envelope(intent('ListFavoritesIntent'), { userId }));
+        assertWellFormed(out);
+        assert.equal(out.response.shouldEndSession, false);
+        assert.match(speechOf(out), /Tus paradas favoritas son la 199, Plaza Mayor y la 41, Gran Vía/);
+        assert.match(speechOf(out), /paradas cercanas/);
+    });
+
+    test('with no favourites it offers a street or the nearby search', async () => {
+        const out = await invoke(envelope(intent('ListFavoritesIntent'), { userId: 'amzn1.ask.account.NONE' }));
+        assertWellFormed(out);
+        assert.match(speechOf(out), /No tienes paradas favoritas/);
+        assert.match(speechOf(out), /calle/);
+        assert.equal(out.response.shouldEndSession, false);
+    });
+
+    test('nearby stops use the device location and ignore stops further than 700 m', async () => {
+        const out = await invoke(envelope(intent('NearbyStopsIntent'), { geo: { lat: 40.9651, lng: -5.6641 } }));
+        assertWellFormed(out);
+        assert.match(speechOf(out), /la 199, Plaza Mayor, a \d+ metros/);
+        assert.match(speechOf(out), /la 41, Gran Vía/);
+        assert.doesNotMatch(speechOf(out), /Portugal/);
+        assert.equal(out.response.shouldEndSession, false);
+    });
+
+    test('without a location it asks for permission and offers a street', async () => {
+        const out = await invoke(envelope(intent('NearbyStopsIntent')));
+        assertWellFormed(out);
+        assert.equal(out.response.shouldEndSession, false);
+        assert.equal(out.response.card?.type, 'AskForPermissionsConsent');
+        assert.match(speechOf(out), /ubicación/);
+        assert.match(speechOf(out), /calle Toro/);
+    });
+
+    test('a denied location does not pretend to know where they are', async () => {
+        const out = await invoke(envelope(intent('NearbyStopsIntent'), { geo: 'denied' }));
+        assert.match(speechOf(out), /No tengo permiso/);
+        assert.equal(out.response.card?.type, 'AskForPermissionsConsent');
+    });
+
+    test('one street match answers with that stop\'s buses', async () => {
+        const out = await invoke(envelope(intent('SearchStreetIntent', { street: 'gran via' })));
+        assertWellFormed(out);
+        assert.match(speechOf(out), /parada 41, Gran Vía/);
+    });
+
+    test('several street matches ask which number', async () => {
+        const out = await invoke(envelope(intent('SearchStreetIntent', { street: 'avenida de portugal' })));
+        assertWellFormed(out);
+        assert.equal(out.response.shouldEndSession, false);
+        assert.match(speechOf(out), /varias paradas/);
+        assert.match(speechOf(out), /45/);
+        assert.match(speechOf(out), /46/);
+    });
+
+    test('an unknown street says so and offers the stop number', async () => {
+        const out = await invoke(envelope(intent('SearchStreetIntent', { street: 'calle que no existe' })));
+        assert.match(speechOf(out), /No encuentro paradas/);
+        assert.equal(out.response.shouldEndSession, false);
+    });
+
+    test('help offers favourites, nearby stops and a street', async () => {
+        const out = await invoke(envelope(intent('AMAZON.HelpIntent')));
+        const said = speechOf(out);
+        assert.match(said, /favoritas/);
+        assert.match(said, /cerca/);
+        assert.match(said, /calle/);
+    });
+
+    test('name-free routing accepts the three new intents', async () => {
+        const verdict = async (req: unknown) => (await invoke(envelope(req as any))).response.canFulfillIntent;
+        assert.equal((await verdict(canFulfill('ListFavoritesIntent'))).canFulfill, 'YES');
+        assert.equal((await verdict(canFulfill('NearbyStopsIntent'))).canFulfill, 'YES');
+        assert.equal((await verdict(canFulfill('SearchStreetIntent', { street: 'calle Toro' }))).canFulfill, 'YES');
+        assert.equal((await verdict(canFulfill('SearchStreetIntent', { street: '?' }))).canFulfill, 'MAYBE');
+    });
+});
+
+describe('CanFulfill never calls the bus services', () => {
+    test('a name-free check does not fetch buses', async () => {
         const web = world.web.requests.length;
         const siri = world.siri.requests;
-        await verdict(canFulfill('CheckAnyStopIntent', { stopNumber: '199' }));
+        await invoke(envelope(canFulfill('CheckAnyStopIntent', { stopNumber: '199' })));
         assert.equal(world.web.requests.length, web);
         assert.equal(world.siri.requests, siri);
     });

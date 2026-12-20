@@ -145,6 +145,64 @@
           ]
         },
         {
+          "name": "ListFavoritesIntent",
+          "slots": [],
+          "samples": [
+            "cuáles son mis paradas favoritas",
+            "cuáles son mis favoritas",
+            "qué paradas favoritas tengo",
+            "qué paradas tengo guardadas",
+            "mis paradas favoritas",
+            "mis favoritas",
+            "dime mis paradas favoritas",
+            "dime mis favoritas",
+            "dime mis paradas",
+            "lista mis paradas favoritas",
+            "lista de favoritas",
+            "paradas favoritas",
+            "paradas guardadas"
+          ]
+        },
+        {
+          "name": "NearbyStopsIntent",
+          "slots": [],
+          "samples": [
+            "qué paradas tengo cerca",
+            "qué paradas hay cerca",
+            "qué paradas hay cerca de mí",
+            "paradas cercanas",
+            "paradas cerca de mí",
+            "paradas próximas",
+            "las paradas más cercanas",
+            "dime las paradas cercanas",
+            "dime qué paradas tengo cerca",
+            "busca paradas cercanas",
+            "busca las paradas de cerca",
+            "dónde está la parada más cercana",
+            "cuál es la parada más cercana"
+          ]
+        },
+        {
+          "name": "SearchStreetIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "paradas de la calle {street}",
+            "paradas en la calle {street}",
+            "paradas de {street}",
+            "paradas en {street}",
+            "parada de la calle {street}",
+            "parada en la calle {street}",
+            "busca paradas en {street}",
+            "busca la parada de {street}",
+            "busca paradas cerca de {street}",
+            "paradas cerca de {street}",
+            "qué paradas hay en {street}",
+            "qué parada hay en la calle {street}"
+          ]
+        },
+        {
           "name": "StopNumberOnlyIntent",
           "slots": [
             { "name": "stopNumber", "type": "AMAZON.NUMBER" }

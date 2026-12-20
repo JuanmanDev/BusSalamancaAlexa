@@ -90,6 +90,7 @@ https://mcp.bussalamanca.juanman.tech/mcp
 |---|---|
 | `get_stop_arrivals` | Real-time arrivals for a stop: line, destination, minutes away |
 | `search_stops` | Find stops by street or name (accent- and case-insensitive), or by number |
+| `nearby_stops` | Up to three stops within 700 m of a latitude and longitude |
 | `list_lines` | Every urban line with its route and directions |
 | `get_line_stops` | The ordered stops of a line, per direction |
 
@@ -181,8 +182,14 @@ Arrival times are estimations provided by the operator's public service.
 
 ## 🔒 Privacidad
 
-La skill solo guarda el número de parada elegido asociado al identificador anónimo de
-usuario que proporciona Alexa. No se recogen ni comparten datos personales.
+La skill guarda los números de parada favoritos asociados al identificador anónimo de
+usuario que proporciona Alexa. Como mucho guarda cinco. No guarda el nombre, la dirección
+ni el correo.
+
+Para "paradas cercanas" pide el permiso de ubicación del dispositivo. Esa coordenada se usa
+solo en esa petición, para ordenar las paradas del catálogo, y no se escribe en la base de
+datos ni se comparte con nadie. Si no se concede el permiso, la skill ofrece buscar por
+calle o por número.
 
 ## 📄 License
 

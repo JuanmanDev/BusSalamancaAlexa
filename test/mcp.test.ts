@@ -33,7 +33,7 @@ const textOf = (r: any) => r.content.map((c: any) => c.text).join('\n');
 describe('discovery', () => {
     test('four read-only tools, described in Spanish by when to use them', async () => {
         const { tools } = await client.listTools();
-        assert.deepEqual(tools.map(t => t.name).sort(), ['get_line_stops', 'get_stop_arrivals', 'list_lines', 'search_stops']);
+        assert.deepEqual(tools.map(t => t.name).sort(), ['get_line_stops', 'get_stop_arrivals', 'list_lines', 'nearby_stops', 'search_stops']);
         for (const t of tools) {
             assert.match(t.description ?? '', /^Úsala cuando/);
             assert.equal(t.annotations?.readOnlyHint, true);
@@ -128,6 +128,13 @@ describe('other tools', () => {
         const r = await call('search_stops', { query: 'GRAN VIA' });
         assert.equal(r.structuredContent.count, 1);
         assert.equal(r.structuredContent.stops[0].id, '41');
+    });
+
+    test('nearby_stops names the closest and skips the far ones', async () => {
+        const r = await call('nearby_stops', { latitude: 40.9651, longitude: -5.6641 });
+        assert.equal(r.structuredContent.count, 2);
+        assert.deepEqual(r.structuredContent.stops.map((s: { id: string }) => s.id), ['199', '41']);
+        assert.match(r.structuredContent.summary, /parada 199, Plaza Mayor/);
     });
 
     test('list_lines', async () => {

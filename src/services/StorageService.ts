@@ -14,8 +14,13 @@ export interface WidgetDevice {
     lastPushHash?: string;
 }
 
+/** How many favourite stops one person can keep. More than this is too long to say. */
+const MAX_FAVORITES = 5;
+
 export interface IStorageService {
     getStop(userId: string): Promise<number | undefined>;
+    /** Newest first. The single saved stop counts even if it was stored before favourites existed. */
+    getFavorites(userId: string): Promise<number[]>;
     saveStop(userId: string, stopNumber: number): Promise<void>;
     addWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void>;
     removeWidgetDevice(deviceId: string, packageId: string): Promise<void>;
@@ -26,6 +31,7 @@ export interface IStorageService {
 export class SQLiteStorage implements IStorageService {
     private db: Database;
     private readonly tableName = 'user_stops';
+    private readonly favoritesTableName = 'user_favorites';
     private readonly widgetTableName = 'widget_devices';
 
     constructor(dbPath?: string) {
@@ -45,6 +51,12 @@ export class SQLiteStorage implements IStorageService {
         this.db.run(`CREATE TABLE IF NOT EXISTS ${this.tableName} (
             userId TEXT PRIMARY KEY,
             stopNumber INTEGER
+        )`);
+        this.db.run(`CREATE TABLE IF NOT EXISTS ${this.favoritesTableName} (
+            userId TEXT NOT NULL,
+            stopNumber INTEGER NOT NULL,
+            addedAt TEXT NOT NULL,
+            PRIMARY KEY (userId, stopNumber)
         )`);
         this.db.run(`CREATE TABLE IF NOT EXISTS ${this.widgetTableName} (
             deviceId TEXT PRIMARY KEY,
@@ -67,14 +79,38 @@ export class SQLiteStorage implements IStorageService {
         });
     }
 
-    public saveStop(userId: string, stopNumber: number): Promise<void> {
+    public getFavorites(userId: string): Promise<number[]> {
         return new Promise((resolve, reject) => {
-            this.db.run(`INSERT OR REPLACE INTO ${this.tableName} (userId, stopNumber) VALUES (?, ?)`, [userId, stopNumber], (err) => {
-                if (err) {
-                    reject(err);
-                } else {
-                    resolve();
-                }
+            this.db.all(
+                `SELECT stopNumber FROM ${this.favoritesTableName} WHERE userId = ? ORDER BY addedAt DESC`,
+                [userId],
+                (err, rows: { stopNumber: number }[]) => {
+                    if (err) return reject(err);
+                    if (rows.length) return resolve(rows.map(r => r.stopNumber));
+                    this.getStop(userId).then(one => resolve(one === undefined ? [] : [one]), reject);
+                },
+            );
+        });
+    }
+
+    public saveStop(userId: string, stopNumber: number): Promise<void> {
+        const addedAt = new Date().toISOString();
+        return new Promise((resolve, reject) => {
+            this.db.serialize(() => {
+                this.db.run(`INSERT OR REPLACE INTO ${this.tableName} (userId, stopNumber) VALUES (?, ?)`, [userId, stopNumber]);
+                this.db.run(
+                    `INSERT INTO ${this.favoritesTableName} (userId, stopNumber, addedAt) VALUES (?, ?, ?)
+                     ON CONFLICT(userId, stopNumber) DO UPDATE SET addedAt = excluded.addedAt`,
+                    [userId, stopNumber, addedAt],
+                );
+                this.db.run(
+                    `DELETE FROM ${this.favoritesTableName}
+                     WHERE userId = ? AND stopNumber NOT IN (
+                        SELECT stopNumber FROM ${this.favoritesTableName} WHERE userId = ? ORDER BY addedAt DESC LIMIT ?
+                     )`,
+                    [userId, userId, MAX_FAVORITES],
+                    (err) => err ? reject(err) : resolve(),
+                );
             });
         });
     }
@@ -147,14 +183,26 @@ export class SQLiteStorage implements IStorageService {
  */
 export class MemoryStorage implements IStorageService {
     private readonly stops = new Map<string, number>();
+    /** Newest first. */
+    private readonly favorites = new Map<string, number[]>();
     private readonly devices = new Map<string, { userId: string; packageId: string; lastPushHash?: string }>();
 
     async getStop(userId: string): Promise<number | undefined> {
         return this.stops.get(userId);
     }
 
+    async getFavorites(userId: string): Promise<number[]> {
+        const list = this.favorites.get(userId);
+        if (list?.length) return list;
+        const one = this.stops.get(userId);
+        return one === undefined ? [] : [one];
+    }
+
     async saveStop(userId: string, stopNumber: number): Promise<void> {
         this.stops.set(userId, stopNumber);
+        const list = (this.favorites.get(userId) ?? []).filter(n => n !== stopNumber);
+        list.unshift(stopNumber);
+        this.favorites.set(userId, list.slice(0, MAX_FAVORITES));
     }
 
     async addWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void> {

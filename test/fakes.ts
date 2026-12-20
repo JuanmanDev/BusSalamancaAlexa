@@ -10,10 +10,10 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 export const STOPS = [
-    { id: 199, name: 'Plaza Mayor', lines: ['1', '2', '4', '13'] },
-    { id: 41, name: 'Gran Vía', lines: ['9', '11'] },
-    { id: 45, name: 'Avenida de Portugal', lines: ['2'] },
-    { id: 46, name: 'Avenida de Portugal Final', lines: ['2'] },
+    { id: 199, name: 'Plaza Mayor', lines: ['1', '2', '4', '13'], latitude: 40.9650, longitude: -5.6640 },
+    { id: 41, name: 'Gran Vía', lines: ['9', '11'], latitude: 40.9668, longitude: -5.6632 },
+    { id: 45, name: 'Avenida de Portugal', lines: ['2'], latitude: 40.9850, longitude: -5.6400 },
+    { id: 46, name: 'Avenida de Portugal Final', lines: ['2'], latitude: 40.9860, longitude: -5.6390 },
 ];
 
 export const LINES = [
@@ -124,7 +124,7 @@ export function useFakes(world: FakeWorld) {
 }
 
 /** An Alexa request envelope, as the classic Alexa and Alexa+ send them. */
-export function envelope(request: Record<string, unknown>, opts: { newSession?: boolean; attributes?: Record<string, unknown>; apl?: boolean; userId?: string } = {}) {
+export function envelope(request: Record<string, unknown>, opts: { newSession?: boolean; attributes?: Record<string, unknown>; apl?: boolean; userId?: string; geo?: { lat: number; lng: number } | 'denied' } = {}) {
     const userId = opts.userId ?? 'amzn1.ask.account.TEST';
     return {
         version: '1.0',
@@ -141,6 +141,11 @@ export function envelope(request: Record<string, unknown>, opts: { newSession?: 
                 user: { userId },
                 device: { deviceId: 'amzn1.ask.device.TEST', supportedInterfaces: opts.apl ? { 'Alexa.Presentation.APL': {} } : {} },
             },
+            ...(opts.geo === 'denied'
+                ? { Geolocation: { locationServices: { access: 'DISABLED', status: 'DISABLED' } } }
+                : opts.geo
+                    ? { Geolocation: { locationServices: { access: 'ENABLED', status: 'RUNNING' }, coordinate: { latitudeInDegrees: opts.geo.lat, longitudeInDegrees: opts.geo.lng, accuracyInMeters: 15 } } }
+                    : {}),
         },
         request: {
             requestId: 'amzn1.echo-api.request.test',

@@ -47,6 +47,7 @@ users, and what this repository does about it.
 | Request/response logging interceptors | See exactly what Alexa+ sends (`[REQ] type=… intent=… slots=…`). |
 | `ALEXA_SKILL_ID` env → `withSkillId()` | Recommended security hardening. |
 | `CanFulfillIntentRequest` ignores slots the model does not use | Alexa+ adds slots (a city, a time). Marking them `NO` turned a request we can answer into `MAYBE`, and the router skipped the skill. |
+| `ListFavoritesIntent`, `NearbyStopsIntent`, `SearchStreetIntent` | "mis paradas favoritas", "paradas cercanas" (pide la ubicación y no la guarda) y "paradas de la calle Toro". La ayuda las ofrece. Alexa+ sin la skill abierta usa `search_stops` y `nearby_stops` en el MCP. |
 
 ### 2. Skill package (`skill-package/`)
 
