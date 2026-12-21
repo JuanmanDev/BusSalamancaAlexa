@@ -1,7 +1,5 @@
-import { DOMParser } from 'xmldom';
+import { DOMParser } from '@xmldom/xmldom';
 import { parseString } from 'xml2js';
-// const { DOMParser } = require('xmldom');
-// const { parseString } = require('xml2js');
 
 // Node 22 ships a global fetch; the legacy node-fetch import was removed.
 type BodyInit = Parameters<typeof fetch>[1] extends { body?: infer B } ? B : never;
