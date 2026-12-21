@@ -50,7 +50,7 @@ export interface FakeWorld {
     webUrl: string;
     siriUrl: string;
     /** ok: normal. siri-down: the web app answers 503. broken: the web app answers 502 (container down). */
-    web: { mode: 'ok' | 'siri-down' | 'broken'; requests: string[] };
+    web: { mode: 'ok' | 'siri-down' | 'broken'; mapBroken?: boolean; address?: Record<string, string> | 'denied' | null; requests: string[]; vehicles: { id: string; line: string; x: number; y: number; estimate: boolean }[] };
     siri: { requests: number };
     dbPath: string;
     close(): Promise<void>;
@@ -63,7 +63,10 @@ function listen(server: http.Server): Promise<string> {
 }
 
 export async function startFakes(): Promise<FakeWorld> {
-    const web: FakeWorld['web'] = { mode: 'ok', requests: [] };
+    const web: FakeWorld['web'] = {
+        mode: 'ok', requests: [],
+        vehicles: [{ id: '101', line: '4', x: 200, y: 150, estimate: false }, { id: '102', line: '2', x: 400, y: 300, estimate: false }],
+    };
     const siri: FakeWorld['siri'] = { requests: 0 };
 
     const webServer = http.createServer((req, res) => {
@@ -76,6 +79,29 @@ export async function startFakes(): Promise<FakeWorld> {
         if (web.mode === 'broken') return json(502, { error: 'bad gateway' });
         if (url === '/api/bus/stops') return json(200, STOPS);
         if (url === '/api/bus/lines') return json(200, LINES);
+        // Alexa's Device Settings API, served by the same fake (apiEndpoint points here).
+        if (/^\/v1\/devices\/[^/]+\/settings\/address$/.test(url)) {
+            if (req.headers.authorization !== 'Bearer TEST-TOKEN') return json(401, {});
+            if (web.address === 'denied') return json(403, { type: 'FORBIDDEN' });
+            if (!web.address) { res.writeHead(204); res.end(); return; }
+            return json(200, web.address);
+        }
+        if (url.startsWith('/api/alexa/') && web.mapBroken) return json(500, { error: 'map down' });
+        if (url.startsWith('/api/alexa/map?')) {
+            const q = new URL(url, 'http://x').searchParams;
+            const line = q.get('line');
+            if (line && line !== '4') return json(404, { statusMessage: `No line ${line}` });
+            const frame = { lat: 40.96498, lng: -5.66404, zoom: q.get('stop') ? 15 : 14, width: Number(q.get('w')), height: Number(q.get('h')) };
+            return json(200, {
+                frame,
+                lines: q.get('stop') ? ['2', '4'] : line ? [line] : [],
+                stop: q.get('stop') ? { id: q.get('stop'), name: 'Plaza Mayor', x: frame.width / 2, y: frame.height / 2, lines: ['2', '4'] } : undefined,
+                image: `/api/alexa/map.jpg?lat=40.96498&lng=-5.66404&z=${frame.zoom}&w=${frame.width}&h=${frame.height}&theme=dark`,
+                vehicles: web.vehicles,
+                attribution: '© OpenStreetMap',
+            });
+        }
+        if (url.startsWith('/api/alexa/vehicles?')) return json(200, { vehicles: web.vehicles });
         const m = url.match(/^\/api\/bus\/stop\/(\d+)\/arrivals$/);
         if (m) {
             if (web.mode === 'siri-down') return json(503, { statusMessage: 'Bus service unavailable' });
@@ -124,7 +150,7 @@ export function useFakes(world: FakeWorld) {
 }
 
 /** An Alexa request envelope, as the classic Alexa and Alexa+ send them. */
-export function envelope(request: Record<string, unknown>, opts: { newSession?: boolean; attributes?: Record<string, unknown>; apl?: boolean; userId?: string; geo?: { lat: number; lng: number } | 'denied' } = {}) {
+export function envelope(request: Record<string, unknown>, opts: { newSession?: boolean; attributes?: Record<string, unknown>; apl?: boolean; userId?: string; geo?: { lat: number; lng: number } | 'denied'; viewport?: { pixelWidth: number; pixelHeight: number; dpi: number; shape?: string }; api?: string } = {}) {
     const userId = opts.userId ?? 'amzn1.ask.account.TEST';
     return {
         version: '1.0',
@@ -136,10 +162,12 @@ export function envelope(request: Record<string, unknown>, opts: { newSession?: 
             user: { userId },
         },
         context: {
+            ...(opts.viewport ? { Viewport: { shape: 'RECTANGULAR', ...opts.viewport } } : {}),
             System: {
                 application: { applicationId: 'amzn1.ask.skill.test' },
                 user: { userId },
                 device: { deviceId: 'amzn1.ask.device.TEST', supportedInterfaces: opts.apl ? { 'Alexa.Presentation.APL': {} } : {} },
+                ...(opts.api ? { apiEndpoint: opts.api, apiAccessToken: 'TEST-TOKEN' } : {}),
             },
             ...(opts.geo === 'denied'
                 ? { Geolocation: { locationServices: { access: 'DISABLED', status: 'DISABLED' } } }

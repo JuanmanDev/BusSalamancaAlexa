@@ -48,6 +48,7 @@ users, and what this repository does about it.
 | `ALEXA_SKILL_ID` env → `withSkillId()` | Recommended security hardening. |
 | `CanFulfillIntentRequest` ignores slots the model does not use | Alexa+ adds slots (a city, a time). Marking them `NO` turned a request we can answer into `MAYBE`, and the router skipped the skill. |
 | `ListFavoritesIntent`, `NearbyStopsIntent`, `SearchStreetIntent` | "mis paradas favoritas", "paradas cercanas" (pide la ubicación y no la guarda) y "paradas de Gran Vía". La ayuda las ofrece. Alexa+ sin la skill abierta usa `search_stops` y `nearby_stops` en el MCP. |
+| "Paradas cercanas" on an Echo uses the device address (`read::alexa:device:all:address`) | An Echo is fixed and never sends GPS, so asking for geolocation looped forever. The address is matched against the stop names (they carry their street), never geocoded by a third party, never stored. The consent card names the address permission only with `ALEXA_ADDRESS_PERMISSION=1`, to be set once the certified manifest declares it. |
 
 ### 2. Skill package (`skill-package/`)
 
@@ -82,6 +83,10 @@ version gets the new utterances/interfaces.
 
 ### 3. Where it runs
 
+**Update 21 Dec 2026:** moved again, to the home server — see [DEPLOY.md](DEPLOY.md#where-it-runs-since-21-dec-2026).
+Same hostnames (`bus-alexa.juanman.tech`, `mcp.bussalamanca.juanman.tech`), so no endpoint change
+in the console. The Oracle containers are stopped. What follows is the September history.
+
 The skill backend used to be an AWS Lambda (`arn:aws:lambda:eu-west-1:…:function:BusSalamanca`),
 and the workflow that deployed it had been broken since the code moved to Express — it zipped a
 `dist/index.js` that no longer exists — so the live skill was answering from a stale zip. It now
@@ -101,9 +106,15 @@ Done, in the *development* stage of the skill:
 
 ### 4. What is left, and only the skill owner can do it
 
-1. **Submit for certification.** Development is ahead of live; until the skill is re-certified,
-   real users still reach the old Lambda. In *testing instructions* mention that the skill
-   answers `CanFulfillIntentRequest` and works name-free.
+1. **Publish.** Certification `4fdSrfhV` passed on 4 Sep 2026, but the skill was submitted with
+   manual publishing and was never published: on 21 Dec 2026 the *live* manifest still pointed
+   at the old Lambda (`arn:aws:lambda:eu-west-1:…:function:BusSalamanca`) with only the APL
+   interface, no `CAN_FULFILL_INTENT_REQUEST`. Every real user reaches that stale Lambda; only
+   the development stage reaches the Oracle host. Development has moved on since (favourites,
+   nearby stops, streets, the live map), so re-submit rather than publish the September build.
+   In *testing instructions* mention that the skill answers `CanFulfillIntentRequest`, works
+   name-free, and that on an Echo Show the stop answer and "muéstrame el mapa" keep the session
+   open without the microphone to move the buses.
 2. **Fill in Amazon's Alexa+ existing-skill evaluation form** (link in the Feb-2025 blog post).
 3. Watch the server logs for `[REQ]` lines — new intents and slot formats coming from Alexa+
    show up there first:
@@ -116,7 +127,61 @@ where Lambda was managed; and stop preferences live in SQLite on that host (`/da
 bind-mounted from `/docker/bussalamancaalexa/bus-data`), not in DynamoDB, so users who saved a
 stop under the Lambda version start empty.
 
-### 5. Alexa+ add-on (the MCP server)
+### 5. Live map on the Echo Show
+
+The website's live map, as close as APL allows. On an Echo Show (rectangular screen, at least
+900×440 dp) the answer for a stop shows its arrivals on the left and a map on the right, centred
+on the stop, with the routes of the lines calling there and their buses moving. "Muéstrame el
+mapa" shows the whole network full screen, and "mapa de la línea 4" one line. A round Echo Spot,
+a speaker, or a failure to get the map in time keeps the classic card.
+
+How it works, since APL has no map component and no scripting:
+
+* **The picture** — `GET /api/alexa/map.jpg` on the web app renders the frame with sharp:
+  OpenStreetMap tiles (inverted greys for the dark theme, which reads like the website's dark
+  style), the routes in the website's line colours, and the stops (the stop asked for drawn as
+  on the website, one slice per line). Tiles are fetched by the server only and kept on disk for
+  a month under `NUXT_DATA_DIR/tiles`; pictures for a day under `NUXT_DATA_DIR/alexa-maps`.
+  CARTO's raster basemaps now answer "API KEY REQUIRED" tiles without a key; another provider
+  can be set with `NUXT_MAP_TILE_URL` / `NUXT_MAP_TILE_PX`.
+* **The frame** — `GET /api/alexa/map?stop=|line=&w=&h=` answers the frame (centre, integer zoom,
+  size in dp), the picture's URL and the buses already placed on it. Projection is Web Mercator,
+  the same maths as the tiles (`web/server/utils/mapFrame.ts`, unit-tested).
+* **The buses** — one pill per bus, line colour and number, drawn by the device over the picture.
+  APL cannot add components to a shown document, so there is a pool of slots; the slot table
+  travels in the session attributes (`src/utils/MapAPL.ts`).
+* **Moving them** — the document sends a `mapTick` UserEvent; the skill reads
+  `GET /api/alexa/vehicles` for the frame and answers with `ExecuteCommands` that slide each bus
+  (`AnimateItem` on `transform`, 5 s, linear) and then send the next `mapTick`. `handleTick`
+  cannot do this: APL runs tick handlers in fast mode, where `SendEvent` is ignored. The stop
+  panel's arrivals are refreshed every 30 s. The loop stops after 10 minutes, and a tick from a
+  map already replaced is dropped (each map has a generation id).
+* **The session** — map responses leave `shouldEndSession` unset, the one exception in the skill:
+  on a screen device that keeps the session (and the UserEvents) alive without opening the
+  microphone. "Alexa, para" ends it.
+
+`PUBLIC_WEB_URL` (default `https://bussalamanca.juanman.tech`) is where the Echo downloads the
+picture from; `WEB_API_URL` stays the internal address. The interaction model gains
+`ShowMapIntent` (optional `lineNumber`), which has to be uploaded and built like any model change.
+
+Checked on 21 Dec 2026 in the developer console's APL authoring tool (Amazon's own renderer) at
+1280×800 and 960×480: panel, map picture and bus pills render as intended. That check caught one
+bug: `background` on a Container is not drawn, so backgrounds now sit on Frames. Not yet seen on
+an Echo Show, and the refresh loop (UserEvent → ExecuteCommands) can only be tried once deployed:
+the authoring tool has no skill behind it.
+
+### 6. Alexa+ on Spanish devices (December 2026)
+
+On the owner's Echo Show 8 with Alexa+ (Español de España), "Alexa, abre Bus Salamanca" answers
+**"Lo siento, este dispositivo no es compatible con Bus Salamanca"**, and no request reaches the
+backend — for the development stage *and*, after publishing certification `4fdSrfhV` on 21 Dec
+2026, for the live stage. The same skill works in the console simulator and through
+`invoke-skill-end-point`. Ruled out: device language, the widget interfaces (removed and
+restored), viewports, the backend. Same symptom, unresolved, on
+[Stack Overflow](https://stackoverflow.com/questions/79992022). The block is in Amazon's
+invocation/device-support layer for Alexa+; the documented way forward is Alexa developer support.
+
+### 7. Alexa+ add-on (the MCP server)
 
 `POST /mcp` is the surface Alexa+ calls. It already speaks Streamable HTTP and protocol
 `2025-11-25`. What Alexa+ needs on top of a generic MCP server, and what `src/mcp/server.ts`

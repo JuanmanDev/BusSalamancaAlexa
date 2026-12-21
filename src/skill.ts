@@ -24,6 +24,9 @@ export function createSkill(storageService: IStorageService) {
             handlers.ListFavoritesIntentHandler,
             handlers.NearbyStopsIntentHandler,
             handlers.SearchStreetIntentHandler,
+            handlers.ShowMapIntentHandler,
+            // Live map refresh (APL UserEvent from the Echo Show)
+            handlers.MapTickHandler,
             handlers.AddStopIntentHandler,
             handlers.StopNumberOnlyIntentHandler,
             handlers.HelpIntentHandler,

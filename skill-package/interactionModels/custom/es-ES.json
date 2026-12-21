@@ -199,7 +199,54 @@
             "busca paradas cerca de {street}",
             "paradas cerca de {street}",
             "qué paradas hay en {street}",
-            "qué parada hay en la calle {street}"
+            "qué parada hay en la calle {street}",
+            "dime las paradas de {street}",
+            "dime las paradas de la calle {street}",
+            "dime las paradas en {street}",
+            "dime qué paradas hay en {street}",
+            "las paradas de {street}",
+            "las paradas de la calle {street}",
+            "busca las paradas de {street}",
+            "qué paradas hay en la calle {street}",
+            "paradas de la avenida {street}",
+            "paradas del paseo {street}",
+            "paradas de la plaza {street}"
+          ]
+        },
+        {
+          "name": "ShowMapIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "muéstrame el mapa",
+            "muestra el mapa",
+            "enséñame el mapa",
+            "abre el mapa",
+            "el mapa",
+            "mapa",
+            "mapa de autobuses",
+            "mapa de los autobuses",
+            "mapa en directo",
+            "mapa en tiempo real",
+            "dónde están los autobuses",
+            "dónde están los buses",
+            "dónde van los autobuses",
+            "muéstrame los autobuses",
+            "enséñame los autobuses",
+            "muéstrame dónde están los autobuses",
+            "ver los autobuses en el mapa",
+            "mapa de la línea {lineNumber}",
+            "muéstrame la línea {lineNumber}",
+            "enséñame la línea {lineNumber}",
+            "dónde está el autobús de la línea {lineNumber}",
+            "dónde están los autobuses de la línea {lineNumber}",
+            "dónde va la línea {lineNumber}",
+            "por dónde va la línea {lineNumber}",
+            "por dónde va el {lineNumber}",
+            "recorrido de la línea {lineNumber}",
+            "muéstrame el recorrido de la línea {lineNumber}",
+            "mapa del {lineNumber}"
           ]
         },
         {

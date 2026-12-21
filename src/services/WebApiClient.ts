@@ -7,7 +7,8 @@
  * out of the SIRI feed, and a fallback to the last good answer when SIRI fails.
  *
  * Set WEB_API_URL to reach it. On the Oracle host both containers share the `traefik-public`
- * network, so `http://web:3000` skips the public hostname and TLS entirely.
+ * network, so `http://bussalamancaalexa-web:3000` skips the public hostname and TLS entirely. Use
+ * the container name: other projects on that shared network also have a service called `web`.
  */
 
 /** The widget tolerates a slow answer badly: a tick is 30s and the next one is close behind. */
@@ -59,6 +60,36 @@ export interface StopArrival {
     closures: string[];
     expectedArrivalTime: string;
     isEstimate: boolean;
+}
+
+/** A bus placed on an Echo Show map picture, in dp from its top-left corner. */
+export interface MapVehicle {
+    id: string;
+    line: string;
+    x: number;
+    y: number;
+    /** Placed from a timetable estimate rather than a GPS fix. */
+    estimate: boolean;
+}
+
+export interface MapFrame {
+    lat: number;
+    lng: number;
+    zoom: number;
+    width: number;
+    height: number;
+}
+
+/** What `/api/alexa/map` answers: the frame, the picture and the buses already on it. */
+export interface MapScene {
+    frame: MapFrame;
+    /** Lines shown; empty means every line. */
+    lines: string[];
+    stop?: { id: string; name: string; x: number; y: number; lines: string[] };
+    /** Path of the picture on the website (relative). */
+    image: string;
+    vehicles: MapVehicle[];
+    attribution: string;
 }
 
 /** A failed call to the web app; `status` 503 means the web app knows SIRI is down. */
@@ -189,6 +220,25 @@ export class WebApiClient {
                 expectedArrivalTime: String(a.expectedArrivalTime || ''),
                 isEstimate: Boolean(a.isEstimate),
             }));
+    }
+
+    /** The Echo Show map for a stop, a line or (neither) the whole city, sized in dp. */
+    public async getMapScene(opts: { stop?: number | string; line?: string; width: number; height: number; theme?: 'dark' | 'light' }): Promise<MapScene> {
+        const params = new URLSearchParams({ w: String(opts.width), h: String(opts.height), theme: opts.theme ?? 'dark' });
+        if (opts.stop !== undefined) params.set('stop', String(opts.stop));
+        if (opts.line) params.set('line', opts.line);
+        return await this.getJson<MapScene>(`/api/alexa/map?${params}`);
+    }
+
+    /** Fresh bus positions on a frame got from `getMapScene`. */
+    public async getMapVehicles(frame: MapFrame, lines: string[]): Promise<MapVehicle[]> {
+        const params = new URLSearchParams({
+            lat: frame.lat.toFixed(5), lng: frame.lng.toFixed(5),
+            z: String(frame.zoom), w: String(frame.width), h: String(frame.height),
+        });
+        if (lines.length) params.set('lines', lines.join(','));
+        const answer = await this.getJson<{ vehicles: MapVehicle[] }>(`/api/alexa/vehicles?${params}`);
+        return Array.isArray(answer.vehicles) ? answer.vehicles : [];
     }
 
     public async getSnapshot(stopNumber: number): Promise<StopSnapshot> {

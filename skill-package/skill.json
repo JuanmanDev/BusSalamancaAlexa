@@ -57,7 +57,8 @@
       }
     },
     "permissions": [
-      { "name": "alexa::devices:all:geolocation:read" }
+      { "name": "alexa::devices:all:geolocation:read" },
+      { "name": "read::alexa:device:all:address" }
     ],
     "privacyAndCompliance": {
       "allowsPurchases": false,

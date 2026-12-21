@@ -1,5 +1,5 @@
 import { HandlerInput, RequestHandler, RequestInterceptor, ResponseInterceptor } from 'ask-sdk-core';
-import { Response, canfulfill } from 'ask-sdk-model';
+import { Directive, Response, canfulfill } from 'ask-sdk-model';
 import * as Alexa from 'ask-sdk-core';
 import { SERVICE_UNAVAILABLE } from '../services/BusService.js';
 import { arrivalsService } from '../services/ArrivalsService.js';
@@ -8,7 +8,16 @@ import { IStorageService } from '../services/StorageService.js';
 import { APLUtils } from '../utils/APLUtils.js';
 import { parseStopNumber } from '../utils/StopNumberParser.js';
 import { distancePhrase, nearbyStops, searchStops } from '../utils/stopSearch.js';
-import { BusStop } from '../services/WebApiClient.js';
+import { isSalamancaPostcode, stopsOnStreet } from '../utils/addressStops.js';
+import { fetchDeviceAddress, type DeviceAddress } from '../services/DeviceAddress.js';
+import { normalise } from '../utils/stopSearch.js';
+import { BusStop, MapScene, StopArrival, WebApiError } from '../services/WebApiClient.js';
+import { DEFAULT_WEB_API_URL } from '../services/ArrivalsService.js';
+import {
+    ARRIVALS_EVERY_TICKS, MAP_TICK, MAX_TICKS, MapSession, Screen, arrivalRowCommands, countCommands,
+    fullMapDirective, fullMapSize, initialSlots, mapFromTick, mapScreen, mapStore, resetSlots, stopMapDirective,
+    stopMapSize, tickDirective, updateSlots,
+} from '../utils/MapAPL.js';
 import { WIDGET_PACKAGE_ID } from '../services/WidgetRefresher.js';
 
 /** At most this many buses are read out: a short answer Alexa can say in one breath. */
@@ -18,14 +27,36 @@ const CARD_IMAGE_SMALL = "https://m.media-amazon.com/images/I/41E21ldSofL.png";
 const CARD_IMAGE_LARGE = "https://bussalamanca.s3.eu-west-1.amazonaws.com/publicimages/BusSalamancaBackground.png";
 const WEB_URL = "bussalamanca.juanman.tech";
 
+/** Where the Echo Show downloads the map picture from: the public website, not the internal URL. */
+const PUBLIC_WEB_URL = (process.env.PUBLIC_WEB_URL || DEFAULT_WEB_API_URL).replace(/\/+$/, '');
+
+/**
+ * The map is asked for while the arrivals are being fetched; if it is not ready by then plus
+ * this, the classic card is shown instead. Alexa gives the whole answer 8 s.
+ */
+const MAP_SCENE_TIMEOUT_MS = 3000;
+
 /** Intents that carry a stopNumber slot and that we can fulfil name-free (CanFulfillIntentRequest). */
 const FULFILLABLE_INTENTS = new Set([
     'CheckAnyStopIntent', 'AddStopIntent', 'CheckStopIntent', 'CheckMyStopIntent', 'StopNumberOnlyIntent',
-    'ListFavoritesIntent', 'NearbyStopsIntent', 'SearchStreetIntent',
+    'ListFavoritesIntent', 'NearbyStopsIntent', 'SearchStreetIntent', 'ShowMapIntent',
 ]);
 
 /** Asked once, on the device, so "paradas cercanas" can use the phone or the Echo's location. */
 const GEO_PERMISSION = 'alexa::devices:all:geolocation:read';
+/**
+ * An Echo is a fixed device and never sends GPS coordinates; for it, "cerca" means the address set
+ * for it in the Alexa app.
+ */
+const ADDRESS_PERMISSION = 'read::alexa:device:all:address';
+/**
+ * Only ask for it once the manifest of the stage people use declares it: a consent card naming an
+ * undeclared permission can get the whole response rejected. Set ALEXA_ADDRESS_PERMISSION=1 when
+ * the certified manifest carries it (the address is read either way; the API answers 403 until then).
+ */
+const CONSENT_PERMISSIONS = process.env.ALEXA_ADDRESS_PERMISSION === '1'
+    ? [ADDRESS_PERMISSION, GEO_PERMISSION]
+    : [GEO_PERMISSION];
 
 /** How far "cerca" reaches, and how many stops to read out. */
 const NEARBY_MAX_METERS = 700;
@@ -39,6 +70,25 @@ type PendingAction = 'check' | 'save';
 interface SessionAttrs {
     lastSpeech?: string;
     pendingAction?: PendingAction;
+}
+
+function newGeneration(): string {
+    return Math.random().toString(36).slice(2, 8);
+}
+
+/** Resolves to null instead of throwing or taking longer than `ms`. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+    return Promise.race([
+        promise.catch((error) => {
+            console.warn('[map] scene failed:', (error as Error).message);
+            return null;
+        }),
+        new Promise<null>(resolve => setTimeout(() => resolve(null), ms).unref?.()),
+    ]);
+}
+
+function arrivalRows(arrivals: StopArrival[]) {
+    return arrivals.map(a => ({ line: a.lineId, destination: a.destination || a.lineName, when: whenShort(a) }));
 }
 
 function randomStop(): number {
@@ -56,8 +106,15 @@ export class Handlers {
     public LoggingRequestInterceptor: RequestInterceptor = {
         process: (handlerInput: HandlerInput) => {
             const req = handlerInput.requestEnvelope.request;
+            // The live map ticks every 5 s; one line each would bury everything else.
+            if (req.type === 'Alexa.Presentation.APL.UserEvent' && (req as any).arguments?.[0] === MAP_TICK) return;
             const intent = req.type === 'IntentRequest' ? ` intent=${req.intent.name} slots=${JSON.stringify(req.intent.slots ?? {})}` : '';
-            console.log(`[REQ] type=${req.type} locale=${(req as any).locale ?? '-'}${intent}`);
+            // Device tail and screen size tell a real Echo Show from the console simulator.
+            const env = handlerInput.requestEnvelope;
+            const device = (env.context?.System?.device?.deviceId ?? '').slice(-6) || '-';
+            const vp = env.context?.Viewport;
+            const screen = vp ? `${vp.pixelWidth}x${vp.pixelHeight}` : 'none';
+            console.log(`[REQ] type=${req.type} locale=${(req as any).locale ?? '-'} device=…${device} screen=${screen}${intent}`);
         }
     };
 
@@ -290,16 +347,21 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const where = this.readLocation(handlerInput);
             if (where === 'denied' || where === 'missing') {
-                const speechText = where === 'denied'
-                    ? 'No tengo permiso para ver dónde estás. Activa la localización en la tarjeta de la app de Alexa. '
+                // No coordinates, which is always the case on an Echo: use the device's address.
+                const address = await fetchDeviceAddress(handlerInput.requestEnvelope);
+                if (address && address !== 'denied') {
+                    return await this.streetStopsResponse(handlerInput, address);
+                }
+                const speechText = where === 'denied' || address === 'denied'
+                    ? 'No tengo permiso para ver dónde estás. Activa la dirección del dispositivo o la localización en la tarjeta de la app de Alexa. '
                         + 'Mientras tanto puedo buscar por una calle: di, por ejemplo, "paradas de Gran Vía".'
-                    : 'Para decirte las paradas cercanas necesito tu ubicación. Acepta el permiso en la tarjeta de la app de Alexa. '
-                        + 'Si lo prefieres, dime una calle, por ejemplo "paradas de Gran Vía".';
+                    : 'Para decirte las paradas cercanas necesito la dirección de este dispositivo o tu ubicación. '
+                        + 'Acepta el permiso en la tarjeta de la app de Alexa. Si lo prefieres, dime una calle, por ejemplo "paradas de Gran Vía".';
                 this.setPending(handlerInput, 'check');
                 return handlerInput.responseBuilder
                     .speak(speechText)
                     .reprompt('Dime una calle, o el número de una parada.')
-                    .withAskForPermissionsConsentCard([GEO_PERMISSION])
+                    .withAskForPermissionsConsentCard(CONSENT_PERMISSIONS)
                     .withShouldEndSession(false)
                     .getResponse();
             }
@@ -448,6 +510,7 @@ export class Handlers {
             const speechText = 'Puedo consultar los próximos autobuses de Salamanca y ayudarte a elegir la parada. '
                 + OFFER_HELP + ' '
                 + 'Para recordarla, di "guarda la parada 199". '
+                + (mapScreen(handlerInput.requestEnvelope) ? 'En esta pantalla también puedo enseñarte el mapa con los autobuses en directo: di "muéstrame el mapa" o "mapa de la línea 4". ' : '')
                 + `Los números están en el poste y en ${WEB_URL}. ¿Qué quieres hacer?`;
             this.setPending(handlerInput, 'check');
             return APLUtils.cardForText(handlerInput, {
@@ -561,6 +624,135 @@ export class Handlers {
     // point of handling them: WidgetRefresher can only reach devices recorded here.
     // ---------------------------------------------------------------------
 
+    /** "muéstrame el mapa", "dónde están los autobuses de la línea 4": the live map, full screen. */
+    public ShowMapIntentHandler: RequestHandler = {
+        canHandle: (handlerInput: HandlerInput): boolean =>
+            Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
+            && Alexa.getIntentName(handlerInput.requestEnvelope) === 'ShowMapIntent',
+        handle: async (handlerInput: HandlerInput): Promise<Response> => {
+            const lineValue = Alexa.getSlotValue(handlerInput.requestEnvelope, 'lineNumber');
+            const lineNumber = parseStopNumber(lineValue);
+            const line = lineNumber !== null ? String(lineNumber) : undefined;
+
+            const screen = mapScreen(handlerInput.requestEnvelope);
+            if (!screen) {
+                return APLUtils.cardForText(handlerInput, {
+                    title: "Bus Salamanca",
+                    subtitle: "Mapa en directo",
+                    mainText: `El mapa con los autobuses en directo se ve en los Echo con pantalla, como el Echo Show, y en ${WEB_URL}. `
+                        + 'Aquí puedo decirte cuándo llega el autobús: di "parada" y el número.',
+                    hint: 'Prueba "consulta la parada 199".',
+                    endSession: true,
+                });
+            }
+
+            const { width, height } = fullMapSize(screen);
+            let scene: MapScene;
+            try {
+                scene = await arrivalsService.web.getMapScene({ line, width, height });
+            } catch (error) {
+                if (error instanceof WebApiError && error.status === 404 && line) {
+                    return APLUtils.cardForText(handlerInput, {
+                        title: "Bus Salamanca",
+                        subtitle: `Línea ${line}`,
+                        mainText: `No encuentro la línea ${line} en los autobuses urbanos de Salamanca.`,
+                        hint: 'Prueba "muéstrame el mapa".',
+                        endSession: true,
+                    });
+                }
+                console.error('[map] scene failed:', error);
+                return APLUtils.cardForText(handlerInput, {
+                    title: "Bus Salamanca - Servicio no disponible",
+                    subtitle: "Mapa en directo",
+                    mainText: 'Ahora mismo no puedo cargar el mapa de los autobuses. Vuelve a intentarlo en unos minutos.',
+                    hint: 'Prueba "consulta la parada 199".',
+                    endSession: true,
+                });
+            }
+
+            const count = scene.vehicles.length;
+            const slots = initialSlots(scene.vehicles);
+            const map: MapSession = {
+                kind: line ? 'line' : 'city', frame: scene.frame, lines: scene.lines, slots, pool: slots.length, ticks: 0, gen: newGeneration(),
+            };
+            const directive = fullMapDirective({
+                screen,
+                title: line ? `Línea ${line}` : 'Autobuses en directo',
+                subtitle: line ? 'Recorrido y autobuses en directo' : 'Toda la red de Salamanca',
+                count,
+                imageUrl: PUBLIC_WEB_URL + scene.image,
+                attribution: scene.attribution,
+                map,
+            });
+            mapStore.put(Alexa.getDeviceId(handlerInput.requestEnvelope), map);
+
+            const howMany = count === 0
+                ? 'Ahora mismo no hay autobuses circulando.'
+                : count === 1 ? 'Ahora hay un autobús circulando.' : `Ahora hay ${count} autobuses circulando.`;
+            const speech = line ? `Este es el recorrido de la línea ${line}. ${howMany}` : `Este es el mapa de los autobuses en directo. ${howMany}`;
+            return this.liveMapResponse(handlerInput, directive, speech, line ? `Bus Salamanca - Línea ${line}` : 'Bus Salamanca - Mapa');
+        }
+    };
+
+    /**
+     * One step of the live map: new positions (and, on the stop view, fresh arrivals every 30 s),
+     * sent back as commands that glide the buses, followed by the request for the next step.
+     */
+    public MapTickHandler: RequestHandler = {
+        canHandle: (handlerInput: HandlerInput): boolean => {
+            const request = handlerInput.requestEnvelope.request as any;
+            return request.type === 'Alexa.Presentation.APL.UserEvent' && request.arguments?.[0] === MAP_TICK;
+        },
+        handle: async (handlerInput: HandlerInput): Promise<Response> => {
+            const request = handlerInput.requestEnvelope.request as any;
+            const gen = String(request.arguments?.[1] ?? '');
+            const deviceId = Alexa.getDeviceId(handlerInput.requestEnvelope);
+            // A tick from a map that has since been replaced (another stop, the city map): drop
+            // it, or two loops would run side by side.
+            const latest = mapStore.latest(deviceId);
+            if (!gen || (latest && latest !== gen)) {
+                return handlerInput.responseBuilder.getResponse();
+            }
+            // Normally the map is in memory; after a restart it is rebuilt from the tick itself.
+            const known = mapStore.get(gen);
+            const rebuilt = known ? null : mapFromTick(gen, request.arguments?.[2]);
+            if (!known && !rebuilt) return handlerInput.responseBuilder.getResponse();
+            const map = (known ?? { ...rebuilt!, slots: [] }) as MapSession;
+
+            map.ticks += 1;
+            const keepGoing = map.ticks < MAX_TICKS;
+            const wantArrivals = map.kind === 'stop' && map.stop !== undefined && map.rows !== undefined
+                && map.ticks % ARRIVALS_EVERY_TICKS === 0;
+
+            const [vehicles, arrivals] = await Promise.all([
+                arrivalsService.web.getMapVehicles(map.frame, map.lines).catch((error) => {
+                    console.warn('[map] tick positions failed:', (error as Error).message);
+                    return null;
+                }),
+                wantArrivals
+                    ? arrivalsService.web.getArrivals(map.stop!).catch(() => null)
+                    : Promise.resolve(null),
+            ]);
+
+            const commands: any[] = [];
+            // A failed refresh changes nothing on screen: the buses stay put until the next one.
+            if (vehicles) {
+                const update = known ? updateSlots(map.slots, vehicles) : resetSlots(map.pool, vehicles);
+                map.slots = update.slots;
+                commands.push(...update.commands);
+                if (map.kind !== 'stop') commands.push(...countCommands(vehicles.length));
+            }
+            if (arrivals) commands.push(...arrivalRowCommands(map.rows!, arrivalRows(arrivals)));
+
+            if (vehicles || known) {
+                if (keepGoing) mapStore.put(deviceId, map); else mapStore.drop(map.gen);
+            }
+            handlerInput.responseBuilder.addDirective(tickDirective(commands, keepGoing, map) as Directive);
+            if (!keepGoing) handlerInput.responseBuilder.withShouldEndSession(true);
+            return handlerInput.responseBuilder.getResponse();
+        }
+    };
+
     public WidgetInstalledHandler: RequestHandler = {
         canHandle: (handlerInput: HandlerInput): boolean =>
             handlerInput.requestEnvelope.request.type === 'Alexa.DataStore.PackageManager.UsagesInstalled',
@@ -636,6 +828,57 @@ export class Handlers {
         const value = request.intent.slots?.[slotName]?.value;
         const text = value?.trim();
         return text ? text : null;
+    }
+
+    /**
+     * "Paradas cercanas" on an Echo: the stops on the street of the device's address. The address
+     * is only matched against stop names here; it is not stored, logged or sent anywhere.
+     */
+    private async streetStopsResponse(handlerInput: HandlerInput, address: DeviceAddress): Promise<Response> {
+        const line = String(address.addressLine1 ?? '').trim();
+        const street = line.split(',')[0]!.replace(/\s+\d+.*$/, '').trim() || line;
+        const city = normalise(String(address.city ?? ''));
+        if (city && city !== 'salamanca' && !isSalamancaPostcode(address.postalCode)) {
+            this.setPending(handlerInput, 'check');
+            return APLUtils.cardForText(handlerInput, {
+                title: 'Bus Salamanca',
+                subtitle: 'Fuera de Salamanca',
+                mainText: 'La dirección de este dispositivo no está en Salamanca capital, y los autobuses urbanos no llegan ahí. '
+                    + 'Dime una calle de Salamanca, por ejemplo "paradas de Gran Vía", o el número de una parada.',
+                hint: 'Prueba "paradas de Gran Vía".',
+                reprompt: '¿Qué calle busco, o qué número de parada?',
+            });
+        }
+
+        let stops: BusStop[];
+        try {
+            stops = await arrivalsService.web.getStops();
+        } catch (error) {
+            console.error('street catalogue', error);
+            return this.errorResponse(handlerInput);
+        }
+        const onStreet = stopsOnStreet(stops, line, NEARBY_LIMIT);
+        this.setPending(handlerInput, 'check');
+        if (!onStreet.length) {
+            return APLUtils.cardForText(handlerInput, {
+                title: 'Bus Salamanca',
+                subtitle: 'Paradas cercanas',
+                mainText: `No encuentro paradas en tu calle, ${street}. Dime una calle cercana, por ejemplo "paradas de Gran Vía", o el número del poste.`,
+                hint: 'Prueba "paradas de Gran Vía".',
+                reprompt: '¿Qué calle busco, o qué número de parada?',
+            });
+        }
+        const list = this.joinSpoken(onStreet.map(s => `la ${s.stop.id}, ${s.stop.name}`));
+        const speechText = onStreet.length === 1
+            ? `En tu calle está la parada ${onStreet[0]!.stop.id}, ${onStreet[0]!.stop.name}. Di "parada ${onStreet[0]!.stop.id}" y te digo los autobuses.`
+            : `En tu calle están ${list}. Di el número de la que quieras y te digo los autobuses.`;
+        return APLUtils.cardForText(handlerInput, {
+            title: 'Bus Salamanca',
+            subtitle: 'Paradas en tu calle',
+            mainText: speechText,
+            hint: `Prueba "parada ${onStreet[0]!.stop.id}".`,
+            reprompt: `Di el número, por ejemplo ${onStreet[0]!.stop.id}.`,
+        });
     }
 
     /** Device location when the person allowed it. 'denied' means they said no; 'missing' means we have not asked. */
@@ -734,6 +977,13 @@ export class Handlers {
     private async returnInfoResponse(handlerInput: HandlerInput, stopInfo: string): Promise<Response> {
         try {
             console.debug('returnInfoResponse - stopInfo', stopInfo);
+            // On an Echo Show the map is fetched alongside the arrivals, not after them.
+            const screen = mapScreen(handlerInput.requestEnvelope);
+            const scenePromise = screen
+                ? within(arrivalsService.web.getMapScene({
+                    stop: stopInfo, width: stopMapSize(screen).mapWidth, height: stopMapSize(screen).height,
+                }), MAP_SCENE_TIMEOUT_MS)
+                : Promise.resolve(null);
             const report = await arrivalsService.getStopReport(Number(stopInfo));
 
             // SIRI down (or answering with nothing at all) is not "no buses are coming": saying
@@ -758,6 +1008,20 @@ export class Handlers {
                 });
             }
 
+            const intro = report.stopName
+                ? `Parada ${stopInfo}, ${report.stopName}. `
+                : `Parada ${stopInfo}. `;
+            const spoken = report.arrivals.slice(0, SPOKEN_ARRIVALS);
+            const linesText = report.arrivals.length
+                ? [arrivalsSentence(spoken, SPOKEN_ARRIVALS), closuresSentence(spoken)].filter(Boolean).join(' ')
+                : 'Ahora mismo no hay autobuses previstos.';
+
+            // Echo Show: the stop and its arrivals beside a live map of the buses coming.
+            const scene = screen ? await scenePromise : null;
+            if (screen && scene) {
+                return this.stopMapResponse(handlerInput, screen, scene, Number(stopInfo), report.stopName, report.arrivals, intro + linesText);
+            }
+
             if (report.arrivals.length === 0) {
                 return APLUtils.cardForText(handlerInput, {
                     title: "Bus Salamanca - Parada " + stopInfo,
@@ -778,12 +1042,6 @@ export class Handlers {
                 );
             }
 
-            const intro = report.stopName
-                ? `Parada ${stopInfo}, ${report.stopName}. `
-                : `Parada ${stopInfo}. `;
-            const spoken = report.arrivals.slice(0, SPOKEN_ARRIVALS);
-            const linesText = [arrivalsSentence(spoken, SPOKEN_ARRIVALS), closuresSentence(spoken)].filter(Boolean).join(' ');
-
             return handlerInput.responseBuilder
                 .speak(intro + linesText)
                 .withStandardCard("Bus Salamanca - Parada " + stopInfo, linesText, CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
@@ -795,4 +1053,45 @@ export class Handlers {
             return this.errorResponse(handlerInput);
         }
     }
+
+    // ---------------------------------------------------------------------
+    // Live map (Echo Show)
+    // ---------------------------------------------------------------------
+
+    /** Arrivals on the left, live map on the right. The session stays open so the buses move. */
+    private stopMapResponse(
+        handlerInput: HandlerInput, screen: Screen, scene: MapScene,
+        stopNumber: number, stopName: string, arrivals: StopArrival[], speech: string,
+    ): Response {
+        const slots = initialSlots(scene.vehicles);
+        const map: MapSession = {
+            kind: 'stop', frame: scene.frame, lines: scene.lines, slots, pool: slots.length, ticks: 0, gen: newGeneration(), stop: stopNumber,
+        };
+        const { directive } = stopMapDirective({
+            screen,
+            stopNumber,
+            stopName: stopName || scene.stop?.name || '',
+            arrivals: arrivalRows(arrivals),
+            imageUrl: PUBLIC_WEB_URL + scene.image,
+            attribution: scene.attribution,
+            map,
+        });
+        mapStore.put(Alexa.getDeviceId(handlerInput.requestEnvelope), map);
+        return this.liveMapResponse(handlerInput, directive, speech, `Bus Salamanca - Parada ${stopNumber}`);
+    }
+
+    /**
+     * The map responses leave `shouldEndSession` unset on purpose: on a screen device that keeps
+     * the session (and the document's UserEvents) alive without opening the microphone. Every
+     * other response in this skill sets it explicitly; this is the one exception, and only when
+     * the device draws APL.
+     */
+    private liveMapResponse(handlerInput: HandlerInput, directive: any, speech: string, cardTitle: string): Response {
+        return handlerInput.responseBuilder
+            .speak(speech)
+            .addDirective(directive)
+            .withStandardCard(cardTitle, speech, CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
+            .getResponse();
+    }
+
 }
