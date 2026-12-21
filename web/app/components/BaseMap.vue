@@ -296,21 +296,55 @@ onBeforeUnmount(() => {
 let currentIntent: MapPositionEvent | null = null
 let pendingIntent: MapPositionEvent | null = null
 let userMoved = false
+/** A camera animation this component started (fly/ease to an intention) is still running. */
+let ownMotion = false
 const lastCamera = shallowRef<{ center: [number, number], zoom: number, padding: Insets } | null>(null)
 
+/** Whether the window stays put while the page scrolls (it, or an ancestor, is sticky or fixed). */
+function isPinned(el: HTMLElement): boolean {
+  for (let node: HTMLElement | null = el; node && node !== document.body; node = node.parentElement) {
+    const position = getComputedStyle(node).position
+    if (position === 'sticky' || position === 'fixed') return true
+  }
+  return false
+}
+
+/**
+ * The page's window onto the map, as insets from the canvas edges. The map behind the page stays
+ * fixed while the page scrolls: a window that scrolls with the page is measured where it sits
+ * with the page scrolled to the top, so framing does not depend on how far the person scrolled
+ * (the cards simply slide over the still map).
+ */
 function measureWindow(m: MlMap): { window: Insets, margin: number } | null {
   const container = m.getContainer().getBoundingClientRect()
+  const exitRect = mapStore.isExitingFullscreen ? mapStore.fullscreenExitRect : null
+  if (exitRect) {
+    // Measured before entering fullscreen, with the page scrolled by `scrollY`; framed, like any
+    // window, where it sits with the page at the top (unless it is pinned).
+    const previewEl = mapStore.activeMapPreviewElement
+    const top = exitRect.top + (previewEl && isPinned(previewEl) ? 0 : exitRect.scrollY)
+    return {
+      window: {
+        top: top - container.top,
+        left: exitRect.left - container.left,
+        right: container.right - (exitRect.left + exitRect.width),
+        bottom: container.bottom - (top + exitRect.height) + CONTROLS_BAND,
+      },
+      margin: WINDOW_MARGIN,
+    }
+  }
   if (mapStore.isFullscreen) return { window: { top: 0, right: 0, bottom: CONTROLS_BAND, left: 0 }, margin: FULLSCREEN_MARGIN }
   const el = mapStore.activeMapPreviewElement ?? document.getElementById('mapPreviewContainer')
   if (!el) return { window: { top: 0, right: 0, bottom: 0, left: 0 }, margin: WINDOW_MARGIN }
   const r = el.getBoundingClientRect()
   if (r.width < 2 || r.height < 2) return null
+  const scrolled = isPinned(el) ? 0 : window.scrollY
   return {
     window: {
-      top: r.top - container.top,
+      top: r.top + scrolled - container.top,
       left: r.left - container.left,
       right: container.right - r.right,
-      bottom: container.bottom - r.bottom + CONTROLS_BAND,
+      bottom: container.bottom - r.bottom - scrolled + CONTROLS_BAND,
     },
     margin: WINDOW_MARGIN,
   }
@@ -326,7 +360,7 @@ function prefersReducedMotion() {
   return !mapStore.forceAnimations && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
-function applyIntent(intent: MapPositionEvent, how: 'fly' | 'ease' | 'jump') {
+function applyIntent(intent: MapPositionEvent, how: 'fly' | 'ease' | 'jump', reframe = false, duration = 350) {
   const m = currentMap()
   if (!m) { pendingIntent = intent; return }
   const container = m.getContainer()
@@ -351,6 +385,14 @@ function applyIntent(intent: MapPositionEvent, how: 'fly' | 'ease' | 'jump') {
   })
   if (!camera) { pendingIntent = intent; return }
 
+  // Re-framing the same intention for a window that did not really change: nothing to do (an
+  // ease to the same camera still restarts the motion and reads as a hitch).
+  const previous = lastCamera.value
+  if (reframe && currentIntent === intent && previous && sameCamera(m, previous, camera)) {
+    pendingIntent = null
+    return
+  }
+
   pendingIntent = null
   currentIntent = intent
   userMoved = false
@@ -362,13 +404,27 @@ function applyIntent(intent: MapPositionEvent, how: 'fly' | 'ease' | 'jump') {
     pitch: intent.pitch ?? m.getPitch(),
     padding: camera.padding,
   }
-  if (how === 'jump' || intent.animate === false || prefersReducedMotion()) m.jumpTo(options)
-  else if (how === 'ease') m.easeTo({ ...options, duration: 350 })
+  if (how === 'jump' || intent.animate === false || prefersReducedMotion()) {
+    m.jumpTo(options)
+    return
+  }
+  ownMotion = true
+  if (how === 'ease') m.easeTo({ ...options, duration })
   else m.flyTo({ ...options, duration: 800, essential: mapStore.forceAnimations })
 }
 
-/** Keep the camera's centre in the window while the window scrolls or the user has moved the map. */
-function followWindow() {
+/** Same camera to the eye: centre within a pixel, zoom within a hair, same padding. */
+function sameCamera(m: MlMap, a: { center: [number, number], zoom: number, padding: Insets }, b: { center: [number, number], zoom: number, padding: Insets }) {
+  if (Math.abs(a.zoom - b.zoom) > 0.01) return false
+  if (a.padding.top !== b.padding.top || a.padding.bottom !== b.padding.bottom
+    || a.padding.left !== b.padding.left || a.padding.right !== b.padding.right) return false
+  const pa = m.project(a.center)
+  const pb = m.project(b.center)
+  return Math.hypot(pa.x - pb.x, pa.y - pb.y) < 1
+}
+
+/** Keep the camera's centre in the window when it changed and the user has moved the map. */
+function followWindow(animate = true) {
   const m = currentMap()
   if (!m || mapStore.isTransitioning || m.isMoving()) return
   const container = m.getContainer()
@@ -379,50 +435,107 @@ function followWindow() {
   const padding = clampPadding(measured.window, measured.margin, container.clientWidth, container.clientHeight)
   const current = m.getPadding()
   if (padding.top === current.top && padding.bottom === current.bottom && padding.left === current.left && padding.right === current.right) return
-  m.setPadding(padding)
+  if (animate && !prefersReducedMotion()) m.easeTo({ padding, duration: 300 })
+  else m.setPadding(padding)
 }
 
 let reframeTimer: ReturnType<typeof setTimeout> | null = null
+let reframeHow: 'ease' | 'jump' | null = null
+/**
+ * Re-frame after the window changed. Requests coalesce, and a gentle one wins: a resize asking for
+ * a jump must not turn a pending ease (fullscreen toggle, page layout settling) into a snap. A
+ * re-frame never cuts into a flight this component started (tapping a stop flies there while the
+ * page around the map is still changing): it waits for the flight to land, and then only moves
+ * if the window really changed.
+ */
 function scheduleReframe(how: 'ease' | 'jump', delay = 120) {
   if (reframeTimer) clearTimeout(reframeTimer)
+  reframeHow = reframeHow === 'ease' || how === 'ease' ? 'ease' : 'jump'
   reframeTimer = setTimeout(() => {
     reframeTimer = null
-    if (mapStore.isTransitioning) return scheduleReframe(how, 200)
-    if (pendingIntent) return applyIntent(pendingIntent, how)
-    if (currentIntent && !userMoved) return applyIntent(currentIntent, how)
+    if (mapStore.isTransitioning || settleTimer || performance.now() < settleUntil) return scheduleReframe(reframeHow ?? how, 200)
+    const m = currentMap()
+    if (m && ownMotion && m.isMoving()) return scheduleReframe(reframeHow ?? how, 200)
+    const mode = reframeHow ?? how
+    reframeHow = null
+    if (pendingIntent) return applyIntent(pendingIntent, mode, true)
+    if (currentIntent && !userMoved) return applyIntent(currentIntent, mode, true)
     followWindow()
   }, delay)
 }
 
+/**
+ * Leaving fullscreen without the button's animation (a stop's "see arrivals" opens its page) lets
+ * the layout animate the page back in for 500 ms (header, padding, fade): a window measured then
+ * is still moving, and framing for it meant a second, correcting move once it settled. Until then
+ * the intention waits; the camera already shows the stop, so the wait does not read as lag.
+ */
+const LAYOUT_SETTLE_MS = 520
+let settleUntil = 0
+let settleTimer: ReturnType<typeof setTimeout> | null = null
+watch(() => mapStore.isFullscreen, (fullscreen, was) => {
+  if (!fullscreen && was && !mapStore.isTransitioning) settleUntil = performance.now() + LAYOUT_SETTLE_MS
+}, { flush: 'sync' }) // sync: the button's own exit clears isTransitioning right after
+
+/** Calls `done` once the window has stopped moving for two frames in a row (or after `maxMs`). */
+function whenWindowStill(done: () => void, maxMs = 700) {
+  const started = performance.now()
+  let last = ''
+  let still = 0
+  const tick = () => {
+    const m = currentMap()
+    const measured = m ? measureWindow(m) : null
+    const key = measured ? Object.values(measured.window).map(v => Math.round(v)).join(',') : ''
+    still = key && key === last ? still + 1 : 0
+    last = key
+    if (still >= 2 || performance.now() - started > maxMs) return done()
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
+
 watch(() => mapStore.positionEvent, (event) => {
   if (!event) return
+  const wait = settleUntil - performance.now()
+  if (wait > 0) {
+    pendingIntent = event
+    if (settleTimer) clearTimeout(settleTimer)
+    settleTimer = setTimeout(() => whenWindowStill(() => {
+      settleTimer = null
+      if (pendingIntent === event) applyIntent(event, 'fly')
+    }), wait)
+    return
+  }
   applyIntent(event, 'fly')
 })
 
 // The page's window changed size or place (panel opened, page layout settled, rotation).
 watch(() => mapStore.windowLayoutVersion, () => scheduleReframe('ease'))
 watch(() => mapStore.isFullscreen, () => scheduleReframe('ease', 60))
+/**
+ * The fullscreen button animates the window for 500 ms; the camera moves with it, to the window it
+ * is heading for, so nothing is left to move once the animation ends.
+ */
+const TRANSITION_MS = 500
+watch(() => mapStore.isTransitioning, (transitioning) => {
+  if (!transitioning) return
+  const m = currentMap()
+  if (!m || !m.getContainer().clientWidth || !m.getContainer().clientHeight) return
+  if (currentIntent && !userMoved) return applyIntent(currentIntent, 'ease', false, TRANSITION_MS)
+  const measured = measureWindow(m)
+  if (!measured) return
+  const container = m.getContainer()
+  const padding = clampPadding(measured.window, measured.margin, container.clientWidth, container.clientHeight)
+  ownMotion = true
+  m.easeTo({ padding, duration: TRANSITION_MS })
+}, { flush: 'post' })
 watch(() => mapStore.userCameraVersion, () => { userMoved = true })
 lifecycle.onResume(() => scheduleReframe('jump', 0))
 
-let scrollFrame: number | null = null
-function onScroll() {
-  if (scrollFrame !== null) return
-  scrollFrame = requestAnimationFrame(() => {
-    scrollFrame = null
-    if (!mapStore.isFullscreen) followWindow()
-  })
-}
-
-onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true })
-  window.visualViewport?.addEventListener('resize', onScroll)
-})
+// The page scrolling does not move the map: it stays fixed behind the page (see measureWindow).
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll)
-  window.visualViewport?.removeEventListener('resize', onScroll)
-  if (scrollFrame !== null) cancelAnimationFrame(scrollFrame)
   if (reframeTimer) clearTimeout(reframeTimer)
+  if (settleTimer) clearTimeout(settleTimer)
 })
 
 // ===== Vehicle Following =====
@@ -488,20 +601,26 @@ function onMapLoad() {
     mapStore.zoom = m.getZoom()
     mapStore.rotation = m.getBearing()
     mapStore.pitch = m.getPitch()
-    // A scroll that happened during an animation is applied now.
-    if (!mapStore.isFullscreen) followWindow()
+    ownMotion = false
   })
   m.on('rotate', () => { mapStore.rotation = m.getBearing() })
   m.on('pitch', () => { mapStore.pitch = m.getPitch() })
   m.on('dragstart', () => {
     if (mapStore.selectedVehicle) mapStore.clearHighlight()
   })
-  // Rotation, window resize, a container that measured 0 at first.
-  m.on('resize', () => scheduleReframe('jump'))
+  // Rotation, window resize (the mobile address bar showing or hiding), a container that measured
+  // 0 at first. Only that last one jumps: easing hides the address bar's small size changes.
+  let lastSize = { width: m.getContainer().clientWidth, height: m.getContainer().clientHeight }
+  m.on('resize', () => {
+    const size = { width: m.getContainer().clientWidth, height: m.getContainer().clientHeight }
+    const wasHidden = lastSize.width < 2 || lastSize.height < 2
+    lastSize = size
+    scheduleReframe(wasHidden ? 'jump' : 'ease')
+  })
 
   if (pendingIntent) applyIntent(pendingIntent, 'jump')
   else if (mapStore.positionEvent) applyIntent(mapStore.positionEvent, 'jump')
-  else followWindow()
+  else followWindow(false)
 }
 
 function onMapClick(e: MapMouseEvent) {

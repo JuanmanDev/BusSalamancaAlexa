@@ -127,6 +127,12 @@ export const useMapStore = defineStore('map', () => {
     const isFullscreen = ref(false)
     const isExitingFullscreen = ref(false)
     const isTransitioning = ref(false) // True during MapPreview FLIP animation
+    /**
+     * Where the map window will sit (viewport px, with the page scrolled as it was) once the
+     * fullscreen exit animation ends: BaseMap frames the camera for it while the window shrinks,
+     * instead of waiting for the animation to end and then moving.
+     */
+    const fullscreenExitRect = ref<{ top: number, left: number, width: number, height: number, scrollY: number } | null>(null)
     const showControls = ref(false)
     const forceAnimations = useLocalStorage('app-force-animations', true)
 
@@ -1274,6 +1280,7 @@ export const useMapStore = defineStore('map', () => {
         isFullscreen,
         isExitingFullscreen,
         isTransitioning,
+        fullscreenExitRect,
         showControls,
         hasPageMapPreview,
         padding,

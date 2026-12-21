@@ -151,6 +151,36 @@ watch(() => mapStore.isFullscreen, (newVal) => {
 })
 
 let preFullscreenRect: DOMRect | null = null
+let preFullscreenScrollY = 0
+
+const FLIP_MS = 500
+const FLIP_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)'
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+/**
+ * Where the window really is once the page has settled. The page around it animates too (header,
+ * padding), and the scroll can move while fullscreen hides it: if the box did not land exactly on
+ * the window, glide the last pixels instead of snapping when the inline styles are dropped.
+ */
+async function settleOnPlaceholder(el: HTMLElement, place: HTMLElement) {
+  const target = place.getBoundingClientRect()
+  const current = el.getBoundingClientRect()
+  const off = Math.max(
+    Math.abs(target.top - current.top), Math.abs(target.left - current.left),
+    Math.abs(target.width - current.width), Math.abs(target.height - current.height),
+  )
+  if (off < 1) return
+  el.style.transition = `all 180ms ${FLIP_EASING}`
+  containerStyle.value = {
+    position: 'fixed',
+    top: `${target.top}px`,
+    left: `${target.left}px`,
+    width: `${target.width}px`,
+    height: `${target.height}px`,
+    zIndex: '60'
+  }
+  await wait(180)
+}
 
 const toggleFullscreen = async () => {
   if (isTransitioning.value) return
@@ -171,6 +201,7 @@ const toggleFullscreen = async () => {
     // This perfectly captures the flex dimensions, media query heights, and paddings
     // to act as the target for our exit animation later.
     preFullscreenRect = rect
+    preFullscreenScrollY = window.scrollY
     
     // 2. Set initial fixed position matching current spot
     containerStyle.value = {
@@ -194,7 +225,7 @@ const toggleFullscreen = async () => {
     void el.offsetWidth
     
     // Enable CSS transition directly on DOM
-    el.style.transition = 'all 500ms cubic-bezier(0.4, 0, 0.2, 1)'
+    el.style.transition = `all ${FLIP_MS}ms ${FLIP_EASING}`
     
     // 5. Expand to full screen smoothly
     containerStyle.value = {
@@ -218,10 +249,19 @@ const toggleFullscreen = async () => {
       // BaseMap re-frames the current intention for the new window (or, if the person moved
       // the map, keeps their view and only re-centres the padding).
       mapStore.windowLayoutVersion++
-    }, 500)
+    }, FLIP_MS)
 
   } else {
     // EXITING Fullscreen
+    // Where the window will be, so the map camera moves there during the animation (BaseMap).
+    const exitRect = preFullscreenRect || place.getBoundingClientRect()
+    mapStore.fullscreenExitRect = {
+      top: exitRect.top,
+      left: exitRect.left,
+      width: exitRect.width,
+      height: exitRect.height,
+      scrollY: preFullscreenRect ? preFullscreenScrollY : window.scrollY,
+    }
     isTransitioning.value = true
     mapStore.isTransitioning = true
     mapStore.isExitingFullscreen = true
@@ -242,8 +282,13 @@ const toggleFullscreen = async () => {
 
     // Wait for Vue to apply the inline styles and keep Teleport alive
     await nextTick()
+
+    // Back where the person was on the page: the rect we animate to was measured there.
+    if (preFullscreenRect && Math.abs(window.scrollY - preFullscreenScrollY) >= 1) {
+      window.scrollTo({ top: preFullscreenScrollY, behavior: 'instant' as ScrollBehavior })
+    }
     
-    const targetRect = preFullscreenRect || place.getBoundingClientRect()
+    const targetRect = exitRect
     
     // 2. Disable transitions so the lock applies instantly without animating
     el.style.transition = 'none'
@@ -252,7 +297,7 @@ const toggleFullscreen = async () => {
     void el.offsetWidth
     
     // 4. Enable CSS transitions directly on the DOM node to bypass Vue reactivity batching delays
-    el.style.transition = 'all 500ms cubic-bezier(0.4, 0, 0.2, 1)'
+    el.style.transition = `all ${FLIP_MS}ms ${FLIP_EASING}`
 
     // 5. Update reactive state to target dimensions, triggering the CSS transition smoothly
     containerStyle.value = {
@@ -266,10 +311,15 @@ const toggleFullscreen = async () => {
 
     // Wait for the CSS transition to finish
     setTimeout(async () => {
+      // The page's own transition (header, padding) runs for as long as ours: let it finish,
+      // then land exactly on the window.
+      await wait(40)
+      await settleOnPlaceholder(el, place)
       // 6. Reset states and strip manual transition overrides
       el.style.transition = ''
       mapStore.setFullscreen(false)
       mapStore.isExitingFullscreen = false
+      mapStore.fullscreenExitRect = null
       isTransitioning.value = false
       mapStore.isTransitioning = false
       
@@ -279,7 +329,7 @@ const toggleFullscreen = async () => {
       // BaseMap re-frames the current intention for the new window (or, if the person moved
       // the map, keeps their view and only re-centres the padding).
       mapStore.windowLayoutVersion++
-    }, 500)
+    }, FLIP_MS)
   }
 }
 </script>
