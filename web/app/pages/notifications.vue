@@ -111,7 +111,7 @@ function getTimeColor(minutes?: number): string {
                 <NuxtLink :to="localePath(`/stop/${item.stopId}`)" class="inline-flex items-center gap-1.5 mt-1 text-sm text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors group/link" :title="$t('notifications.view_stop')" v-track-click="{ id: 'notifications_view_stop', data: { stopId: item.stopId } }">
                   <UIcon name="i-lucide-map-pin" class="w-4 h-4 shrink-0" />
                   <span class="line-clamp-1 border-b border-transparent group-hover/link:border-current transition-colors">
-                    Stop {{ item.stopId }}
+                    {{ item.stopName || $t('notifications.push_stop', { stop: item.stopId }) }}
                   </span>
                   <UIcon name="i-lucide-arrow-up-right" class="w-3 h-3 opacity-0 -ml-1 group-hover/link:opacity-100 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5 transition-all" />
                 </NuxtLink>
@@ -142,7 +142,7 @@ function getTimeColor(minutes?: number): string {
                   <div class="flex items-center justify-end gap-1.5 mt-1">
                     <UIcon name="i-lucide-clock" class="w-3.5 h-3.5 text-gray-400" />
                     <span class="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                      {{ formatExpectedTime(item.expectedArrival) }}
+                      {{ formatExpectedTime(item.arrivalAt ?? item.expectedArrival) }}
                     </span>
                   </div>
                 </div>

@@ -5,7 +5,7 @@ const mapStore = useMapStore()
 const colorMode = useColorMode()
 const { watchLocation } = useGeolocation()
 const localePath = useLocalePath()
-const notification = useArrivalNotification({ listen: true })
+const notification = useArrivalNotification()
 
 // Navigation items
 const navItems = [

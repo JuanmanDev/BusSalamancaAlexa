@@ -111,6 +111,11 @@ export default defineNuxtConfig({
     },
     workbox: {
       globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
+      // Taps, buttons and dismissals of arrival-alert notifications. The generated worker stays
+      // (its caching is all configuration); this small classic script only adds the
+      // notificationclick/notificationclose listeners. The version in the URL changes sw.js on
+      // every release, and keeps an HTTP-cached copy of the old script from being imported.
+      importScripts: [`/notification-sw.js?v=${pkg.version}`],
       // Pages are rendered on the server, so there is no precached "/" to fall back to. The default
       // fallback route threw while the worker started (non-precached-url), and that stopped every
       // route registered after it: none of the runtime caching below was ever active.
