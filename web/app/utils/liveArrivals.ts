@@ -40,6 +40,8 @@ export interface ArrivalDTO {
     prediction?: ArrivalPredictionDTO
     /** Streets the city has closed today along this line's route (open data). */
     closures?: RoadClosure[]
+    /** The stop is where this line ends: the bus is finishing its trip (and SIRI gave no destination). */
+    terminus?: boolean
 }
 
 export interface RoadClosure {
@@ -65,6 +67,7 @@ export interface LiveArrival {
     vehicleRef: string | null
     location: { latitude: number, longitude: number } | null
     closures: RoadClosure[]
+    terminus: boolean
 }
 
 export interface ArrivalView extends LiveArrival {
@@ -100,6 +103,7 @@ export function parseLiveArrival(dto: ArrivalDTO): LiveArrival | null {
         vehicleRef,
         location: dto.location && Number.isFinite(dto.location.latitude) ? dto.location : null,
         closures: Array.isArray(dto.closures) ? dto.closures.filter(c => c && typeof c.street === 'string' && c.street) : [],
+        terminus: !!dto.terminus,
     }
 }
 

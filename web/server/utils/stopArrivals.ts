@@ -3,6 +3,22 @@ import { recordArrival } from './arrivalHistory'
 import { isServiceAvailable } from './serviceStatus'
 import { arrivalModel, learnFromStop, predictArrival } from './arrivalPredictor'
 import { closuresOnLine } from './trafficClosures'
+import { loadLines } from './catalogues'
+import { type CatalogueDirection, fallbackDestination } from './destinationFallback'
+
+// The line catalogue's directions, indexed for presentArrivals() (which is synchronous). Filled
+// by refresh() only when SIRI left a destination empty, rebuilt when the catalogue is replaced.
+let directionsSource: unknown = null
+let directionsByLine = new Map<string, CatalogueDirection[]>()
+
+async function warmDirections() {
+    try {
+        const lines = await loadLines()
+        if (lines === directionsSource) return
+        directionsByLine = new Map((lines as any[]).map(l => [String(l.id), l.directions ?? []]))
+        directionsSource = lines
+    } catch { /* the fallback is a nicety: without the catalogue the destination stays empty */ }
+}
 
 /**
  * The arrivals of one stop, as every consumer of this server sees them: the page, the batch
@@ -105,6 +121,8 @@ async function refresh(stopId: string): Promise<StopArrivalsSnapshot> {
 
     const observedAt = Date.now()
 
+    if (fresh.some(a => !a.destination)) await warmDirections()
+
     learnFromStop(stopId, fresh, observedAt)
 
     for (const arrival of fresh) {
@@ -166,8 +184,16 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
             const closures = closuresOnLine(arrival.lineId, now).map(c => ({ street: c.street, until: c.to }))
             const approximate = prediction.approximate || closures.length > 0
             const { distance: _distance, ...rest } = arrival
+            // SIRI sometimes leaves the destination empty. Fill it from the line's catalogue for
+            // what is shown only: the prediction above keeps keying on what SIRI said, so the
+            // history already recorded stays reachable.
+            const filled = arrival.destination
+                ? { destination: arrival.destination, terminus: false }
+                : fallbackDestination(directionsByLine.get(String(arrival.lineId)), snapshot.stopId)
             return {
                 ...rest,
+                destination: filled.destination,
+                terminus: filled.terminus,
                 minutesRemaining: minutesTo(prediction.arrivalTime),
                 minutesLow: ranged ? low : null,
                 minutesHigh: ranged ? high : null,
