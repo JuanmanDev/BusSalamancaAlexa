@@ -2,6 +2,35 @@
 
 This project is now Dockerized and ready to be deployed on your local server.
 
+## Where it runs (since 21 Dec 2026)
+
+On the home server (`192.168.2.3`, Proxmox VM), not on Oracle any more: salamancadetransportes.com
+refuses Oracle Cloud's whole network (Cloudflare `error code: 1005`) while a home connection is
+served normally.
+
+* `/docker/bussalamanca/docker-compose.yml` runs both containers on a private network
+  (`bussalamanca`): `bus-salamanca-web` (published on `127.0.0.1:13531`) and `bus-salamanca`, the
+  skill (`3535`). The skill reads the web at `http://bus-salamanca-web:3000`.
+* Data: web in `/docker/bussalamancaweb/data` (catalogue snapshots, arrival model, map tiles and
+  pictures, map signing key), skill in `/docker/bussalamanca/data/storage.db`. Widget credentials in
+  `/docker/bussalamanca/.env` (chmod 600).
+* Traefik file routes in `/docker/traefik/configurations/domain_bussalamanca.yml`:
+  `bussalamanca.juanman.tech` and `bussalamanca.pj4.duckdns.org` → web, `bus-alexa.juanman.tech`
+  and `mcp.bussalamanca.juanman.tech` → skill, certificates by HTTP-01 (`le-http`). Always on: no
+  Sablier (a cold start exceeds Alexa's 8 s) and no geoblock (Amazon calls from AWS abroad).
+* DNS: the three `juanman.tech` names are CNAMEs to `pj4.duckdns.org` in Vercel, so a new home IP
+  needs no DNS change.
+* Images: there is no Watchtower at home. After CI publishes, set the image tags in the compose
+  file to `ghcr.io/juanmandev/bussalamancaalexa{,-web}:latest` (or keep building locally) and run
+  `docker compose pull && docker compose up -d`.
+
+If the home network is ever refused too, the web can call the API through a relay:
+`TRANSPORTES_BASE_URL` replaces `https://salamancadetransportes.com` as the base URL. The client
+also pauses all calls for 10 minutes after a 403/429 (30 s after other failures) instead of
+hammering a site that has started refusing (Oracle kept sending ~10,000 calls an hour after the refusals began).
+
+The Oracle sections below are kept for reference.
+
 ## Prerequisites
 
 - **Docker** and **Docker Compose** installed on your server.
@@ -75,10 +104,19 @@ networks:
 ```
 
 Since the `mejora-radical` branch the skill reads every arrival from the web app, so the `alexa`
-service should get `WEB_API_URL=http://web:3000` (same docker network, no Traefik/TLS hop);
+service should get `WEB_API_URL=http://bussalamancaalexa-web:3000` (same docker network, no Traefik/TLS hop).
+Use the container name, not the service name `web`: `traefik-public` is shared with other
+projects whose service is also called `web` (on 21 Dec 2026 three containers answered to it), so
+`http://web:3000` could reach another app, which answered 401, and the skill then said the bus
+service was down;
 without it, it reads the public site. The web's `/data` volume now also keeps the arrival model
 (`arrival-model.json`): keep it mounted or the learnt history starts over on every deploy. Other
 web switches (`ARRIVAL_FOLLOW_UP`, `TRAFFIC_CLOSURES`) are described in [web/README.md](web/README.md).
+
+The Echo Show live map adds two caches to that volume, `tiles/` (map tiles, a month) and
+`alexa-maps/` (rendered pictures, a day); both rebuild themselves if deleted. The skill can take
+`PUBLIC_WEB_URL` if the website ever moves (the Echo downloads the map picture from it; default
+`https://bussalamanca.juanman.tech`). See [ALEXA_PLUS.md](ALEXA_PLUS.md#5-live-map-on-the-echo-show).
 
 The `nip.io` host resolves to the server IP without any DNS record, so the endpoint can be
 tested before `bus-alexa.juanman.tech` (an A record to the same IP) has propagated. Both get a
