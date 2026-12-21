@@ -1,3 +1,10 @@
+## [1.8.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.8.0...v1.8.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** parse SIRI XML with the maintained @xmldom/xmldom ([75e19a5](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/75e19a5bfcd746177c4380e9d843c8ac202369c9))
+
 # [1.8.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.7.1...v1.8.0) (2026-12-21)
 
 
