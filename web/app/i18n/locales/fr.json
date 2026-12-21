@@ -50,8 +50,10 @@
     "updating": "Mise à jour…",
     "updated_ago": "Mis à jour {age}",
     "approx": "env.",
+    "how_calculated": "Comment est-ce calculé ?",
     "no_recent_data": "Aucune donnée récente pour cet arrêt.",
-    "road_closure": "{street} fermée à la circulation jusqu’au {date} : déviations possibles."
+    "road_closure": "{street} fermée à la circulation jusqu’au {date} : déviations possibles.",
+    "end_of_line": "Terminus"
   },
   "search_modal": {
     "lines": "Lignes",
@@ -114,7 +116,11 @@
     "active_bus": "bus",
     "active_buses": "bus actifs",
     "stops_list": "Arrêts",
-    "no_stops": "Aucun arrêt"
+    "no_stops": "Aucun arrêt",
+    "closures_title": "Coupures de circulation sur cette ligne",
+    "closure_item": "{street}, jusqu'au {date}",
+    "closures_note": "En raison des déviations, les horaires de cette ligne peuvent être approximatifs.",
+    "near_closure": "Près d'une coupure de circulation"
   },
   "stop_detail": {
     "next_arrivals": "Prochains bus",
@@ -244,7 +250,17 @@
     "view_line": "Voir la ligne",
     "view_stop": "Voir l'arrêt",
     "stop_tracking": "Arrêter le suivi",
-    "estimating": "Estimation en cours..."
+    "estimating": "Estimation en cours...",
+    "push_minutes": "{mins} min",
+    "push_now": "Arrive",
+    "push_eta": "arrivée à {time}",
+    "push_stop": "Arrêt {stop}",
+    "push_arrived_title": "La ligne {line} arrive à votre arrêt !",
+    "action_cancel": "Annuler l'alerte",
+    "permission_blocked_desc": "Les notifications sont bloquées pour ce site. Activez-les dans les réglages du navigateur (cadenas à côté de l'adresse → Notifications). En attendant, nous le suivons ici dans l'appli.",
+    "permission_dismissed": "Notifications non activées",
+    "permission_dismissed_desc": "Nous le suivons ici dans l'appli. Touchez à nouveau une cloche et autorisez les notifications pour recevoir l'alerte sur votre téléphone.",
+    "in_app_only": "Nous le suivons ici, dans le Centre de notifications."
   },
   "map_card": {
     "stop_id": "Arrêt {id}",
@@ -265,6 +281,36 @@
   "seo": {
     "title": "Bus Salamanca – Bus urbains de Salamanque en temps réel",
     "description": "Horaires d'arrivée en temps réel pour chaque arrêt de Salamanque (Espagne) : lignes, carte avec les bus en direct, itinéraires et alertes. Gratuit et sans publicité."
+  },
+  "estimates": {
+    "title": "Comment les horaires sont-ils calculés ?",
+    "subtitle": "D'où vient chaque minute affichée, et dans quelle mesure s'y fier.",
+    "description": "Comment BusSalamanca estime l'arrivée des bus à Salamanque : données officielles en temps réel, corrigées par son propre historique, sens des fourchettes et de « env. ».",
+    "back": "Retour",
+    "source_title": "D'où viennent les données",
+    "source_text": "L'heure d'arrivée de chaque bus est fournie en temps réel par Salamanca de Transportes (le système SIRI, qui calcule quand chaque bus atteindra chaque arrêt). BusSalamanca interroge ce service et partage la réponse entre tous les utilisateurs : le site et Alexa disent donc la même chose.",
+    "history_title": "Comment nous la corrigeons",
+    "history_text": "L'heure officielle est parfois optimiste ou périmée. BusSalamanca note donc chaque prédiction et la compare au moment où le bus arrive réellement à l'arrêt (quand le système le place à quelques mètres, ou quand il disparaît de la liste juste à l'heure prévue). Il apprend de chaque écart, par ligne, arrêt, direction, type de jour (jour ouvré, samedi, dimanche ou férié), tranche horaire et délai de la prédiction, sur les 28 derniers jours. Avec assez d'historique, il ajuste l'heure officielle (de 10 minutes au plus) ; sans historique, il affiche l'heure officielle telle quelle. Il regarde aussi comment les derniers bus de la ligne sont arrivés durant la dernière heure, pour repérer un retard inhabituel aujourd'hui. C'est notre propre mesure, pas une donnée de trafic externe.",
+    "range_title": "Ce que signifie « 7–15 min »",
+    "range_text": "Quand, dans des situations semblables, le bus est parfois arrivé bien plus tôt et parfois bien plus tard que prévu, nous ne promettons pas une minute précise et affichons une fourchette. Elle est calculée pour contenir l'arrivée dans la plupart de ces cas (environ 8 fois sur 10). Si l'historique est très stable, vous verrez un seul chiffre.",
+    "approx_title": "Quand « env. » apparaît",
+    "approx_intro": "« env. » (ou le signe ≈ devant le chiffre) signifie que cette minute n'est pas fiable à 100 %. Il apparaît dans ces cas :",
+    "approx_spread": "L'historique de situations semblables est très dispersé : l'heure officielle s'est écartée d'environ 2 minutes ou plus.",
+    "approx_far": "Il n'y a pas encore d'historique pour ce bus et il est à 10 minutes ou plus : plus il est loin, moins c'est fiable.",
+    "approx_closure": "Une rue est fermée aujourd'hui sur le trajet de la ligne (icône de travaux, avec la rue et la date de fin). Le bus peut être dévié. Nous ne changeons pas les minutes car nous ignorons le retard causé par la fermeture ; nous prévenons seulement.",
+    "approx_estimate": "« Estimation » : le bus a disparu de la liste officielle un instant avant d'arriver, et nous le gardons quelques minutes avec sa dernière heure connue pour qu'il ne s'évanouisse pas avant de passer.",
+    "jumps_title": "Pourquoi les horaires sautent",
+    "jumps_text": "Le système officiel recalcule l'heure à chaque nouvelle position du bus, et un feu, un arrêt prolongé ou un embouteillage peuvent la déplacer de plusieurs minutes d'un coup. Quand le bus approche, la correction et la marge sont aussi recalculées à partir de prédictions faites à cette distance, si bien que la fourchette change souvent. Et parfois un bus disparaît de la liste un peu avant d'arriver.",
+    "fresh_title": "Fraîcheur des données",
+    "fresh_text": "Le service est interrogé au plus une fois toutes les 8 secondes par arrêt, et cette réponse est partagée entre tous. Les minutes sont recalculées chaque seconde sur votre écran à partir de l'heure d'arrivée. Si la donnée a moins de 45 secondes, vous verrez « En direct » ; si elle est plus ancienne, « Mis à jour il y a… » apparaît et les chiffres s'atténuent ; après 3 minutes sans données, nous préférons ne rien afficher plutôt qu'un compte à rebours inventé.",
+    "limits_title": "Ce que nous ne faisons pas",
+    "limits_text": "Nous n'utilisons ni données de trafic, ni d'événements, ni météo. Seulement l'heure officielle, l'historique d'arrivées mesuré par cette application et les fermetures de rues publiées par la mairie en données ouvertes (comparées au trajet approximatif de chaque ligne : une fermeture peut passer inaperçue). Aucune estimation n'est une garantie.",
+    "stats_title": "Précision en chiffres",
+    "stats_intro": "Depuis le {date}, nous avons comparé {n} prédictions à l'arrivée réelle du bus.",
+    "stats_siri": "Erreur moyenne de l'heure officielle : {min} min.",
+    "stats_app": "Erreur moyenne de BusSalamanca : {min} min.",
+    "stats_range": "Quand nous affichons une fourchette, l'arrivée réelle y est tombée dans {pct} % des cas.",
+    "stats_note": "Ce sont des moyennes sur l'ensemble du service : un bus donné peut s'écarter davantage."
   },
   "errors": {
     "service_unavailable": "Impossible de consulter l'état des bus pour le moment. Le service de Salamanca de Transportes ne répond pas.",

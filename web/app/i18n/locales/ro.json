@@ -50,8 +50,10 @@
     "updating": "Se actualizează…",
     "updated_ago": "Actualizat {age}",
     "approx": "aprox.",
+    "how_calculated": "Cum se calculează?",
     "no_recent_data": "Nu există date recente pentru această stație.",
-    "road_closure": "{street} este închisă circulației până pe {date}: pot exista devieri."
+    "road_closure": "{street} este închisă circulației până pe {date}: pot exista devieri.",
+    "end_of_line": "Capăt de linie"
   },
   "search_modal": {
     "lines": "Linii",
@@ -114,7 +116,11 @@
     "active_bus": "bus",
     "active_buses": "buses",
     "stops_list": "Stații",
-    "no_stops": "Nicio stație"
+    "no_stops": "Nicio stație",
+    "closures_title": "Străzi închise pe această linie",
+    "closure_item": "{street}, până la {date}",
+    "closures_note": "Din cauza ocolirilor, orele de pe această linie pot fi aproximative.",
+    "near_closure": "Lângă o stradă închisă"
   },
   "stop_detail": {
     "next_arrivals": "Următoarele",
@@ -244,7 +250,17 @@
     "view_line": "Vezi linia",
     "view_stop": "Vezi stația",
     "stop_tracking": "Opriți urmărirea",
-    "estimating": "Estimare..."
+    "estimating": "Estimare...",
+    "push_minutes": "{mins} min",
+    "push_now": "Sosește",
+    "push_eta": "sosește la {time}",
+    "push_stop": "Stația {stop}",
+    "push_arrived_title": "Linia {line} ajunge în stația ta!",
+    "action_cancel": "Anulează alerta",
+    "permission_blocked_desc": "Notificările sunt blocate pentru acest site. Activează-le din setările browserului (lacătul de lângă adresă → Notificări). Între timp îl urmărim aici în aplicație.",
+    "permission_dismissed": "Notificări neactivate",
+    "permission_dismissed_desc": "Îl urmărim aici în aplicație. Atinge din nou un clopoțel și permite notificările ca să primești alerta pe telefon.",
+    "in_app_only": "Îl urmărim aici, în Centrul de notificări."
   },
   "map_card": {
     "stop_id": "Stația {id}",
@@ -265,6 +281,36 @@
   "seo": {
     "title": "Bus Salamanca – Autobuze urbane din Salamanca în timp real",
     "description": "Ore de sosire în timp real pentru fiecare stație din Salamanca (Spania): linii, hartă live cu autobuze, planificator de rute și notificări. Gratuit și fără reclame."
+  },
+  "estimates": {
+    "title": "Cum se calculează timpii de sosire?",
+    "subtitle": "De unde vine fiecare minut afișat și cât te poți baza pe el.",
+    "description": "Cum estimează BusSalamanca sosirea autobuzelor din Salamanca: date oficiale în timp real, corectate cu istoricul propriu, ce înseamnă intervalele și „aprox.”.",
+    "back": "Înapoi",
+    "source_title": "De unde vin datele",
+    "source_text": "Ora de sosire a fiecărui autobuz este oferită în timp real de Salamanca de Transportes (sistemul SIRI, care calculează când ajunge fiecare autobuz în fiecare stație). BusSalamanca interoghează acest serviciu și împarte răspunsul între toți utilizatorii, așa că site-ul și Alexa spun același lucru.",
+    "history_title": "Cum o corectăm",
+    "history_text": "Ora oficială este uneori optimistă sau depășită. De aceea BusSalamanca notează fiecare predicție și o compară cu momentul în care autobuzul ajunge cu adevărat în stație (când sistemul îl plasează la câțiva metri de ea sau când dispare din listă exact la ora prevăzută). Învață din fiecare diferență, pe linie, stație, sens, tip de zi (zi lucrătoare, sâmbătă, duminică sau sărbătoare), interval orar și cât de înainte s-a făcut predicția, folosind ultimele 28 de zile. Cu suficient istoric ajustează ora oficială (cel mult 10 minute); fără istoric, arată ora oficială ca atare. Se uită și cum au sosit ultimele autobuze ale liniei în ultima oră, ca să observe dacă azi circulă mai întârziat ca de obicei. Este o măsurătoare proprie, nu o dată externă de trafic.",
+    "range_title": "Ce înseamnă „7–15 min”",
+    "range_text": "Când, în situații similare, autobuzul a sosit uneori mult mai devreme și alteori mult mai târziu decât se prevăzuse, nu promitem un minut anume și arătăm un interval. Este calculat astfel încât sosirea să cadă în el în majoritatea acestor cazuri (aproximativ 8 din 10 ori). Dacă istoricul este foarte stabil, vei vedea un singur număr.",
+    "approx_title": "Când apare „aprox.”",
+    "approx_intro": "„aprox.” (sau semnul ≈ înaintea numărului) înseamnă că minutul respectiv nu este 100% sigur. Apare în aceste cazuri:",
+    "approx_spread": "Istoricul situațiilor similare este foarte împrăștiat: ora oficială s-a abătut cu aproximativ 2 minute sau mai mult.",
+    "approx_far": "Nu există încă istoric pentru acel autobuz și mai are 10 minute sau mai mult: cu cât e mai departe, cu atât e mai puțin sigur.",
+    "approx_closure": "Azi este închisă o stradă pe traseul liniei (pictogramă de lucrări, cu strada și data de final). Autobuzul poate fi deviat. Nu schimbăm minutele pentru că nu știm cât întârzie din cauza închiderii; doar avertizăm.",
+    "approx_estimate": "„Estimare”: autobuzul a dispărut din lista oficială chiar înainte să ajungă și îl păstrăm câteva minute cu ultima oră cunoscută, ca să nu dispară înainte să treacă.",
+    "jumps_title": "De ce sar timpii",
+    "jumps_text": "Sistemul oficial recalculează ora la fiecare poziție nouă a autobuzului, iar un semafor, o oprire lungă sau un ambuteiaj o pot muta cu câteva minute dintr-odată. Pe măsură ce autobuzul se apropie, corecția și marja sunt recalculate și cu predicții făcute de la acea distanță, așa că intervalul se schimbă adesea. Iar uneori un autobuz dispare din listă puțin înainte să ajungă.",
+    "fresh_title": "Cât de proaspete sunt datele",
+    "fresh_text": "Serviciul este interogat cel mult o dată la 8 secunde pe stație, iar răspunsul este partajat de toți. Minutele se recalculează în fiecare secundă pe ecranul tău, pornind de la ora de sosire. Dacă informația are sub 45 de secunde vei vedea „În direct”; dacă este mai veche apare „Actualizat acum …” iar cifrele se estompează; după 3 minute fără date preferăm să nu afișăm nimic decât o numărătoare inversă inventată.",
+    "limits_title": "Ce nu facem",
+    "limits_text": "Nu folosim date despre trafic, evenimente sau vreme. Doar ora oficială, istoricul sosirilor măsurat de această aplicație și închiderile de străzi publicate de primărie ca date deschise (comparate cu traseul aproximativ al fiecărei linii, deci o închidere poate trece neobservată). Nicio estimare nu este o garanție.",
+    "stats_title": "Cât de precis este, în cifre",
+    "stats_intro": "Din {date} am comparat {n} predicții cu sosirea reală a autobuzului.",
+    "stats_siri": "Eroarea medie a orei oficiale: {min} min.",
+    "stats_app": "Eroarea medie a BusSalamanca: {min} min.",
+    "stats_range": "Când arătăm un interval, sosirea reală a căzut în el în {pct}% din cazuri.",
+    "stats_note": "Sunt medii pentru întregul serviciu: un autobuz anume se poate abate mai mult."
   },
   "errors": {
     "service_unavailable": "Starea autobuzelor nu poate fi consultată momentan. Serviciul Salamanca de Transportes nu răspunde.",

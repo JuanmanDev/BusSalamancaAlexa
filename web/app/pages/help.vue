@@ -4,6 +4,7 @@ definePageMeta({
 })
 
 const router = useRouter()
+const localePath = useLocalePath()
 const { t } = useI18n()
 </script>
 
@@ -35,6 +36,14 @@ const { t } = useI18n()
         </h2>
         <div class="space-y-4 text-gray-600 dark:text-gray-300" v-html="$t('help.estimations.p1')"></div>
         <div class="space-y-4 text-gray-600 dark:text-gray-300 mt-4" v-html="$t('help.estimations.p2')"></div>
+        <NuxtLink
+          :to="localePath('/estimates')"
+          class="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline"
+          v-track-click="'help_how_calculated'"
+        >
+          <UIcon name="i-lucide-info" class="w-4 h-4" aria-hidden="true" />
+          {{ $t('arrivals.how_calculated') }}
+        </NuxtLink>
       </section>
 
       <!-- Locations -->

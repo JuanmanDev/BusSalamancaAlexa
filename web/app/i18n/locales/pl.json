@@ -50,8 +50,10 @@
     "updating": "Aktualizowanie…",
     "updated_ago": "Zaktualizowano {age}",
     "approx": "ok.",
+    "how_calculated": "Jak to obliczamy?",
     "no_recent_data": "Brak aktualnych danych dla tego przystanku.",
-    "road_closure": "{street} zamknięta dla ruchu do {date}: możliwe objazdy."
+    "road_closure": "{street} zamknięta dla ruchu do {date}: możliwe objazdy.",
+    "end_of_line": "Koniec trasy"
   },
   "search_modal": {
     "lines": "Linie",
@@ -114,7 +116,11 @@
     "active_bus": "autobus",
     "active_buses": "autobusy",
     "stops_list": "Przystanki",
-    "no_stops": "Brak"
+    "no_stops": "Brak",
+    "closures_title": "Zamknięcia dróg na tej linii",
+    "closure_item": "{street}, do {date}",
+    "closures_note": "Z powodu objazdów godziny na tej linii mogą być przybliżone.",
+    "near_closure": "Przy zamkniętej drodze"
   },
   "stop_detail": {
     "next_arrivals": "Następne",
@@ -244,7 +250,17 @@
     "view_line": "Zobacz linię",
     "view_stop": "Zobacz przystanek",
     "stop_tracking": "Zatrzymaj śledzenie",
-    "estimating": "Szacowanie..."
+    "estimating": "Szacowanie...",
+    "push_minutes": "{mins} min",
+    "push_now": "Przyjeżdża",
+    "push_eta": "przyjazd {time}",
+    "push_stop": "Przystanek {stop}",
+    "push_arrived_title": "Linia {line} dojeżdża na Twój przystanek!",
+    "action_cancel": "Anuluj alert",
+    "permission_blocked_desc": "Powiadomienia są zablokowane dla tej strony. Włącz je w ustawieniach przeglądarki (kłódka obok adresu → Powiadomienia). Do tego czasu śledzimy autobus tutaj w aplikacji.",
+    "permission_dismissed": "Powiadomienia nie są włączone",
+    "permission_dismissed_desc": "Śledzimy autobus tutaj w aplikacji. Dotknij ponownie dzwonka i zezwól na powiadomienia, aby dostać alert na telefon.",
+    "in_app_only": "Śledzimy go tutaj, w Centrum powiadomień."
   },
   "map_card": {
     "stop_id": "Przystanek {id}",
@@ -265,6 +281,36 @@
   "seo": {
     "title": "Bus Salamanca – Autobusy miejskie w Salamance w czasie rzeczywistym",
     "description": "Czasy przyjazdu w czasie rzeczywistym dla każdego przystanku w Salamance (Hiszpania): linie, mapa na żywo, planer tras i powiadomienia. Bezpłatnie i bez reklam."
+  },
+  "estimates": {
+    "title": "Jak obliczane są czasy przyjazdu?",
+    "subtitle": "Skąd bierze się każda minuta i na ile jej ufać.",
+    "description": "Jak BusSalamanca szacuje przyjazd autobusów w Salamance: oficjalne dane na żywo, korygowane własną historią, oraz co oznaczają przedziały i „ok.”.",
+    "back": "Wstecz",
+    "source_title": "Skąd pochodzą dane",
+    "source_text": "Czas przyjazdu każdego autobusu podaje na żywo Salamanca de Transportes (system SIRI, który oblicza, kiedy każdy autobus dojedzie na każdy przystanek). BusSalamanca odpytuje tę usługę i udostępnia odpowiedź wszystkim użytkownikom, więc strona i Alexa mówią to samo.",
+    "history_title": "Jak go korygujemy",
+    "history_text": "Oficjalny czas bywa zbyt optymistyczny lub nieaktualny. Dlatego BusSalamanca zapisuje każdą prognozę i porównuje ją z chwilą, gdy autobus naprawdę dojeżdża na przystanek (gdy system pokazuje go kilka metrów od niego lub gdy znika z listy dokładnie w przewidzianym czasie). Z każdej różnicy się uczy – osobno dla linii, przystanku, kierunku, rodzaju dnia (dzień roboczy, sobota, niedziela lub święto), pory dnia i tego, z jakim wyprzedzeniem zrobiono prognozę – na podstawie ostatnich 28 dni. Przy wystarczającej historii koryguje oficjalny czas (najwyżej o 10 minut); bez niej pokazuje czas oficjalny bez zmian. Sprawdza też, jak w ostatniej godzinie przyjeżdżały ostatnie autobusy tej linii, aby zauważyć, że dziś jedzie bardziej spóźniona niż zwykle. To nasz własny pomiar, a nie zewnętrzne dane o ruchu.",
+    "range_title": "Co oznacza „7–15 min”",
+    "range_text": "Gdy w podobnych sytuacjach autobus przyjeżdżał raz dużo wcześniej, a raz dużo później niż przewidziano, nie obiecujemy konkretnej minuty i pokazujemy przedział. Jest wyznaczony tak, by przyjazd mieścił się w nim w większości takich przypadków (około 8 na 10 razy). Gdy historia jest bardzo stabilna, zobaczysz jedną liczbę.",
+    "approx_title": "Kiedy pojawia się „ok.”",
+    "approx_intro": "„ok.” (albo znak ≈ przed liczbą) oznacza, że ta minuta nie jest w 100% pewna. Pojawia się, gdy:",
+    "approx_spread": "Historia podobnych sytuacji jest bardzo rozproszona: oficjalny czas mylił się o około 2 minuty lub więcej.",
+    "approx_far": "Nie ma jeszcze historii dla tego autobusu, a do przyjazdu jest 10 minut lub więcej: im dalej, tym mniej pewnie.",
+    "approx_closure": "Dziś na trasie linii jest zamknięta ulica (ikona robót, z nazwą ulicy i datą końca). Autobus może jechać objazdem. Nie zmieniamy minut, bo nie wiemy, jak bardzo zamknięcie opóźnia; tylko ostrzegamy.",
+    "approx_estimate": "„Szacunek”: autobus zniknął z oficjalnej listy tuż przed przyjazdem, a my zatrzymujemy go na kilka minut z ostatnim znanym czasem, by nie zniknął, zanim przejedzie.",
+    "jumps_title": "Dlaczego czasy skaczą",
+    "jumps_text": "Oficjalny system przelicza czas przy każdej nowej pozycji autobusu, a światła, długi postój czy korek mogą przesunąć go od razu o kilka minut. Gdy autobus się zbliża, korekta i margines są też przeliczane na podstawie prognoz robionych z tej odległości, więc przedział często się zmienia. Czasem autobus znika z listy tuż przed przyjazdem.",
+    "fresh_title": "Jak świeże są dane",
+    "fresh_text": "Usługa jest odpytywana co najwyżej raz na 8 sekund dla przystanku, a odpowiedź jest wspólna dla wszystkich. Minuty są przeliczane co sekundę na Twoim ekranie na podstawie czasu przyjazdu. Jeśli dane mają mniej niż 45 sekund, zobaczysz „Na żywo”; jeśli są starsze, pojawi się „Zaktualizowano … temu”, a liczby zblakną; po 3 minutach bez danych wolimy nic nie pokazywać niż wymyślone odliczanie.",
+    "limits_title": "Czego nie robimy",
+    "limits_text": "Nie używamy danych o ruchu, wydarzeniach ani pogodzie. Tylko oficjalny czas, historię przyjazdów mierzoną przez tę aplikację i zamknięcia ulic publikowane przez urząd miasta jako dane otwarte (porównywane z przybliżoną trasą każdej linii, więc jakieś zamknięcie może umknąć). Żadne szacunki nie są gwarancją.",
+    "stats_title": "Trafność w liczbach",
+    "stats_intro": "Od {date} porównaliśmy {n} prognoz z rzeczywistym przyjazdem autobusu.",
+    "stats_siri": "Średni błąd czasu oficjalnego: {min} min.",
+    "stats_app": "Średni błąd BusSalamanca: {min} min.",
+    "stats_range": "Gdy pokazujemy przedział, rzeczywisty przyjazd mieścił się w nim w {pct}% przypadków.",
+    "stats_note": "To średnie dla całej usługi: konkretny autobus może odbiegać bardziej."
   },
   "errors": {
     "service_unavailable": "Nie można teraz sprawdzić stanu autobusów. Serwis Salamanca de Transportes nie odpowiada.",

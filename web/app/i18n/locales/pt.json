@@ -50,8 +50,10 @@
     "updating": "Atualizando…",
     "updated_ago": "Atualizado {age}",
     "approx": "aprox.",
+    "how_calculated": "Como é calculado?",
     "no_recent_data": "Não há dados recentes desta parada.",
-    "road_closure": "Interdição de trânsito em {street} até {date}: pode haver desvios."
+    "road_closure": "Interdição de trânsito em {street} até {date}: pode haver desvios.",
+    "end_of_line": "Fim de percurso"
   },
   "search_modal": {
     "lines": "Linhas",
@@ -114,7 +116,11 @@
     "active_bus": "ônibus",
     "active_buses": "buses",
     "stops_list": "Paradas",
-    "no_stops": "Nenhuma"
+    "no_stops": "Nenhuma",
+    "closures_title": "Cortes de trânsito nesta linha",
+    "closure_item": "{street}, até {date}",
+    "closures_note": "Devido aos desvios, os horários desta linha podem ser aproximados.",
+    "near_closure": "Perto de um corte de trânsito"
   },
   "stop_detail": {
     "next_arrivals": "Próximos",
@@ -244,7 +250,17 @@
     "view_line": "Ver linha",
     "view_stop": "Ver parada",
     "stop_tracking": "Parar rastreamento",
-    "estimating": "Calculando..."
+    "estimating": "Calculando...",
+    "push_minutes": "{mins} min",
+    "push_now": "A chegar",
+    "push_eta": "chega às {time}",
+    "push_stop": "Paragem {stop}",
+    "push_arrived_title": "A linha {line} está a chegar à sua paragem!",
+    "action_cancel": "Cancelar aviso",
+    "permission_blocked_desc": "As notificações estão bloqueadas para este site. Ative-as nas definições do navegador (cadeado junto ao endereço → Notificações). Entretanto, acompanhamos aqui na app.",
+    "permission_dismissed": "Notificações não ativadas",
+    "permission_dismissed_desc": "Acompanhamos aqui na app. Toque novamente num sino e permita as notificações para receber o aviso no telemóvel.",
+    "in_app_only": "Acompanhamos aqui, no Centro de Notificações."
   },
   "map_card": {
     "stop_id": "Paragem {id}",
@@ -265,6 +281,36 @@
   "seo": {
     "title": "Bus Salamanca – Autocarros urbanos de Salamanca em tempo real",
     "description": "Horários de chegada em tempo real para todas as paragens de Salamanca (Espanha): linhas, mapa com autocarros ao vivo, rotas e alertas. Grátis e sem anúncios."
+  },
+  "estimates": {
+    "title": "Como se calculam os tempos?",
+    "subtitle": "De onde vem cada minuto que vê e até que ponto confiar nele.",
+    "description": "Como o BusSalamanca estima a chegada dos autocarros de Salamanca: dados oficiais em tempo real, corrigidos com histórico próprio, o que significam os intervalos e o «aprox.».",
+    "back": "Voltar",
+    "source_title": "De onde vêm os dados",
+    "source_text": "A hora de chegada de cada autocarro é fornecida em tempo real pela Salamanca de Transportes (o sistema SIRI, que calcula quando cada autocarro chegará a cada paragem). O BusSalamanca consulta esse serviço e partilha a resposta entre todos os utilizadores, por isso o site e a Alexa dizem o mesmo.",
+    "history_title": "Como a corrigimos",
+    "history_text": "A hora oficial é por vezes otimista ou desatualizada. Por isso o BusSalamanca regista cada previsão e compara-a com o momento em que o autocarro chega mesmo à paragem (quando o sistema o coloca a poucos metros, ou quando desaparece da lista mesmo à hora prevista). Aprende com cada diferença, por linha, paragem, sentido, tipo de dia (dia útil, sábado, domingo ou feriado), período do dia e antecedência da previsão, usando os últimos 28 dias. Com histórico suficiente ajusta a hora oficial (no máximo 10 minutos); sem ele, mostra a oficial tal como está. Observa também como chegaram os últimos autocarros da linha na última hora, para perceber se hoje vai mais atrasada do que o habitual. É uma medição própria, não um dado de trânsito externo.",
+    "range_title": "O que significa «7–15 min»",
+    "range_text": "Quando, em situações semelhantes, o autocarro chegou umas vezes muito antes e outras muito depois do previsto, não prometemos um minuto concreto e mostramos um intervalo. Está calculado para que a chegada caia dentro dele na maioria desses casos (cerca de 8 em cada 10 vezes). Se o histórico for muito estável, verá um só número.",
+    "approx_title": "Quando aparece «aprox.»",
+    "approx_intro": "«aprox.» (ou o sinal ≈ antes do número) significa que esse minuto não é 100 % fiável. Aparece nestes casos:",
+    "approx_spread": "O histórico de situações semelhantes está muito disperso: a hora oficial desviou-se cerca de 2 minutos ou mais.",
+    "approx_far": "Ainda não há histórico para esse autocarro e faltam 10 minutos ou mais: quanto mais longe, menos fiável.",
+    "approx_closure": "Hoje há uma rua cortada no percurso da linha (ícone de obras, com a rua e a data de fim). O autocarro pode ir desviado. Não alteramos os minutos porque não sabemos quanto atrasa o corte; apenas avisamos.",
+    "approx_estimate": "«Estimativa»: o autocarro desapareceu da lista oficial um instante antes de chegar e mantemo-lo uns minutos com a última hora conhecida, para não se esfumar antes de passar.",
+    "jumps_title": "Porque é que os tempos saltam",
+    "jumps_text": "O sistema oficial recalcula a hora a cada nova posição do autocarro, e um semáforo, uma paragem longa ou um engarrafamento podem movê-la vários minutos de uma vez. À medida que o autocarro se aproxima, a correção e a margem também são recalculadas com previsões feitas a essa distância, pelo que o intervalo costuma mudar. E por vezes um autocarro desaparece da lista pouco antes de chegar.",
+    "fresh_title": "Quão atuais são os dados",
+    "fresh_text": "O serviço é consultado no máximo uma vez a cada 8 segundos por paragem, e essa resposta é partilhada por todos. Os minutos são recalculados a cada segundo no seu ecrã a partir da hora de chegada. Se o dado tiver menos de 45 segundos verá «Em direto»; se for mais antigo aparece «Atualizado há…» e os números esbatem-se; passados 3 minutos sem dados preferimos não mostrar nada a uma contagem decrescente inventada.",
+    "limits_title": "O que não fazemos",
+    "limits_text": "Não usamos dados de trânsito, eventos ou meteorologia. Apenas a hora oficial, o histórico de chegadas medido por esta aplicação e os cortes de rua que a Câmara publica como dados abertos (comparados com o percurso aproximado de cada linha, pelo que algum corte pode passar despercebido). Nenhuma estimativa é uma garantia.",
+    "stats_title": "Quanto acerta, em números",
+    "stats_intro": "Desde {date} comparámos {n} previsões com a chegada real do autocarro.",
+    "stats_siri": "Erro médio da hora oficial: {min} min.",
+    "stats_app": "Erro médio do BusSalamanca: {min} min.",
+    "stats_range": "Quando mostramos um intervalo, a chegada real caiu dentro dele em {pct} % dos casos.",
+    "stats_note": "São médias de todo o serviço: um autocarro concreto pode desviar-se mais."
   },
   "errors": {
     "service_unavailable": "Não é possível consultar o estado dos autocarros neste momento. O serviço da Salamanca de Transportes não responde.",

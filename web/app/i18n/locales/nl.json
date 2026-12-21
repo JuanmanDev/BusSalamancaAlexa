@@ -50,8 +50,10 @@
     "updating": "Bijwerken…",
     "updated_ago": "Bijgewerkt {age}",
     "approx": "ca.",
+    "how_calculated": "Hoe wordt het berekend?",
     "no_recent_data": "Geen recente gegevens voor deze halte.",
-    "road_closure": "{street} is tot {date} afgesloten: omleidingen zijn mogelijk."
+    "road_closure": "{street} is tot {date} afgesloten: omleidingen zijn mogelijk.",
+    "end_of_line": "Eindhalte"
   },
   "search_modal": {
     "lines": "Lijnen",
@@ -114,7 +116,11 @@
     "active_bus": "bus",
     "active_buses": "bussen",
     "stops_list": "Haltes",
-    "no_stops": "Geen halte"
+    "no_stops": "Geen halte",
+    "closures_title": "Wegafsluitingen op deze lijn",
+    "closure_item": "{street}, tot {date}",
+    "closures_note": "Door omleidingen kunnen de tijden van deze lijn bij benadering zijn.",
+    "near_closure": "Bij een wegafsluiting"
   },
   "stop_detail": {
     "next_arrivals": "Bussen",
@@ -244,7 +250,17 @@
     "view_line": "Lijn bekijken",
     "view_stop": "Halte bekijken",
     "stop_tracking": "Volgen stoppen",
-    "estimating": "Schatten..."
+    "estimating": "Schatten...",
+    "push_minutes": "{mins} min",
+    "push_now": "Komt eraan",
+    "push_eta": "aankomst {time}",
+    "push_stop": "Halte {stop}",
+    "push_arrived_title": "Lijn {line} komt bij je halte aan!",
+    "action_cancel": "Melding annuleren",
+    "permission_blocked_desc": "Meldingen zijn geblokkeerd voor deze site. Schakel ze in via de browserinstellingen (slotje naast het adres → Meldingen). Ondertussen volgen we de bus hier in de app.",
+    "permission_dismissed": "Meldingen niet ingeschakeld",
+    "permission_dismissed_desc": "We volgen de bus hier in de app. Tik opnieuw op een bel en sta meldingen toe om de melding op je telefoon te krijgen.",
+    "in_app_only": "We volgen hem hier, in het Meldingencentrum."
   },
   "map_card": {
     "stop_id": "Halte {id}",
@@ -265,6 +281,36 @@
   "seo": {
     "title": "Bus Salamanca – Stadsbussen in Salamanca in realtime",
     "description": "Realtime aankomsttijden voor elke halte in Salamanca (Spanje): lijnen, live kaart met bussen, routeplanner en meldingen. Gratis en zonder reclame."
+  },
+  "estimates": {
+    "title": "Hoe worden de aankomsttijden berekend?",
+    "subtitle": "Waar elke minuut vandaan komt en hoeveel je erop kunt vertrouwen.",
+    "description": "Hoe BusSalamanca de aankomst van bussen in Salamanca schat: officiële realtimegegevens, gecorrigeerd met eigen historie, en wat bereiken en „ca.” betekenen.",
+    "back": "Terug",
+    "source_title": "Waar de gegevens vandaan komen",
+    "source_text": "De aankomsttijd van elke bus wordt realtime geleverd door Salamanca de Transportes (het SIRI-systeem, dat berekent wanneer elke bus bij elke halte aankomt). BusSalamanca bevraagt die dienst en deelt het antwoord met alle gebruikers, dus de website en Alexa zeggen hetzelfde.",
+    "history_title": "Hoe we corrigeren",
+    "history_text": "De officiële tijd is soms te optimistisch of verouderd. Daarom noteert BusSalamanca elke voorspelling en vergelijkt die met het moment waarop de bus echt bij de halte aankomt (als het systeem hem enkele meters ervoor meldt, of als hij precies op de voorspelde tijd van de lijst verdwijnt). Van elk verschil leert het, per lijn, halte, richting, soort dag (werkdag, zaterdag, zondag of feestdag), dagdeel en hoe ver vooruit voorspeld werd, op basis van de laatste 28 dagen. Met genoeg historie past het de officiële tijd aan (hooguit 10 minuten); zonder historie zie je de officiële tijd ongewijzigd. Het kijkt ook hoe de laatste bussen van de lijn in het afgelopen uur aankwamen, om te merken of ze vandaag later rijdt dan gebruikelijk. Dit is onze eigen meting, geen externe verkeersdata.",
+    "range_title": "Wat „7–15 min” betekent",
+    "range_text": "Als de bus in vergelijkbare situaties soms veel eerder en soms veel later kwam dan voorspeld, beloven we geen exacte minuut maar tonen we een bereik. Het is zo berekend dat de aankomst in de meeste van die gevallen binnen het bereik valt (ongeveer 8 van de 10 keer). Is de historie heel stabiel, dan zie je één getal.",
+    "approx_title": "Wanneer „ca.” verschijnt",
+    "approx_intro": "„ca.” (of het teken ≈ voor het getal) betekent dat die minuut niet 100% betrouwbaar is. Het verschijnt in deze gevallen:",
+    "approx_spread": "De historie van vergelijkbare situaties loopt sterk uiteen: de officiële tijd week ongeveer 2 minuten of meer af.",
+    "approx_far": "Er is nog geen historie voor die bus en hij is 10 minuten of meer weg: hoe verder weg, hoe minder betrouwbaar.",
+    "approx_closure": "Vandaag is er een straat afgesloten op de route van de lijn (bouwwerkzaamheden-icoon, met straat en einddatum). De bus kan omgeleid zijn. We passen de minuten niet aan, omdat we niet weten hoeveel vertraging de afsluiting geeft; we waarschuwen alleen.",
+    "approx_estimate": "„Schatting”: de bus verdween net voor aankomst van de officiële lijst en we houden hem enkele minuten aan met de laatst bekende tijd, zodat hij niet verdwijnt voordat hij voorbijkomt.",
+    "jumps_title": "Waarom tijden verspringen",
+    "jumps_text": "Het officiële systeem herberekent de tijd bij elke nieuwe buspositie, en een stoplicht, een lange halte of een file kan hem in één keer enkele minuten verschuiven. Naarmate de bus dichterbij komt, worden correctie en marge ook herberekend met voorspellingen van die afstand, dus het bereik verandert vaak. En soms verdwijnt een bus kort voor aankomst van de lijst.",
+    "fresh_title": "Hoe actueel de gegevens zijn",
+    "fresh_text": "De dienst wordt per halte hooguit eens per 8 seconden bevraagd en dat antwoord wordt met iedereen gedeeld. De minuten worden elke seconde op je scherm herberekend vanaf de aankomsttijd. Is het gegeven jonger dan 45 seconden, dan zie je „Live”; is het ouder, dan verschijnt „Bijgewerkt … geleden” en worden de cijfers gedimd; na 3 minuten zonder gegevens tonen we liever niets dan een verzonnen aftelling.",
+    "limits_title": "Wat we niet doen",
+    "limits_text": "We gebruiken geen verkeers-, evenementen- of weergegevens. Alleen de officiële tijd, de door deze app gemeten aankomsthistorie en de wegafsluitingen die de gemeente als open data publiceert (vergeleken met de globale route van elke lijn, dus een afsluiting kan gemist worden). Geen enkele schatting is een garantie.",
+    "stats_title": "Hoe nauwkeurig, in cijfers",
+    "stats_intro": "Sinds {date} hebben we {n} voorspellingen vergeleken met de echte aankomst van de bus.",
+    "stats_siri": "Gemiddelde fout van de officiële tijd: {min} min.",
+    "stats_app": "Gemiddelde fout van BusSalamanca: {min} min.",
+    "stats_range": "Wanneer we een bereik tonen, viel de echte aankomst in {pct}% van de gevallen daarbinnen.",
+    "stats_note": "Dit zijn gemiddelden over de hele dienst: een specifieke bus kan meer afwijken."
   },
   "errors": {
     "service_unavailable": "De busstatus kan op dit moment niet worden opgevraagd. De dienst van Salamanca de Transportes reageert niet.",

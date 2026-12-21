@@ -50,8 +50,10 @@
     "updating": "Updating…",
     "updated_ago": "Updated {age}",
     "approx": "approx.",
+    "how_calculated": "How is it calculated?",
     "no_recent_data": "No recent data for this stop.",
-    "road_closure": "{street} is closed to traffic until {date}: buses may be diverted."
+    "road_closure": "{street} is closed to traffic until {date}: buses may be diverted.",
+    "end_of_line": "End of the line"
   },
   "search_modal": {
     "lines": "Lines",
@@ -114,7 +116,11 @@
     "active_bus": "active bus",
     "active_buses": "active buses",
     "stops_list": "Stops on the line",
-    "no_stops": "No stops found for this line"
+    "no_stops": "No stops found for this line",
+    "closures_title": "Road closures on this line",
+    "closure_item": "{street}, until {date}",
+    "closures_note": "Because of the diversions, times on this line may be approximate.",
+    "near_closure": "Near a road closure"
   },
   "stop_detail": {
     "next_arrivals": "Next arrivals",
@@ -244,7 +250,17 @@
     "view_line": "View line",
     "view_stop": "View stop",
     "stop_tracking": "Stop tracking",
-    "estimating": "Estimating..."
+    "estimating": "Estimating...",
+    "push_minutes": "{mins} min",
+    "push_now": "Arriving",
+    "push_eta": "due {time}",
+    "push_stop": "Stop {stop}",
+    "push_arrived_title": "Line {line} is reaching your stop!",
+    "action_cancel": "Cancel alert",
+    "permission_blocked_desc": "Notifications are blocked for this site. Enable them in your browser settings (padlock next to the address → Notifications). Meanwhile we follow it here in the app.",
+    "permission_dismissed": "Notifications not enabled",
+    "permission_dismissed_desc": "We follow it here in the app. Tap a bell again and allow notifications to get the alert on your phone.",
+    "in_app_only": "We follow it here, in the Notification Center."
   },
   "map_card": {
     "stop_id": "Stop {id}",
@@ -265,6 +281,36 @@
   "seo": {
     "title": "Bus Salamanca – Real-time city buses in Salamanca, Spain",
     "description": "Live bus arrival times for every stop in Salamanca (Spain): lines, timetables, live map with buses, route planner and alerts. Free, ad-free, no install needed."
+  },
+  "estimates": {
+    "title": "How are arrival times calculated?",
+    "subtitle": "Where every minute you see comes from, and how far to trust it.",
+    "description": "How BusSalamanca estimates bus arrivals in Salamanca: official real-time data, corrected with its own history, and what ranges and \"approx.\" mean.",
+    "back": "Back",
+    "source_title": "Where the data comes from",
+    "source_text": "Each bus's arrival time is provided in real time by Salamanca de Transportes (the SIRI system, which works out when each bus will reach each stop). BusSalamanca queries that service and shares the answer between all users, so the website and Alexa say the same thing.",
+    "history_title": "How we correct it",
+    "history_text": "The official time is sometimes optimistic or out of date. So BusSalamanca records each prediction and compares it with the moment the bus really reaches the stop (when the system places it a few metres away, or when it drops off the list right at the predicted time). It learns from each difference, per line, stop, direction, kind of day (working day, Saturday, Sunday or holiday), time of day and how far ahead the prediction was made, using the last 28 days. With enough history it adjusts the official time (by 10 minutes at most); without it, you get the official time as is. It also looks at how the last buses on that line arrived over the past hour, to notice if it is running later than usual today. This is our own measurement, not an outside traffic feed.",
+    "range_title": "What \"7–15 min\" means",
+    "range_text": "When, in similar situations, the bus has sometimes arrived much earlier and sometimes much later than predicted, we do not promise a single minute and show a range instead. It is set so that the arrival falls inside it in most of those cases (about 8 times out of 10). If the history is very steady, you will see a single number.",
+    "approx_title": "When \"approx.\" appears",
+    "approx_intro": "\"approx.\" (or the ≈ sign before the number) means that minute is not 100% reliable. It appears when:",
+    "approx_spread": "The history of similar situations is widely spread: the official time has been off by about 2 minutes or more.",
+    "approx_far": "There is no history yet for that bus and it is 10 minutes or more away: the further away, the less reliable.",
+    "approx_closure": "A street is closed today along the line's route (construction icon, with the street and the end date). The bus may be diverted. We do not change the minutes because we do not know how much the closure delays it; we only warn you.",
+    "approx_estimate": "\"Estimate\": the bus dropped off the official list a moment before arriving, and we keep it for a few minutes with its last known time so it does not vanish before it passes.",
+    "jumps_title": "Why times jump",
+    "jumps_text": "The official system recalculates the time with every new bus position, and a traffic light, a long stop or a jam can move it by several minutes at once. As the bus gets closer, the correction and margin are also recalculated from predictions made at that distance, so the range often changes. And sometimes a bus disappears from the list a little before arriving.",
+    "fresh_title": "How fresh the data is",
+    "fresh_text": "The service is queried at most once every 8 seconds per stop, and that answer is shared between everyone. The minutes are recalculated every second on your screen from the arrival time. If the data is under 45 seconds old you will see \"Live\"; if it is older, \"Updated … ago\" appears and the numbers are dimmed; after 3 minutes without data we prefer to show nothing rather than an invented countdown.",
+    "limits_title": "What we do not do",
+    "limits_text": "We do not use traffic, event or weather data. Only the official time, the arrival history measured by this app and the street closures the City Council publishes as open data (they are matched against each line's approximate route, so a closure can go unnoticed). No estimate is a guarantee.",
+    "stats_title": "How accurate it is, in numbers",
+    "stats_intro": "Since {date} we have compared {n} predictions with the bus's real arrival.",
+    "stats_siri": "Average error of the official time: {min} min.",
+    "stats_app": "Average error of BusSalamanca: {min} min.",
+    "stats_range": "When we show a range, the real arrival fell inside it {pct}% of the time.",
+    "stats_note": "These are averages across the whole service: a particular bus can be off by more."
   },
   "errors": {
     "service_unavailable": "Bus information is unavailable right now. The Salamanca de Transportes service is not responding.",

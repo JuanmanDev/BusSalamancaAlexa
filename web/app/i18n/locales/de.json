@@ -50,8 +50,10 @@
     "updating": "Wird aktualisiert…",
     "updated_ago": "Aktualisiert {age}",
     "approx": "ca.",
+    "how_calculated": "Wie wird das berechnet?",
     "no_recent_data": "Keine aktuellen Daten für diese Haltestelle.",
-    "road_closure": "{street} ist bis {date} gesperrt: Umleitungen sind möglich."
+    "road_closure": "{street} ist bis {date} gesperrt: Umleitungen sind möglich.",
+    "end_of_line": "Endhaltestelle"
   },
   "search_modal": {
     "lines": "Linien",
@@ -114,7 +116,11 @@
     "active_bus": "Bus",
     "active_buses": "Busse",
     "stops_list": "Haltestellen",
-    "no_stops": "Keine Halt"
+    "no_stops": "Keine Halt",
+    "closures_title": "Straßensperrungen auf dieser Linie",
+    "closure_item": "{street}, bis {date}",
+    "closures_note": "Wegen der Umleitungen können die Zeiten dieser Linie ungenau sein.",
+    "near_closure": "In der Nähe einer Straßensperrung"
   },
   "stop_detail": {
     "next_arrivals": "Nächste Busse",
@@ -244,7 +250,17 @@
     "view_line": "Linie anzeigen",
     "view_stop": "Haltestelle anzeigen",
     "stop_tracking": "Verfolgung beenden",
-    "estimating": "Schätzung..."
+    "estimating": "Schätzung...",
+    "push_minutes": "{mins} Min.",
+    "push_now": "Kommt jetzt",
+    "push_eta": "an {time}",
+    "push_stop": "Haltestelle {stop}",
+    "push_arrived_title": "Linie {line} erreicht deine Haltestelle!",
+    "action_cancel": "Hinweis abbrechen",
+    "permission_blocked_desc": "Benachrichtigungen sind für diese Website blockiert. Aktiviere sie in den Browsereinstellungen (Schloss neben der Adresse → Benachrichtigungen). Bis dahin verfolgen wir den Bus hier in der App.",
+    "permission_dismissed": "Benachrichtigungen nicht aktiviert",
+    "permission_dismissed_desc": "Wir verfolgen den Bus hier in der App. Tippe erneut auf eine Glocke und erlaube Benachrichtigungen, um den Hinweis auf dem Handy zu bekommen.",
+    "in_app_only": "Wir verfolgen ihn hier im Benachrichtigungscenter."
   },
   "map_card": {
     "stop_id": "Haltestelle {id}",
@@ -265,6 +281,36 @@
   "seo": {
     "title": "Bus Salamanca – Stadtbusse in Salamanca in Echtzeit",
     "description": "Ankunftszeiten in Echtzeit für jede Haltestelle in Salamanca (Spanien): Linien, Live-Karte mit Bussen, Routenplaner und Benachrichtigungen. Kostenlos und werbefrei."
+  },
+  "estimates": {
+    "title": "Wie werden die Ankunftszeiten berechnet?",
+    "subtitle": "Woher jede angezeigte Minute kommt und wie sehr man ihr trauen kann.",
+    "description": "Wie BusSalamanca die Ankunft der Busse in Salamanca schätzt: offizielle Echtzeitdaten, korrigiert mit eigenem Verlauf, und was Spannen und „ca.“ bedeuten.",
+    "back": "Zurück",
+    "source_title": "Woher die Daten kommen",
+    "source_text": "Die Ankunftszeit jedes Busses liefert Salamanca de Transportes in Echtzeit (das System SIRI, das berechnet, wann jeder Bus an jeder Haltestelle ankommt). BusSalamanca fragt diesen Dienst ab und teilt die Antwort unter allen Nutzern, daher sagen Website und Alexa dasselbe.",
+    "history_title": "Wie wir sie korrigieren",
+    "history_text": "Die offizielle Zeit ist manchmal zu optimistisch oder veraltet. Deshalb speichert BusSalamanca jede Prognose und vergleicht sie mit dem Moment, in dem der Bus wirklich an der Haltestelle ankommt (wenn das System ihn wenige Meter davor meldet oder er genau zur vorhergesagten Zeit aus der Liste verschwindet). Aus jeder Abweichung lernt es, getrennt nach Linie, Haltestelle, Richtung, Tagesart (Werktag, Samstag, Sonn- oder Feiertag), Tageszeit und Vorlaufzeit der Prognose, auf Basis der letzten 28 Tage. Mit genug Verlauf passt es die offizielle Zeit an (höchstens um 10 Minuten); ohne Verlauf zeigt es die offizielle Zeit unverändert. Außerdem prüft es, wie die letzten Busse der Linie in der letzten Stunde angekommen sind, um zu erkennen, ob sie heute später als üblich fährt. Das ist unsere eigene Messung, keine externe Verkehrsdatenquelle.",
+    "range_title": "Was „7–15 min“ bedeutet",
+    "range_text": "Kam der Bus in ähnlichen Situationen mal deutlich früher und mal deutlich später als vorhergesagt, versprechen wir keine einzelne Minute und zeigen eine Spanne. Sie ist so gewählt, dass die Ankunft in den meisten dieser Fälle darin liegt (etwa 8 von 10 Mal). Ist der Verlauf sehr stabil, siehst du nur eine Zahl.",
+    "approx_title": "Wann „ca.“ erscheint",
+    "approx_intro": "„ca.“ (oder das Zeichen ≈ vor der Zahl) bedeutet, dass diese Minute nicht zu 100 % verlässlich ist. Es erscheint in diesen Fällen:",
+    "approx_spread": "Der Verlauf ähnlicher Situationen streut stark: Die offizielle Zeit wich um etwa 2 Minuten oder mehr ab.",
+    "approx_far": "Für diesen Bus gibt es noch keinen Verlauf und er ist 10 Minuten oder mehr entfernt: Je weiter weg, desto unsicherer.",
+    "approx_closure": "Heute ist eine Straße auf der Strecke der Linie gesperrt (Baustellensymbol, mit Straße und Enddatum). Der Bus könnte umgeleitet sein. Wir ändern die Minuten nicht, weil wir nicht wissen, wie stark die Sperrung verzögert; wir weisen nur darauf hin.",
+    "approx_estimate": "„Schätzung“: Der Bus ist kurz vor der Ankunft aus der offiziellen Liste verschwunden; wir behalten ihn einige Minuten mit der letzten bekannten Zeit, damit er nicht vor der Vorbeifahrt verschwindet.",
+    "jumps_title": "Warum die Zeiten springen",
+    "jumps_text": "Das offizielle System berechnet die Zeit mit jeder neuen Busposition neu, und eine Ampel, ein langer Halt oder ein Stau können sie um mehrere Minuten auf einmal verschieben. Nähert sich der Bus, werden Korrektur und Spanne außerdem mit Prognosen aus dieser Entfernung neu berechnet, daher ändert sich die Spanne oft. Und manchmal verschwindet ein Bus kurz vor der Ankunft aus der Liste.",
+    "fresh_title": "Wie aktuell die Daten sind",
+    "fresh_text": "Der Dienst wird pro Haltestelle höchstens alle 8 Sekunden abgefragt, und die Antwort wird mit allen geteilt. Die Minuten werden auf deinem Bildschirm jede Sekunde aus der Ankunftszeit neu berechnet. Ist die Information jünger als 45 Sekunden, siehst du „Live“; ist sie älter, erscheint „Aktualisiert vor …“ und die Zahlen werden abgedunkelt; nach 3 Minuten ohne Daten zeigen wir lieber nichts als einen erfundenen Countdown.",
+    "limits_title": "Was wir nicht tun",
+    "limits_text": "Wir verwenden keine Verkehrs-, Veranstaltungs- oder Wetterdaten. Nur die offizielle Zeit, den von dieser App gemessenen Ankunftsverlauf und die Straßensperrungen, die die Stadt als offene Daten veröffentlicht (sie werden mit der ungefähren Strecke jeder Linie abgeglichen, daher kann eine Sperrung unbemerkt bleiben). Keine Schätzung ist eine Garantie.",
+    "stats_title": "Wie genau es ist, in Zahlen",
+    "stats_intro": "Seit dem {date} haben wir {n} Prognosen mit der echten Ankunft des Busses verglichen.",
+    "stats_siri": "Durchschnittlicher Fehler der offiziellen Zeit: {min} Min.",
+    "stats_app": "Durchschnittlicher Fehler von BusSalamanca: {min} Min.",
+    "stats_range": "Wenn wir eine Spanne zeigen, lag die echte Ankunft in {pct} % der Fälle darin.",
+    "stats_note": "Das sind Durchschnittswerte für den gesamten Dienst: Ein einzelner Bus kann stärker abweichen."
   },
   "errors": {
     "service_unavailable": "Der Busstatus kann derzeit nicht abgefragt werden. Der Dienst von Salamanca de Transportes antwortet nicht.",
