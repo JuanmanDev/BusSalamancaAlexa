@@ -1,3 +1,21 @@
+# [1.8.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.7.1...v1.8.0) (2026-12-21)
+
+
+### Bug Fixes
+
+* **alexa:** log the request type when a call is rejected ([496f21e](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/496f21e98d4dd53c6d74a4208d6da2b2a064ca4a))
+* **web:** frame the map for the window it is shrinking into ([087dbfc](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/087dbfcee7b28e8f7e72bf247a6e7bc954ac7445))
+* **web:** share one call to Salamanca de Transportes, and pause when it refuses ([8710716](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/871071623209fa2970d0c39dd316ee347c68e5de))
+
+
+### Features
+
+* **alexa:** show a live map on the Echo Show, and nearby stops from the device address ([be8c00f](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/be8c00fbc7ee1b5d45a90031556180d1e429e648))
+* **web:** deliver arrival alerts from a service worker ([cda59d3](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/cda59d3c19b81a105cd017f2769ba53da0d0ad15))
+* **web:** explain how an arrival time is calculated ([6bfec84](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/6bfec84a19fa8fbe5cc860dc206c66fd8d29fbe5))
+* **web:** fill an empty destination from the line catalogue ([ed940b4](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/ed940b4073a7c04e9900ee9ab29bec37f03cb4c3))
+* **web:** show today's street closures on the line, with the stops they touch ([e4d45dd](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/e4d45dd4da7fe943da7820deb7e108572410f751))
+
 ## [1.7.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.7.0...v1.7.1) (2026-12-20)
 
 
