@@ -66,7 +66,12 @@ export function createApp(storageService: IStorageService) {
             } catch (err) {
                 const error = err as { name?: string; message?: string };
                 const rejected = error.name === 'AskSdk.Request verification failed Error';
-                console.error(`[alexa] ${rejected ? 'rejected' : 'failed'}: ${error.message}`);
+                // Enough to tell Amazon from a scanner, without logging the body or the user.
+                let kind = '?';
+                try { kind = JSON.parse(raw)?.request?.type ?? '?'; } catch { /* not JSON */ }
+                console.error(`[alexa] ${rejected ? 'rejected' : 'failed'}: ${error.message} `
+                    + `(path=${req.originalUrl} type=${kind} ua=${String(req.headers['user-agent'] ?? '-').slice(0, 60)} `
+                    + `certUrl=${req.headers['signaturecertchainurl'] ? 'yes' : 'no'})`);
                 res.status(rejected ? 400 : 500).type('text').send(`${error.name}, ${error.message}`);
             }
         };
