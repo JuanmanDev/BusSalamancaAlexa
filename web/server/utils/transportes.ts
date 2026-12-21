@@ -8,24 +8,74 @@
  * default User-Agent gets a 403), hence the browser-like headers.
  */
 
-const BASE_URL = 'https://salamancadetransportes.com'
+const SITE_URL = 'https://salamancadetransportes.com'
+/**
+ * Where the API is called. Defaults to the site itself; TRANSPORTES_BASE_URL can point at a relay
+ * (for example a small proxy on another network) if this server's network is ever refused again.
+ */
+const BASE_URL = (process.env.TRANSPORTES_BASE_URL || SITE_URL).replace(/\/+$/, '')
 const TIMEOUT_MS = Number(process.env.TRANSPORTES_TIMEOUT_MS) || 5000
+
+/**
+ * A brake for the whole API. Cloudflare answers 403 (or "error code: 1005", a banned network)
+ * when it decides we look like a bot, and in October–December 2026 this server kept calling it
+ * thousands of times an hour after it had started refusing, which is how a block becomes
+ * permanent. After a refusal nothing is sent for BLOCKED_MS; after any other failure (timeout,
+ * 5xx) for FAILED_MS. Callers fall back to SOAP meanwhile, as they do for any failure.
+ */
+const BLOCKED_MS = Number(process.env.TRANSPORTES_BLOCKED_MS) || 10 * 60_000
+const FAILED_MS = Number(process.env.TRANSPORTES_FAILED_MS) || 30_000
+let pausedUntil = 0
+let pauseReason = ''
+
+export class TransportesPaused extends Error { }
+
+/** Whether the API is being left alone right now, and why (for status pages and logs). */
+export function transportesPause(): { paused: boolean, until: number, reason: string } {
+    return { paused: Date.now() < pausedUntil, until: pausedUntil, reason: pauseReason }
+}
+
+function pause(ms: number, reason: string) {
+    const until = Date.now() + ms
+    if (until <= pausedUntil) return
+    // One line per pause, not one per refused call.
+    console.warn(`[transportes] pausing calls for ${Math.round(ms / 1000)}s: ${reason}`)
+    pausedUntil = until
+    pauseReason = reason
+}
 
 const HEADERS = {
     'accept': 'application/json, */*',
     'accept-language': 'es',
     'cache-control': 'no-cache',
     'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-    'referer': `${BASE_URL}/tiempos-de-llegada`,
+    'referer': `${SITE_URL}/tiempos-de-llegada`,
 }
 
-async function getData(path: string): Promise<any[]> {
-    const response = await fetch(`${BASE_URL}${path}`, {
-        headers: HEADERS,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
+/** One GET to the API, through the brake. Throws TransportesPaused without calling while paused. */
+export async function getTransportesData(path: string): Promise<any[]> {
+    if (Date.now() < pausedUntil) {
+        throw new TransportesPaused(`Transportes API paused (${pauseReason})`)
+    }
+
+    let response: Response
+    try {
+        response = await fetch(`${BASE_URL}${path}`, {
+            headers: HEADERS,
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        })
+    } catch (error) {
+        pause(FAILED_MS, (error as Error).message)
+        throw error
+    }
 
     if (!response.ok) {
+        if (response.status === 403 || response.status === 429) {
+            const body = await response.text().catch(() => '')
+            pause(BLOCKED_MS, `HTTP ${response.status}${body.includes('1005') ? ' (network banned, CF 1005)' : ''}`)
+        } else {
+            pause(FAILED_MS, `HTTP ${response.status}`)
+        }
         throw new Error(`Transportes API error: ${response.status} ${response.statusText} (${path})`)
     }
 
@@ -63,7 +113,7 @@ function fixRomanNumerals(name: string): string {
 
 /** Same shape as `fetchArrivals` in `siri.ts`, so callers cannot tell which source answered. */
 export async function fetchTransportesArrivals(stopId: string) {
-    const data = await getData(`/api/siri/arrivals?stop=${encodeURIComponent(stopId)}`)
+    const data = await getTransportesData(`/api/siri/arrivals?stop=${encodeURIComponent(stopId)}`)
     const now = Date.now()
 
     return data.map((visit: any) => {
@@ -93,7 +143,7 @@ export async function fetchTransportesArrivals(stopId: string) {
 
 /** Same shape as `fetchStops` in `siri.ts`. */
 export async function fetchTransportesStops() {
-    const data = await getData('/api/siri/stops')
+    const data = await getTransportesData('/api/siri/stops')
 
     return data.map((stop: any) => {
         const latitude = parseFloat(stop.latitude)

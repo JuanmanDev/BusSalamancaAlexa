@@ -3,7 +3,7 @@
  * Ported from siri/siri_service.ts for use in Nuxt server routes
  */
 
-import { fetchTransportesArrivals } from './transportes'
+import { fetchTransportesArrivals, TransportesPaused } from './transportes'
 
 const SIRI_ENDPOINT = 'http://95.63.53.46:8015/SIRI/SiriWS.asmx'
 const ACCOUNT_ID = 'siritest'
@@ -261,7 +261,9 @@ export async function fetchArrivals(stopId: string) {
     try {
         return await fetchTransportesArrivals(stopId)
     } catch (error) {
-        console.warn(`[SIRI] JSON arrivals failed for stop ${stopId}, trying SOAP:`, (error as Error).message)
+        if (!(error instanceof TransportesPaused)) {
+            console.warn(`[SIRI] JSON arrivals failed for stop ${stopId}, trying SOAP:`, (error as Error).message)
+        }
         return await fetchSoapArrivals(stopId)
     }
 }

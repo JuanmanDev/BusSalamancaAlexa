@@ -1,47 +1,31 @@
 import type { BusVehicle } from './vehicle_aggregator'
+import { getTransportesData, TransportesPaused } from './transportes'
 
 let positionsCache: { data: BusVehicle[], timestamp: number } | null = null
-const CACHE_TTL = 3000 // 3 seconds, same as current vehicle refresh
+let inflight: Promise<BusVehicle[]> | null = null
+/**
+ * Positions are shared by every open map, the Echo Show map and the hub fallback; one call every
+ * few seconds serves them all. Callers arriving while a call is out wait for it instead of
+ * sending their own (they used to, which doubled the rate under load).
+ */
+const CACHE_TTL = 5000
 
 export async function fetchPositions(): Promise<BusVehicle[]> {
     const now = Date.now()
-
     if (positionsCache && (now - positionsCache.timestamp < CACHE_TTL)) {
         return positionsCache.data
     }
+    inflight ??= loadPositions().finally(() => { inflight = null })
+    return await inflight
+}
 
+async function loadPositions(): Promise<BusVehicle[]> {
+    const now = Date.now()
     try {
-        const response = await fetch("https://salamancadetransportes.com/api/siri/positions", {
-            headers: {
-                "accept": "*/*",
-                "accept-language": "es",
-                "cache-control": "no-cache",
-                "pragma": "no-cache",
-                "priority": "u=1, i",
-                "sec-ch-ua": "\"Google Chrome\";v=\"149\", \"Chromium\";v=\"149\", \"Not)A;Brand\";v=\"24\"",
-                "sec-ch-ua-mobile": "?0",
-                "sec-ch-ua-platform": "\"Windows\"",
-                "sec-fetch-dest": "empty",
-                "sec-fetch-mode": "cors",
-                "sec-fetch-site": "same-origin"
-            },
-            referrer: "https://salamancadetransportes.com/mapa-en-vivo",
-            method: "GET",
-            mode: "cors"
-        })
+        // Through the API's brake: while it is paused this throws at once, without a request.
+        const rows = await getTransportesData('/api/siri/positions')
 
-        if (!response.ok) {
-            throw new Error(`Positions API error: ${response.status} ${response.statusText}`)
-        }
-
-        const data = await response.json()
-        
-        if (!data || !Array.isArray(data.data)) {
-            console.warn('[Positions] Unexpected response format from positions API', data)
-            return []
-        }
-
-        const vehicles: BusVehicle[] = data.data.map((v: any) => ({
+        const vehicles: BusVehicle[] = rows.map((v: any) => ({
             id: String(v.vehicleId),
             lineId: String(v.lineCode),
             lineName: v.lineName || '',
@@ -58,7 +42,8 @@ export async function fetchPositions(): Promise<BusVehicle[]> {
         return vehicles
 
     } catch (e) {
-        console.error('[Positions] Failed to fetch positions:', e)
+        // While the API is paused the brake has already said why, once; no line per request.
+        if (!(e instanceof TransportesPaused)) console.warn('[Positions] Failed to fetch positions:', (e as Error).message)
         throw e // Throw so the caller can fall back to the aggregator
     }
 }

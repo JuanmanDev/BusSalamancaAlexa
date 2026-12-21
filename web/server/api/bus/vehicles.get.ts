@@ -7,8 +7,8 @@ export default defineEventHandler(async (event) => {
     try {
         const positions = await fetchPositions()
         if (positions.length > 0) return positions
-    } catch (e) {
-        console.warn('[Vehicles] Positions API failed, falling back to hub aggregator', e)
+    } catch {
+        // fetchPositions (or the API's brake) has logged it; fall back quietly.
     }
     return await fetchVehiclesFromHubs()
 })

@@ -56,7 +56,24 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
     return R * c;
 }
 
+/**
+ * The hub fallback costs one arrivals call per hub stop, so it must not run per request: every
+ * open map asks for vehicles every few seconds, and with positions down that multiplied into
+ * thousands of calls an hour. One run serves everyone for HUBS_TTL_MS.
+ */
+const HUBS_TTL_MS = 20_000
+let hubsCache: { data: BusVehicle[], timestamp: number } | null = null
+let hubsInflight: Promise<BusVehicle[]> | null = null
+
 export async function fetchVehiclesFromHubs(): Promise<BusVehicle[]> {
+    if (hubsCache && Date.now() - hubsCache.timestamp < HUBS_TTL_MS) return hubsCache.data
+    hubsInflight ??= aggregateHubs()
+        .then((data) => { hubsCache = { data, timestamp: Date.now() }; return data })
+        .finally(() => { hubsInflight = null })
+    return await hubsInflight
+}
+
+async function aggregateHubs(): Promise<BusVehicle[]> {
     try {
         const promises = HUB_STOPS.map(id => fetchArrivals(id))
         const results = await Promise.all(promises)
