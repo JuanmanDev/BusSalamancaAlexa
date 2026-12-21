@@ -88,3 +88,19 @@ export function runsAlong(closure: Closure, routes: Point[][]): boolean {
     const near = samples.filter(p => segments.some(([a, b]) => pointToSegment(p, a, b) <= NEAR_ROUTE_M)).length
     return near / samples.length >= ALONG_SHARE
 }
+
+/** A stop this close to a closure is affected by it (metres). */
+const NEAR_STOP_M = 40
+
+/** Ids of the stops within NEAR_STOP_M of the closure's path. */
+export function stopsNearClosure(closure: Closure, stops: { id: string, point: Point }[], maxM = NEAR_STOP_M): string[] {
+    const pts = closure.path.map(project)
+    if (!pts.length) return []
+    return stops
+        .filter(({ point }) => {
+            const p = project(point)
+            if (pts.length === 1) return Math.hypot(p[0] - pts[0]![0], p[1] - pts[0]![1]) <= maxM
+            return pts.some((b, i) => i > 0 && pointToSegment(p, pts[i - 1]!, b) <= maxM)
+        })
+        .map(s => s.id)
+}

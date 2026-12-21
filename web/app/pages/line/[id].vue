@@ -9,7 +9,7 @@ const mapStore = useMapStore()
 
 const lineId = computed(() => route.params.id as string)
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 // Load data
 const { data: allLines, status: linesStatus } = await useBusLines()
@@ -146,6 +146,18 @@ watch(lineId, async (newId) => {
   }
 })
 
+// Street closures along the line today, with the stops they touch (the server does the geometry).
+interface LineClosure { street: string, from: string, until: string, stopIds: string[] }
+const { data: closuresData } = await useFetch<LineClosure[]>(() => `/api/bus/line/${encodeURIComponent(lineId.value)}/closures`, {
+  key: computed(() => `line-closures-${lineId.value}`),
+  default: () => [],
+})
+const closures = computed(() => closuresData.value ?? [])
+const stopsNearClosure = computed(() => new Set(closures.value.flatMap(c => c.stopIds)))
+function formatDay(day: string): string {
+  return new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'long' }).format(Date.parse(`${day}T12:00:00`))
+}
+
 const isLoading = computed(() => 
   linesStatus.value === 'pending' || stopsStatus.value === 'pending'
 )
@@ -253,6 +265,25 @@ const isLoading = computed(() =>
             </div>
           </div>
 
+          <!-- Street closures along the line -->
+          <div v-if="closures.length" class="glass-card p-5">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
+              <UIcon name="i-lucide-construction" class="w-5 h-5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              {{ $t('line_detail.closures_title') }}
+            </h2>
+            <ul class="space-y-1">
+              <li
+                v-for="closure in closures"
+                :key="closure.street + closure.from"
+                class="flex items-start gap-1.5 text-sm text-amber-700 dark:text-amber-400"
+              >
+                <UIcon name="i-lucide-construction" class="w-3.5 h-3.5 mt-1 shrink-0" aria-hidden="true" />
+                <span>{{ $t('line_detail.closure_item', { street: closure.street, date: formatDay(closure.until) }) }}</span>
+              </li>
+            </ul>
+            <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ $t('line_detail.closures_note') }}</p>
+          </div>
+
           <!-- Stops list -->
           <div class="glass-card p-5 flex-1 flex flex-col md:min-h-0">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
@@ -287,6 +318,13 @@ const isLoading = computed(() =>
                   <p class="text-xs text-gray-500">{{ $t('search_modal.stop') }} {{ stop.id }}</p>
                 </div>
 
+                <UIcon
+                  v-if="stopsNearClosure.has(stop.id)"
+                  name="i-lucide-construction"
+                  class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"
+                  :title="$t('line_detail.near_closure')"
+                  :aria-label="$t('line_detail.near_closure')"
+                />
                 <UIcon name="i-lucide-chevron-right" class="w-4 h-4 text-gray-400 shrink-0" />
               </button>
             </div>

@@ -1,7 +1,7 @@
 import { loadLines, loadStops } from './catalogues'
 import { registerContextSignalProvider } from './contextSignals'
 import { madridTime } from './serviceCalendar'
-import { type Closure, isActiveOn, parseClosures, runsAlong } from './closureGeometry'
+import { type Closure, isActiveOn, parseClosures, runsAlong, stopsNearClosure } from './closureGeometry'
 
 type Point = [number, number]
 
@@ -81,6 +81,19 @@ export function closuresOnLine(lineId: string, now = Date.now()): Closure[] {
     refreshIfStale(now)
     const day = today(now)
     return (byLine.get(String(lineId)) ?? []).filter(c => isActiveOn(c, day))
+}
+
+/**
+ * Closures active today along the line, each with the ids of the line's stops within reach of
+ * it (the bus may skip or divert around those). For the line page; the geometry stays here.
+ */
+export async function closuresWithStops(lineId: string, now = Date.now()) {
+    const active = closuresOnLine(lineId, now)
+    if (!active.length) return []
+    const stops = ((await loadStops()) as any[])
+        .filter(s => Array.isArray(s.lines) && s.lines.includes(String(lineId)) && Number.isFinite(s.longitude) && Number.isFinite(s.latitude))
+        .map(s => ({ id: String(s.id), point: [s.longitude, s.latitude] as Point }))
+    return active.map(c => ({ street: c.street, from: c.from, until: c.to, stopIds: stopsNearClosure(c, stops) }))
 }
 
 /** Everything active today, with the lines it touches: for /api/bus/prediction-stats. */

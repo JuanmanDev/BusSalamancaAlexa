@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isActiveOn, parseClosures, runsAlong } from '../server/utils/closureGeometry.ts'
+import { isActiveOn, parseClosures, runsAlong, stopsNearClosure } from '../server/utils/closureGeometry.ts'
 
 // The shape the City of Salamanca publishes (cortes_trafico.geojson).
 const GEOJSON = {
@@ -58,4 +58,14 @@ test('either direction of the line counts', () => {
     const along = [[-5.6650, 40.96003], [-5.6720, 40.96005]] as [number, number][]
     assert.equal(runsAlong(closure, [away, along]), true)
     assert.equal(runsAlong(closure, []), false)
+})
+
+test('stops within 40 m of the closure are the affected ones', () => {
+    const stops = [
+        { id: 'on', point: [-5.6685, 40.96005] as [number, number] },   // ~5 m off the street
+        { id: 'end', point: [-5.6665, 40.9600] as [number, number] },    // ~40 m past its end
+        { id: 'far', point: [-5.6685, 40.9620] as [number, number] },    // ~220 m north
+    ]
+    assert.deepEqual(stopsNearClosure(closure, stops), ['on'])
+    assert.deepEqual(stopsNearClosure(closure, []), [])
 })
