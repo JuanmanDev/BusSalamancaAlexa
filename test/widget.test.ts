@@ -67,6 +67,8 @@ describe('ghost buses on the widget', () => {
         ] }]]);
         const c = widgetContent([300], ghosts, NOW);
         assert.deepEqual(c.arrivals.map(a => [a.label, a.clock]), [['sin confirmar', ''], ['3 a 6 min', 'sin confirmar']]);
+        // document.json highlights `minutes < 3` as about to arrive.
+        assert.deepEqual(c.arrivals.map(x => x.minutes < 3), [false, false]);
     });
 });
 

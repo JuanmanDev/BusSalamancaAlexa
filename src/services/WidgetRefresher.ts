@@ -40,6 +40,9 @@ const MAX_ARRIVALS_PER_STOP = 2;
 /** The saved stop and the newest other favourite. */
 export const MAX_WIDGET_STOPS = 2;
 
+/** Below this the widget document (document.json) highlights a bus as about to arrive. */
+const WIDGET_SOON_MINUTES = 3;
+
 export type WidgetStatus = 'ok' | 'no-stop' | 'no-arrivals' | 'unavailable' | 'error';
 
 export interface WidgetArrival {
@@ -278,7 +281,9 @@ export function widgetStop(stopNumber: number, snapshot: StopSnapshot | null | u
         const row = { line: a.line, minutes: a.minutes };
         if (a.status === 'doubtful' || a.status === 'lost') {
             const { when, clock } = rowTiming({ ...a, minutesRemaining: a.minutes }, now);
-            return { ...row, label: when, clock };
+            // The widget paints anything under WIDGET_SOON_MINUTES as about to arrive, which an
+            // unconfirmed bus is not. Its document reads `minutes` for that colour only.
+            return { ...row, minutes: Math.max(a.minutes, WIDGET_SOON_MINUTES), label: when, clock };
         }
         return { ...row, label: a.minutes < 2 ? '<1 min' : `${a.minutes} min`, clock: arrivalClock(a.minutes, now) };
     });
