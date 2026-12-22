@@ -1,3 +1,10 @@
+## [1.9.2](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.9.1...v1.9.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **skill:** declare the address permission by its manifest name ([ac924a1](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/ac924a1c0b8d0230c9534741b276255533ae190f))
+
 ## [1.9.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.9.0...v1.9.1) (2026-12-22)
 
 
