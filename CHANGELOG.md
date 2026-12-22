@@ -1,3 +1,10 @@
+## [1.9.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.9.0...v1.9.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **web:** name every end when a line has trips that stop short ([aa94443](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/aa94443b66af58ca44129945ca1774c1b34dcb66))
+
 # [1.9.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.8.1...v1.9.0) (2026-12-22)
 
 
