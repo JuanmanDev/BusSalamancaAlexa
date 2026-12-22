@@ -1,3 +1,12 @@
+# [1.9.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.8.1...v1.9.0) (2026-12-22)
+
+
+### Features
+
+* approximate street search, readable stop names, arrival clock and touch on Echo Show ([e8b1e26](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/e8b1e266b6783c090635164c3968e3cf3b107442))
+* save "this stop", ask about one line, more phrases and five more languages ([c537257](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/c537257b204f34856e4149892e94e8711d9eaa9b))
+* warn about ghost buses and estimate their arrival from position and timetable ([d065497](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/d06549745ba9f72fb90ad4c161d293be49c34d31))
+
 ## [1.8.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.8.0...v1.8.1) (2026-12-21)
 
 
