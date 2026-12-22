@@ -21,8 +21,11 @@ const REFERENCE_TTL_MS = 60 * 60 * 1000;
 export interface StopSnapshot {
     address: string;
     /** `line` stays a string: not every line reference is a number. */
-    arrivals: { line: string; minutes: number }[];
+    arrivals: ({ line: string; minutes: number } & Partial<Pick<StopArrival, 'minutesLow' | 'minutesHigh' | 'approximate' | 'status'>>)[];
 }
+
+/** doubtful: the official time cannot be true; lost: dropped from the official list, may not come. */
+export type ArrivalStatus = 'ok' | 'doubtful' | 'lost';
 
 export interface BusStop {
     id: string;
@@ -60,6 +63,10 @@ export interface StopArrival {
     closures: string[];
     expectedArrivalTime: string;
     isEstimate: boolean;
+    /** Not 'ok': the minutes are our own estimate from the bus's position. */
+    status: ArrivalStatus;
+    /** About how far the bus is; only for doubtful and lost. */
+    distanceMeters: number | null;
 }
 
 /** A bus placed on an Echo Show map picture, in dp from its top-left corner. */
@@ -92,6 +99,22 @@ export interface MapScene {
     attribution: string;
 }
 
+/** A stop near a street, from `/api/bus/places`. */
+export interface NearStop {
+    id: string;
+    name: string;
+    meters: number;
+    lines: string[];
+}
+
+/** What `/api/bus/places` answers: stops named after the street, then streets with their nearest stops. */
+export interface PlaceSearch {
+    stops: { id: string; name: string; lines: string[]; score: number }[];
+    places: { name: string; kind: 'street' | 'square' | 'area' | 'landmark'; score: number; stops: NearStop[] }[];
+    /** A street or place names the query better than any stop's own name does. */
+    placesFirst: boolean;
+}
+
 /** A failed call to the web app; `status` 503 means the web app knows SIRI is down. */
 export class WebApiError extends Error {
     constructor(message: string, readonly status: number | null) {
@@ -110,6 +133,8 @@ interface WebArrival {
     approximate?: boolean;
     closures?: { street?: string }[];
     isEstimate?: boolean;
+    status?: string;
+    distanceMeters?: number | null;
 }
 
 /** SIRI line and direction names arrive HTML-escaped ("Chinchibarra &gt; Buenos Aires"). */
@@ -219,7 +244,19 @@ export class WebApiClient {
                 closures: (Array.isArray(a.closures) ? a.closures : []).map(c => decodeEntities(String(c?.street || ''))).filter(Boolean),
                 expectedArrivalTime: String(a.expectedArrivalTime || ''),
                 isEstimate: Boolean(a.isEstimate),
+                status: a.status === 'doubtful' || a.status === 'lost' ? a.status : 'ok',
+                distanceMeters: typeof a.distanceMeters === 'number' ? a.distanceMeters : null,
             }));
+    }
+
+    /** Stops on a street, or near it when it has none. Send a street, never a full address. */
+    public async searchPlaces(query: string): Promise<PlaceSearch> {
+        const answer = await this.getJson<Partial<PlaceSearch>>(`/api/bus/places?${new URLSearchParams({ q: query })}`);
+        return {
+            stops: Array.isArray(answer.stops) ? answer.stops : [],
+            places: Array.isArray(answer.places) ? answer.places : [],
+            placesFirst: Boolean(answer.placesFirst),
+        };
     }
 
     /** The Echo Show map for a stop, a line or (neither) the whole city, sized in dp. */
@@ -252,7 +289,10 @@ export class WebApiClient {
             arrivals: arrivals
                 // lineId is the line number ("9"); lineName is the route ("CAPUCHINOS - ZURGUÉN"),
                 // which neither fits the widget's badge nor matches what the skill says aloud.
-                .map(a => ({ line: a.lineId || a.lineName, minutes: a.minutesRemaining }))
+                .map(a => ({
+                    line: a.lineId || a.lineName, minutes: a.minutesRemaining,
+                    minutesLow: a.minutesLow, minutesHigh: a.minutesHigh, approximate: a.approximate, status: a.status,
+                }))
                 .filter(a => a.line !== ''),
         };
     }

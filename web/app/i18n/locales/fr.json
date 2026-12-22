@@ -61,7 +61,10 @@
     "stop": "Arrêt",
     "no_results": "Aucun résultat trouvé",
     "type_to_search": "Tapez pour rechercher des arrêts ou des lignes",
-    "line": "Ligne"
+    "line": "Ligne",
+    "places": "Rues et lieux à proximité",
+    "near_place": "Arrêts les plus proches",
+    "meters_away": "à {m} m"
   },
   "settings": {
     "title": "Paramètres",

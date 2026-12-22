@@ -37,6 +37,6 @@ test('sentence caps the number of buses read out', () => {
 
 test('street closures along the route: named once, at most two', () => {
     assert.equal(closuresSentence([{ closures: [] }, {}]), '');
-    assert.equal(closuresSentence([{ closures: ['C/ Toro'] }, { closures: ['C/ Toro'] }]), 'Hay un corte de tráfico en C/ Toro: puede haber desvíos.');
+    assert.equal(closuresSentence([{ closures: ['C/ Toro'] }, { closures: ['C/ Toro'] }]), 'Hay un corte de tráfico en Calle Toro: puede haber desvíos.');
     assert.equal(closuresSentence([{ closures: ['A', 'B'] }, { closures: ['C'] }]), 'Hay cortes de tráfico en A y B y 1 más: puede haber desvíos.');
 });

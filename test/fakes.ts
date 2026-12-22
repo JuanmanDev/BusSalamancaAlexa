@@ -32,7 +32,7 @@ export function arrivals199() {
 }
 
 export const SPOKEN_199 = 'Línea 2 está llegando. Línea 4 llega en 3 minutos. Línea 1 llega en 5 a 9 minutos. Línea 13 llega en unos 12 minutos. '
-    + 'Hay un corte de tráfico en C/ Toro: puede haber desvíos.';
+    + 'Hay un corte de tráfico en Calle Toro: puede haber desvíos.';
 
 function soapAnswer(): string {
     const inSix = new Date(Date.now() + 6 * 60_000).toISOString();
@@ -50,7 +50,7 @@ export interface FakeWorld {
     webUrl: string;
     siriUrl: string;
     /** ok: normal. siri-down: the web app answers 503. broken: the web app answers 502 (container down). */
-    web: { mode: 'ok' | 'siri-down' | 'broken'; mapBroken?: boolean; address?: Record<string, string> | 'denied' | null; requests: string[]; vehicles: { id: string; line: string; x: number; y: number; estimate: boolean }[] };
+    web: { mode: 'ok' | 'siri-down' | 'broken'; mapBroken?: boolean; places?: unknown; address?: Record<string, string> | 'denied' | null; requests: string[]; vehicles: { id: string; line: string; x: number; y: number; estimate: boolean }[] };
     siri: { requests: number };
     dbPath: string;
     close(): Promise<void>;
@@ -101,6 +101,8 @@ export async function startFakes(): Promise<FakeWorld> {
                 attribution: '© OpenStreetMap',
             });
         }
+        // The street index lives in the web app; unset, the skill falls back to its own name search.
+        if (url.startsWith('/api/bus/places?')) return web.places ? json(200, web.places) : json(404, { error: 'not found' });
         if (url.startsWith('/api/alexa/vehicles?')) return json(200, { vehicles: web.vehicles });
         const m = url.match(/^\/api\/bus\/stop\/(\d+)\/arrivals$/);
         if (m) {

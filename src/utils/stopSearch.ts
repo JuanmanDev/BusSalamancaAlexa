@@ -1,4 +1,5 @@
 import type { BusStop } from '../services/WebApiClient.js';
+import { rankStopsByName } from './stopNames.js';
 
 /** Accent- and case-insensitive matching, so "zurguen" finds "ZURGUÉN". */
 export function normalise(text: string): string {
@@ -6,16 +7,16 @@ export function normalise(text: string): string {
 }
 
 /**
- * Stops whose name contains the words that were said, or whose number is that number.
- * Leading "parada de" is ignored, so "parada de la calle Gran Vía" still finds "Gran Vía".
+ * Stops on the street that was said, or the stop with that number. Abbreviations do not matter
+ * ("camino de Miranda" finds "C/mno. Miranda, 55"), nor do articles, the kind of street or a
+ * leading "parada de la calle"; a house number puts the stop nearest to it first.
  */
 export function searchStops(stops: BusStop[], query: string, limit: number): BusStop[] {
     const raw = query.trim();
-    const needle = normalise(raw).replace(/^(la |el )?(paradas? (de |del |en )?)?(calles? )?/g, '').trim();
-    if (!needle) return [];
-    return stops
-        .filter(s => normalise(s.name).includes(needle) || String(s.id) === raw)
-        .slice(0, limit);
+    if (!raw) return [];
+    const byNumber = stops.filter(s => String(s.id) === raw);
+    if (byNumber.length) return byNumber.slice(0, limit);
+    return rankStopsByName(stops, raw, limit).map(r => r.stop);
 }
 
 /** Distance in metres between two WGS84 points. */

@@ -61,7 +61,10 @@
     "stop": "Parada",
     "no_results": "No se encontraron resultados",
     "type_to_search": "Escribe para buscar paradas o líneas",
-    "line": "Línea"
+    "line": "Línea",
+    "places": "Calles y lugares cercanos",
+    "near_place": "Paradas más cercanas",
+    "meters_away": "a {m} m"
   },
   "settings": {
     "title": "Ajustes",

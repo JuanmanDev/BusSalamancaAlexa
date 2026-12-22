@@ -61,7 +61,10 @@
     "stop": "公交站",
     "no_results": "未找到相关结果",
     "type_to_search": "请键入以搜索公交站或线路",
-    "line": "线路"
+    "line": "线路",
+    "places": "附近的街道和地点",
+    "near_place": "最近的站点",
+    "meters_away": "{m} 米"
   },
   "settings": {
     "title": "设置",

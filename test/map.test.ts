@@ -52,7 +52,7 @@ describe('which screens get a map', () => {
     });
 
     test('the side panel fits the rows it promises', () => {
-        assert.equal(panelRows(480), 5);
+        assert.equal(panelRows(480), 4);
         assert.equal(panelRows(800), 6);
     });
 });
@@ -149,7 +149,10 @@ describe('refresh loop', () => {
         const directive = out.response.directives[0];
         assert.equal(directive.type, 'Alexa.Presentation.APL.ExecuteCommands');
         assert.equal(directive.token, 'BusSalamancaMap');
-        const [parallel, next] = directive.commands;
+        // The loop runs on its own sequencer, so a tap on the screen does not cancel it.
+        assert.equal(directive.commands.length, 1);
+        assert.equal(directive.commands[0].sequencer, 'mapLoop');
+        const [parallel, next] = directive.commands[0].commands;
         const cmds = parallel.commands;
         const slide = cmds.find((c: any) => c.type === 'AnimateItem' && c.componentId === 'bus0');
         assert.deepEqual(slide.value[0].from, [{ translateX: 172 }, { translateY: 128 }]);
@@ -173,7 +176,7 @@ describe('refresh loop', () => {
     test('a renewed session does not stop the loop', async () => {
         const args = await openCity();
         const out = await invoke(tick(args, true));
-        assert.equal(out.response.directives[0].commands[1].type, 'SendEvent');
+        assert.equal(out.response.directives[0].commands[0].commands[1].type, 'SendEvent');
     });
 
     test('after a restart the map is rebuilt from the tick and every bus placed afresh', async () => {
@@ -181,7 +184,7 @@ describe('refresh loop', () => {
         mapStore.drop(String(args[1]));
         world.web.vehicles = [{ id: '555', line: '9', x: 300, y: 200, estimate: false }];
         const out = await invoke(tick(args, true));
-        const cmds = out.response.directives[0].commands[0].commands;
+        const cmds = out.response.directives[0].commands[0].commands[0].commands;
         assert.ok(cmds.some((c: any) => c.componentId === 'busLabel0' && c.value === '9'));
         const hidden = cmds.filter((c: any) => /^bus\d+$/.test(c.componentId) && c.property === 'opacity' && c.value === 0);
         assert.equal(hidden.length, 23, 'every other slot hidden, nothing stale left');
@@ -199,7 +202,7 @@ describe('refresh loop', () => {
         const args = await openCity();
         mapStore.get(String(args[1]))!.ticks = MAX_TICKS - 1;
         const out = await invoke(tick(args));
-        const commands = out.response.directives[0].commands;
+        const commands = out.response.directives[0].commands[0].commands;
         assert.ok(!commands.some((c: any) => c.type === 'SendEvent'));
         assert.equal(out.response.shouldEndSession, true);
         assert.equal(mapStore.get(String(args[1])), undefined);
@@ -210,7 +213,7 @@ describe('refresh loop', () => {
         world.web.mode = 'broken';
         try {
             const out = await invoke(tick(args));
-            const [parallel, next] = out.response.directives[0].commands;
+            const [parallel, next] = out.response.directives[0].commands[0].commands;
             assert.deepEqual(parallel.commands.map((c: any) => c.type), ['Idle']);
             assert.equal(next.type, 'SendEvent');
         } finally {
@@ -246,5 +249,60 @@ describe('slot table', () => {
     test('an estimated bus is shown faded', () => {
         const { commands } = updateSlots([null], [{ id: '9', line: '3', x: 5, y: 5, estimate: true }]);
         assert.ok(commands.some((c: any) => c.property === 'opacity' && c.value === 0.55));
+    });
+});
+
+describe('touch on the Echo Show', () => {
+    const tap = (...args: string[]) => envelope({ type: 'Alexa.Presentation.APL.UserEvent', token: 'BusSalamancaMap', arguments: args }, { apl: true, viewport: SHOW_8, newSession: false });
+
+    /** Every node of an APL tree, depth first. */
+    function nodes(item: any): any[] {
+        if (!item || typeof item !== 'object') return [];
+        const children = [item.item, ...(Array.isArray(item.items) ? item.items : []), ...(Array.isArray(item.item) ? item.item : [])];
+        return [item, ...children.flatMap(nodes)];
+    }
+
+    test('the stop view shows when each bus is due, and every bus row can be tapped', async () => {
+        const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '199' }), { apl: true, viewport: SHOW_8 }));
+        const all = nodes(out.response.directives[0].document.mainTemplate.items[0]);
+        const clock = all.find(n => n.id === 'arrClock1');
+        assert.match(clock.text, /^\d{2}:\d{2}$/, 'a 24-hour clock under the minutes');
+        const row = all.find(n => n.id === 'arrTouch1');
+        assert.equal(row.type, 'TouchWrapper');
+        assert.deepEqual(row.onPress[0].arguments, ['openLine', '${line}', '199']);
+        assert.equal(row.bind[0].value, '4');
+        assert.ok(all.some(n => n.type === 'TouchWrapper' && n.onPress?.[0]?.arguments?.[0] === 'openCity'));
+        assert.ok(all.some(n => n.type === 'TouchWrapper' && n.onPress?.[0]?.arguments?.[0] === 'saveStop'));
+        // The first tick runs on the loop's own sequencer, so a tap does not cancel it.
+        assert.equal(out.response.directives[0].document.onMount[0].sequencer, 'mapLoop');
+    });
+
+    test('tapping a bus opens its line, with a way back to the stop', async () => {
+        const out = await invoke(tap('openLine', '4', '199'));
+        const directive = out.response.directives.find((d: any) => d.type === 'Alexa.Presentation.APL.RenderDocument');
+        assert.ok(directive, 'a new map screen');
+        assert.match(speechOf(out), /línea 4/);
+        const all = nodes(directive.document.mainTemplate.items[0]);
+        const back = all.find(n => n.type === 'TouchWrapper' && n.onPress?.[0]?.arguments?.[0] === 'openStop');
+        assert.deepEqual(back.onPress[0].arguments, ['openStop', '199']);
+    });
+
+    test('tapping back opens the stop again', async () => {
+        const out = await invoke(tap('openStop', '199'));
+        assert.match(speechOf(out), /^Parada 199/);
+    });
+
+    test('saving from the screen keeps the map and marks the button', async () => {
+        const out = await invoke(tap('saveStop', '41'));
+        assert.match(speechOf(out), /parada 41 está en tus favoritas/);
+        assert.equal(out.response.shouldEndSession, undefined);
+        assert.equal(out.response.directives[0].commands[0].componentId, 'saveLabel');
+    });
+
+    test('the arrivals refresh rewrites the clock and the line a row opens', async () => {
+        const { arrivalRowCommands } = await import('../src/utils/MapAPL.ts');
+        const cmds = arrivalRowCommands(2, [{ line: '13', destination: 'Zurguén', when: '5 min', clock: '14:32' }]);
+        assert.ok(cmds.some(c => c.componentId === 'arrClock0' && c.value === '14:32'));
+        assert.ok(cmds.some(c => c.componentId === 'arrTouch0' && c.property === 'line' && c.value === '13'));
     });
 });

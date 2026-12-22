@@ -4,6 +4,8 @@ import { IStorageService, WidgetDevice } from './StorageService.js';
 import { StopSnapshot } from './WebApiClient.js';
 import { sharedWebApi } from './ArrivalsService.js';
 import { createHash } from 'crypto';
+import { arrivalClock, rowTiming } from '../utils/ArrivalSpeech.js';
+import { expandStopName } from '../utils/stopNames.js';
 
 /**
  * Keeps the Echo Show widget current.
@@ -33,15 +35,41 @@ const DELIVERY_DEADLINE_MS = 2 * 60 * 1000;
 
 const MAX_DEVICES_PER_COMMAND = 20;
 const MAX_ARRIVALS_SHOWN = 4;
+/** With two stops on the widget, each gets fewer rows: the medium widget is small. */
+const MAX_ARRIVALS_PER_STOP = 2;
+/** The saved stop and the newest other favourite. */
+export const MAX_WIDGET_STOPS = 2;
 
 export type WidgetStatus = 'ok' | 'no-stop' | 'no-arrivals' | 'unavailable' | 'error';
 
+export interface WidgetArrival {
+    line: string;
+    minutes: number;
+    label: string;
+    /** Clock time it is due, "14:32" (24 h, Salamanca time). */
+    clock: string;
+}
+
+/** One stop on the widget. */
+export interface WidgetStop {
+    status: WidgetStatus;
+    stopNumber: string;
+    stopName: string;
+    arrivals: WidgetArrival[];
+    message: string;
+}
+
+/**
+ * The top-level stop fields are the first stop, as before favourites existed, so a widget package
+ * already installed keeps rendering; `stops` carries every stop for the newer document.
+ */
 export interface WidgetContent extends Record<string, unknown> {
     status: WidgetStatus;
     stopNumber: string;
     stopName: string;
-    arrivals: { line: string; minutes: number; label: string }[];
+    arrivals: WidgetArrival[];
     message: string;
+    stops: WidgetStop[];
     /** "23:41" in Salamanca time — the widget has no way to format a timestamp itself. */
     updatedLabel: string;
     updatedAt: string;
@@ -124,8 +152,9 @@ export class WidgetRefresher {
 
         this.ticking = true;
         try {
-            const devices = await this.storage.getWidgetDevices();
-            if (devices.length === 0) return;
+            const registered = await this.storage.getWidgetDevices();
+            if (registered.length === 0) return;
+            const devices = await Promise.all(registered.map(async d => ({ ...d, stops: await this.stopsFor(d) })));
 
             const stopInfo = await this.fetchDistinctStops(devices);
             await this.pushToDevices(devices, stopInfo);
@@ -136,9 +165,16 @@ export class WidgetRefresher {
         }
     }
 
+    /** The stops a device shows: the saved one first, then the newest other favourite. */
+    private async stopsFor(device: WidgetDevice): Promise<number[]> {
+        const favourites = await this.storage.getFavorites(device.userId).catch(() => [] as number[]);
+        const all = typeof device.stopNumber === 'number' ? [device.stopNumber, ...favourites] : favourites;
+        return [...new Set(all)].slice(0, MAX_WIDGET_STOPS);
+    }
+
     /** One lookup per distinct stop, however many devices are watching it. */
-    private async fetchDistinctStops(devices: WidgetDevice[]): Promise<Map<number, StopSnapshot | null>> {
-        const stops = [...new Set(devices.map(d => d.stopNumber).filter((s): s is number => typeof s === 'number'))];
+    private async fetchDistinctStops(devices: (WidgetDevice & { stops: number[] })[]): Promise<Map<number, StopSnapshot | null>> {
+        const stops = [...new Set(devices.flatMap(d => d.stops))];
         const results = new Map<number, StopSnapshot | null>();
 
         await Promise.all(stops.map(async (stop) => {
@@ -176,12 +212,12 @@ export class WidgetRefresher {
         }
     }
 
-    private async pushToDevices(devices: WidgetDevice[], stopInfo: Map<number, StopSnapshot | null>): Promise<void> {
+    private async pushToDevices(devices: (WidgetDevice & { stops: number[] })[], stopInfo: Map<number, StopSnapshot | null>): Promise<void> {
         // Devices showing identical content can travel in one command, so group by payload.
         const batches = new Map<string, { content: WidgetContent; deviceIds: string[] }>();
 
         for (const device of devices) {
-            const content = this.buildContent(device, stopInfo);
+            const content = widgetContent(device.stops, stopInfo);
             const hash = hashContent(content);
             // Skip a device whose visible content has not moved since the last push.
             if (device.lastPushHash === hash) continue;
@@ -223,71 +259,53 @@ export class WidgetRefresher {
 
         if (pushed > 0) console.log(`[widget] pushed to ${pushed} device(s)`);
     }
+}
 
-    /** Turns a stop snapshot into exactly the fields the widget document binds to. */
-    private buildContent(device: WidgetDevice, stopInfo: Map<number, StopSnapshot | null>): WidgetContent {
-        const updatedAt = new Date().toISOString();
-        const updatedLabel = madridTimeLabel();
+const NO_STOP_MESSAGE = 'Di "Alexa, dile a Bus Salamanca que guarde la parada 199" para ver tu parada aquí.';
+const UNAVAILABLE_MESSAGE = 'No se puede consultar el estado de los autobuses ahora mismo.';
 
-        if (typeof device.stopNumber !== 'number') {
-            return {
-                status: 'no-stop',
-                stopNumber: '',
-                stopName: '',
-                arrivals: [],
-                message: 'Di "Alexa, dile a Bus Salamanca que guarde la parada 199" para ver tu parada aquí.',
-                updatedLabel,
-                updatedAt,
-            };
+/** One stop's block, from its snapshot (null: every source failed). */
+export function widgetStop(stopNumber: number, snapshot: StopSnapshot | null | undefined, maxArrivals: number, now = Date.now()): WidgetStop {
+    const base = { stopNumber: String(stopNumber), stopName: '', arrivals: [] as WidgetArrival[] };
+    // null means every source failed, so Salamanca de Transportes cannot be reached. Showing
+    // "no buses due" on a screen someone glances at on their way out would be a lie.
+    // The web API also answers with an empty snapshot both when a stop is quiet and when SIRI is
+    // down; a healthy service still names the stop, so a nameless empty answer is an outage.
+    if (!snapshot || (!snapshot.arrivals.length && !snapshot.address)) {
+        return { ...base, status: 'unavailable', message: UNAVAILABLE_MESSAGE };
+    }
+    const arrivals = snapshot.arrivals.slice(0, maxArrivals).map(a => {
+        const row = { line: a.line, minutes: a.minutes };
+        if (a.status === 'doubtful' || a.status === 'lost') {
+            const { when, clock } = rowTiming({ ...a, minutesRemaining: a.minutes }, now);
+            return { ...row, label: when, clock };
         }
+        return { ...row, label: a.minutes < 2 ? '<1 min' : `${a.minutes} min`, clock: arrivalClock(a.minutes, now) };
+    });
+    return {
+        ...base,
+        status: arrivals.length ? 'ok' : 'no-arrivals',
+        stopName: expandStopName(snapshot.address),
+        arrivals,
+        message: arrivals.length ? '' : 'Sin autobuses previstos ahora mismo.',
+    };
+}
 
-        const snapshot = stopInfo.get(device.stopNumber);
-        const stopNumber = String(device.stopNumber);
-
-        // null means every source failed, so Salamanca de Transportes cannot be reached. Showing
-        // "no buses due" on a screen someone glances at on their way out would be a lie.
-        if (!snapshot) {
-            return {
-                status: 'unavailable',
-                stopNumber,
-                stopName: '',
-                arrivals: [],
-                message: 'No se puede consultar el estado de los autobuses ahora mismo.',
-                updatedLabel,
-                updatedAt,
-            };
-        }
-
-        // The web API answers with an empty snapshot both when a stop is quiet and when SIRI is
-        // down; a healthy service still names the stop, so a nameless empty answer is an outage.
-        if (!snapshot.arrivals.length && !snapshot.address) {
-            return {
-                status: 'unavailable',
-                stopNumber,
-                stopName: '',
-                arrivals: [],
-                message: 'No se puede consultar el estado de los autobuses ahora mismo.',
-                updatedLabel,
-                updatedAt,
-            };
-        }
-
-        const arrivals = snapshot.arrivals.slice(0, MAX_ARRIVALS_SHOWN).map(a => ({
-            line: a.line,
-            minutes: a.minutes,
-            label: a.minutes < 2 ? '<1 min' : `${a.minutes} min`,
-        }));
-
+/** Exactly the fields the widget document binds to, for the stops a device shows. */
+export function widgetContent(stops: number[], stopInfo: Map<number, StopSnapshot | null>, now = Date.now()): WidgetContent {
+    const updatedAt = new Date(now).toISOString();
+    const updatedLabel = madridTimeLabel();
+    if (!stops.length) {
         return {
-            status: arrivals.length ? 'ok' : 'no-arrivals',
-            stopNumber,
-            stopName: snapshot.address,
-            arrivals,
-            message: arrivals.length ? '' : 'Sin autobuses previstos ahora mismo.',
-            updatedLabel,
-            updatedAt,
+            status: 'no-stop', stopNumber: '', stopName: '', arrivals: [], message: NO_STOP_MESSAGE,
+            stops: [], updatedLabel, updatedAt,
         };
     }
+    const perStop = stops.length > 1 ? MAX_ARRIVALS_PER_STOP : MAX_ARRIVALS_SHOWN;
+    const blocks = stops.map(stop => widgetStop(stop, stopInfo.get(stop), perStop, now));
+    // The first stop also fills the old top-level fields, with its full list of arrivals.
+    const first = stops.length > 1 ? widgetStop(stops[0]!, stopInfo.get(stops[0]!), MAX_ARRIVALS_SHOWN, now) : blocks[0]!;
+    return { ...first, stops: blocks, updatedLabel, updatedAt };
 }
 
 /**

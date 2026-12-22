@@ -61,7 +61,10 @@
     "stop": "정류장",
     "no_results": "결과를 찾을 수 없습니다",
     "type_to_search": "입력하여 정류장 또는 노선 검색",
-    "line": "노선"
+    "line": "노선",
+    "places": "가까운 거리와 장소",
+    "near_place": "가장 가까운 정류장",
+    "meters_away": "{m} m"
   },
   "settings": {
     "title": "설정",

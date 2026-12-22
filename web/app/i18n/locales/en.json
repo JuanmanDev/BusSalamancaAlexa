@@ -61,7 +61,10 @@
     "stop": "Stop",
     "no_results": "No results found",
     "type_to_search": "Type to search for stops or lines",
-    "line": "Line"
+    "line": "Line",
+    "places": "Nearby streets and places",
+    "near_place": "Nearest stops",
+    "meters_away": "{m} m away"
   },
   "settings": {
     "title": "Settings",

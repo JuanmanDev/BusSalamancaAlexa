@@ -35,9 +35,12 @@ const filteredStops = computed(() => {
   // Filter by search
   const query = searchQuery.value.toLowerCase().trim()
   if (query) {
+    // Literal matches, plus the same street under another spelling ("camino" for "C/mno.").
+    const byStreet = new Set(rankStopsByName(stops, query, 50).map(r => r.stop.id))
     stops = stops.filter(s => 
       s.name.toLowerCase().includes(query) || 
-      s.id.includes(query)
+      s.id.includes(query) ||
+      byStreet.has(s.id)
     )
   }
 

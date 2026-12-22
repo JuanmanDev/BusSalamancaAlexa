@@ -5,6 +5,7 @@
     "stopName": "",
     "arrivals": [],
     "message": "Guarda tu parada diciendo: Alexa, dile a Bus Salamanca que guarde la parada 199.",
-    "updatedLabel": ""
+    "updatedLabel": "",
+    "stops": []
   }
 }

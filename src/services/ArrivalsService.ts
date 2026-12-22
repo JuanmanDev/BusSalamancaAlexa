@@ -93,6 +93,8 @@ export class ArrivalsService {
                 closures: [],
                 expectedArrivalTime: '',
                 isEstimate: false,
+                status: 'ok',
+                distanceMeters: null,
             })),
         };
     }

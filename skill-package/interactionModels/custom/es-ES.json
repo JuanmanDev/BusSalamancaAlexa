@@ -208,9 +208,123 @@
             "las paradas de la calle {street}",
             "busca las paradas de {street}",
             "qué paradas hay en la calle {street}",
+            "calle {street}",
+            "la calle {street}",
+            "en la calle {street}",
+            "paradas cerca de la calle {street}",
+            "parada más cercana a {street}",
+            "la parada más cercana a {street}",
+            "la parada más cercana a la calle {street}",
+            "qué parada está cerca de {street}",
+            "qué paradas hay cerca de {street}",
+            "estoy en la calle {street}",
+            "vivo en la calle {street}",
+            "paradas junto a {street}"
+          ]
+        },
+        {
+          "name": "SearchSquareIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "plaza {street}",
+            "la plaza {street}",
+            "en la plaza {street}",
+            "paradas de la plaza {street}",
+            "paradas en la plaza {street}",
+            "parada de la plaza {street}",
+            "busca paradas en la plaza {street}",
+            "paradas cerca de la plaza {street}",
+            "qué paradas hay en la plaza {street}",
+            "dime las paradas de la plaza {street}",
+            "la parada más cercana a la plaza {street}",
+            "estoy en la plaza {street}",
+            "vivo en la plaza {street}"
+          ]
+        },
+        {
+          "name": "SearchAvenueIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "avenida {street}",
+            "la avenida {street}",
+            "en la avenida {street}",
             "paradas de la avenida {street}",
+            "paradas en la avenida {street}",
+            "parada de la avenida {street}",
+            "busca paradas en la avenida {street}",
+            "paradas cerca de la avenida {street}",
+            "qué paradas hay en la avenida {street}",
+            "dime las paradas de la avenida {street}",
+            "la parada más cercana a la avenida {street}",
+            "estoy en la avenida {street}",
+            "vivo en la avenida {street}"
+          ]
+        },
+        {
+          "name": "SearchPaseoIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "paseo {street}",
+            "el paseo {street}",
+            "en el paseo {street}",
             "paradas del paseo {street}",
-            "paradas de la plaza {street}"
+            "paradas en el paseo {street}",
+            "parada del paseo {street}",
+            "busca paradas en el paseo {street}",
+            "paradas cerca del paseo {street}",
+            "qué paradas hay en el paseo {street}",
+            "dime las paradas del paseo {street}",
+            "la parada más cercana al paseo {street}",
+            "estoy en el paseo {street}",
+            "vivo en el paseo {street}"
+          ]
+        },
+        {
+          "name": "SearchCaminoIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "camino {street}",
+            "el camino {street}",
+            "en el camino {street}",
+            "paradas del camino {street}",
+            "paradas en el camino {street}",
+            "parada del camino {street}",
+            "busca paradas en el camino {street}",
+            "paradas cerca del camino {street}",
+            "qué paradas hay en el camino {street}",
+            "dime las paradas del camino {street}",
+            "la parada más cercana al camino {street}",
+            "estoy en el camino {street}",
+            "vivo en el camino {street}"
+          ]
+        },
+        {
+          "name": "SearchCarreteraIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "carretera {street}",
+            "la carretera {street}",
+            "en la carretera {street}",
+            "paradas de la carretera {street}",
+            "paradas en la carretera {street}",
+            "parada de la carretera {street}",
+            "busca paradas en la carretera {street}",
+            "paradas cerca de la carretera {street}",
+            "qué paradas hay en la carretera {street}",
+            "dime las paradas de la carretera {street}",
+            "la parada más cercana a la carretera {street}",
+            "estoy en la carretera {street}",
+            "vivo en la carretera {street}"
           ]
         },
         {

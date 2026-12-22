@@ -61,7 +61,10 @@
     "stop": "Fermata",
     "no_results": "Nessun risultato trovato",
     "type_to_search": "Scrivi per cercare fermate o linee",
-    "line": "Linea"
+    "line": "Linea",
+    "places": "Vie e luoghi vicini",
+    "near_place": "Fermate più vicine",
+    "meters_away": "a {m} m"
   },
   "settings": {
     "title": "Impostazioni",

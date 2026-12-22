@@ -61,7 +61,10 @@
     "stop": "Paragem",
     "no_results": "Nenhum resultado encontrado",
     "type_to_search": "Escreva para procurar paragens ou linhas",
-    "line": "Linha"
+    "line": "Linha",
+    "places": "Ruas e locais próximos",
+    "near_place": "Paragens mais próximas",
+    "meters_away": "a {m} m"
   },
   "settings": {
     "title": "Definições",

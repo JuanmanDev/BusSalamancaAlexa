@@ -2,9 +2,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { BusLine, BusStop, StopArrival, WebApiClient, decodeEntities } from '../services/WebApiClient.js';
-import { closuresSentence, whenPhrase, whenShort } from '../utils/ArrivalSpeech.js';
+import { closuresSentence, doubtSentence, whenPhrase, whenShort } from '../utils/ArrivalSpeech.js';
 import { parseStopNumber } from '../utils/StopNumberParser.js';
 import { distancePhrase, nearbyStops, searchStops } from '../utils/stopSearch.js';
+import { rankStopsByName } from '../utils/stopNames.js';
 
 /**
  * MCP server exposing Salamanca's real-time bus data.
@@ -79,8 +80,8 @@ function arrivalSummary(stopNumber: string, stopName: string, arrivals: StopArri
         return `la línea ${a.lineId}${dest} ${whenPhrase(a)}`;
     });
     const extra = arrivals.length > 3 ? ` Hay ${arrivals.length - 3} más.` : '';
-    const closures = closuresSentence(arrivals.slice(0, 3));
-    return `En ${where}, ${bits.join('; ')}.${extra}${closures ? ` ${closures}` : ''}`;
+    const warnings = [doubtSentence(arrivals.slice(0, 3)), closuresSentence(arrivals.slice(0, 3))].filter(Boolean);
+    return [`En ${where}, ${bits.join('; ')}.${extra}`, ...warnings].join(' ');
 }
 
 /**
@@ -93,22 +94,17 @@ function unavailableBecause(tool: string, error: unknown) {
     return unavailable();
 }
 
-/** Accent- and case-insensitive matching, so "zurguen" finds "ZURGUÉN". */
-function normalise(text: string): string {
-    return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
-}
-
 function formatArrivalLine(a: StopArrival): string {
     const towards = a.destination ? `, hacia ${a.destination}` : '';
-    const estimated = a.isEstimate ? ', según horario' : '';
+    // A doubtful or lost bus already says "sin confirmar".
+    const estimated = a.isEstimate && a.status === 'ok' ? ', estimado' : '';
     return `Línea ${a.lineId}${towards}: ${whenShort(a)}${estimated}.`;
 }
 
 /** Stops whose name contains what was said, for a request that named a street instead of a number. */
 function stopsNamed(stops: BusStop[], said: string): BusStop[] {
-    const needle = normalise(said).replace(/^(la |el )?(parada (de |del )?)?/, '').trim();
-    if (needle.length < 3) return [];
-    return stops.filter(s => normalise(s.name).includes(needle));
+    // Abbreviation-proof: "camino de Miranda" finds "C/mno. Miranda, 55".
+    return rankStopsByName(stops, said, 20).map(r => r.stop);
 }
 
 function notUnderstood() {
@@ -152,7 +148,8 @@ export function createMcpServer(api: WebApiClient): McpServer {
                 'Úsala cuando pregunten cuándo llega el autobús, cuánto falta, o los próximos buses '
                 + 'de una parada de Salamanca (España). Devuelve las líneas que van a pasar, el destino, '
                 + 'los minutos que faltan (un rango o "aproximado" cuando no es seguro al minuto: dilo así, '
-                + 'no un minuto exacto) y un resumen en español para decir en voz alta. El número de '
+                + 'no un minuto exacto) y un resumen en español para decir en voz alta. Si status es '
+                + '"doubtful" o "lost", no digas que está llegando: la hora no está confirmada. El número de '
                 + 'parada es el del poste; acepta dígitos o palabras ("ciento noventa y nueve"). Si no '
                 + 'hay número, llama antes a search_stops. No la uses para listar líneas ni paradas.',
             annotations: READ_ONLY_LIVE,
@@ -175,7 +172,9 @@ export function createMcpServer(api: WebApiClient): McpServer {
                     approximate: z.boolean().describe('Decirlo como aproximado ("unos 7 minutos")'),
                     closures: z.array(z.string()).describe('Calles cortadas hoy en su recorrido (datos abiertos del Ayuntamiento): puede haber desvíos'),
                     expectedArrivalTime: z.string(),
-                    isEstimate: z.boolean(),
+                    isEstimate: z.boolean().describe('Minutos estimados por esta app, no dados por la fuente oficial'),
+                    status: z.enum(['ok', 'doubtful', 'lost']).describe('doubtful: la hora oficial no cuadra con la posición del autobús; lost: la lista oficial lo ha quitado sin verlo llegar y puede no pasar. En ambos los minutos son un cálculo propio'),
+                    distanceMeters: z.number().nullable().describe('Metros aproximados a los que está el autobús; solo si status es doubtful o lost'),
                 })),
             },
         },

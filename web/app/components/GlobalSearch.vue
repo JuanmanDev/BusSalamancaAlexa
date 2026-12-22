@@ -42,14 +42,14 @@ const results = computed(() => {
   if (!rawQuery || rawQuery.length < 1) return { stops: [], lines: [] }
   
   const query = normalizeText(rawQuery)
+  const catalogue = allStops.value || []
 
-  const stops = (allStops.value || [])
-    .filter(s => {
-      const name = normalizeText(s.name)
-      const id = normalizeText(s.id)
-      return name.includes(query) || id.includes(query)
-    })
-    .slice(0, 5)
+  // A number is a stop number; words are a street, under any abbreviation
+  // ("camino de miranda" finds "C/mno. Miranda, 55"), with a literal match as the fallback.
+  const byId = catalogue.filter(s => normalizeText(s.id).includes(query))
+  const byStreet = rankStopsByName(catalogue, rawQuery, 5).map(r => r.stop)
+  const byText = catalogue.filter(s => normalizeText(s.name).includes(query))
+  const stops = [...new Map([...byId, ...byStreet, ...byText].map(s => [s.id, s])).values()].slice(0, 5)
 
   const lines = (allLines.value || [])
     .filter(l => {
@@ -62,9 +62,43 @@ const results = computed(() => {
   return { stops, lines }
 })
 
+// Streets and places (from OpenStreetMap, on the server) with their nearest stops: the last
+// options, for a street that has no stop of its own ("calle Pico de Jálama").
+interface NearStop { id: string; name: string; meters: number; lines: string[] }
+interface PlaceResult { name: string; kind: string; stops: NearStop[] }
+const places = ref<PlaceResult[]>([])
+let placesTimer: ReturnType<typeof setTimeout> | undefined
+let placesAsked = ''
+
+watch(() => props.modelValue, (value) => {
+  clearTimeout(placesTimer)
+  const q = value.trim()
+  if (q.length < 3 || /^\d+$/.test(q)) {
+    places.value = []
+    placesAsked = ''
+    return
+  }
+  placesTimer = setTimeout(async () => {
+    placesAsked = q
+    try {
+      const answer = await $fetch<{ places: PlaceResult[] }>('/api/bus/places', { query: { q } })
+      // A slower answer to an older query must not replace a newer one.
+      if (placesAsked === q) places.value = answer.places ?? []
+    } catch {
+      if (placesAsked === q) places.value = []
+    }
+  }, 250)
+})
+
 const hasResults = computed(() => 
-  results.value.stops.length > 0 || results.value.lines.length > 0
+  results.value.stops.length > 0 || results.value.lines.length > 0 || places.value.length > 0
 )
+
+function placeIcon(kind: string) {
+  if (kind === 'area') return 'i-lucide-map'
+  if (kind === 'landmark') return 'i-lucide-landmark'
+  return 'i-lucide-signpost'
+}
 
 function openSearch() {
   isOpen.value = true
@@ -75,6 +109,7 @@ watch(isOpen, (open) => {
 })
 
 function closeSearch() {
+  places.value = []
   isOpen.value = false
   emit('update:modelValue', '')
   emit('close')
@@ -202,6 +237,41 @@ onMounted(() => {
                       <p class="text-xs text-gray-500">{{ $t('search_modal.stop') }} {{ stop.id }}</p>
                     </div>
                   </button>
+                </div>
+
+                <!-- Streets and places: last, with the stops nearest to each -->
+                <div v-if="places.length > 0" class="p-2">
+                  <p class="px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">
+                    {{ $t('search_modal.places') }}
+                  </p>
+                  <div
+                    v-for="place in places"
+                    :key="`place-${place.name}-${place.stops[0]?.id}`"
+                    class="px-3 py-2"
+                  >
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-10 bg-amber-50 dark:bg-amber-900/30 rounded-lg flex items-center justify-center shrink-0">
+                        <UIcon :name="placeIcon(place.kind)" class="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ place.name }}</p>
+                        <p class="text-xs text-gray-500">{{ $t('search_modal.near_place') }}</p>
+                      </div>
+                    </div>
+                    <div class="mt-1 ml-[3.25rem] flex flex-col">
+                      <button
+                        v-for="near in place.stops"
+                        :key="`place-${place.name}-stop-${near.id}`"
+                        class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-left"
+                        v-track-click="{ id: 'search_result_place_stop', data: { stopId: near.id, query: modelValue, place: place.name, meters: near.meters } }"
+                        @click="goToStop(near)"
+                      >
+                        <UIcon name="i-lucide-map-pin" class="w-4 h-4 text-gray-400 shrink-0" />
+                        <span class="flex-1 min-w-0 text-sm text-gray-800 dark:text-gray-200 truncate">{{ near.name }}</span>
+                        <span class="text-xs text-gray-500 shrink-0">{{ $t('search_modal.stop') }} {{ near.id }} · {{ $t('search_modal.meters_away', { m: near.meters }) }}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </template>
 

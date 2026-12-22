@@ -66,9 +66,23 @@ export type Slot = [string, string, number, number, 0 | 1] | null;
 export interface ArrivalRow {
     line: string;
     destination: string;
-    /** As the voice says it: "7 min", "≈7 min", "5–9 min", "llegando". */
+    /** As the voice says it: "7 min", "unos 7 min", "5 a 9 min", "llegando". */
     when: string;
+    /** Clock time it is due, "14:32" (24 h, Salamanca time). */
+    clock?: string;
 }
+
+/** UserEvent arguments[0] of a tap on the screen; see the skill's TouchHandler. */
+export const TOUCH_OPEN_STOP = 'openStop';
+export const TOUCH_OPEN_LINE = 'openLine';
+export const TOUCH_OPEN_CITY = 'openCity';
+export const TOUCH_SAVE_STOP = 'saveStop';
+
+/**
+ * The refresh loop runs on its own sequencer: a tap runs its commands on the main one, which
+ * would otherwise cancel the pending glide and the next tick, and the buses would freeze.
+ */
+const LOOP_SEQUENCER = 'mapLoop';
 
 /** What the skill keeps between ticks. */
 export interface MapSession {
@@ -194,7 +208,8 @@ export function fullMapSize(screen: Screen): { width: number; height: number } {
 
 /** Rows of arrivals that fit in the side panel. */
 export function panelRows(height: number): number {
-    return Math.max(2, Math.min(6, Math.floor((height - 190) / 58)));
+    // Header 190 dp, the two buttons 50 dp, then rows of 58 dp.
+    return Math.max(2, Math.min(6, Math.floor((height - 240) / 58)));
 }
 
 function translate(x: number, y: number) {
@@ -324,6 +339,8 @@ export function arrivalRowCommands(rows: number, arrivals: ArrivalRow[]): any[] 
             { type: 'SetValue', componentId: `arrPill${i}`, property: 'background', value: lineColor(a.line) },
             { type: 'SetValue', componentId: `arrDest${i}`, property: 'text', value: a.destination },
             { type: 'SetValue', componentId: `arrWhen${i}`, property: 'text', value: a.when },
+            { type: 'SetValue', componentId: `arrClock${i}`, property: 'text', value: a.clock ?? '' },
+            { type: 'SetValue', componentId: `arrTouch${i}`, property: 'line', value: a.line },
             { type: 'SetValue', componentId: `arrRow${i}`, property: 'opacity', value: 1 },
         );
     }
@@ -349,12 +366,33 @@ export function tickDirective(commands: any[], keepGoing: boolean, map: MapSessi
     const batch: any[] = [{ type: 'Parallel', commands: [...commands, { type: 'Idle', delay: TICK_MS }] }];
     if (keepGoing) batch.push({ type: 'SendEvent', arguments: [MAP_TICK, map.gen, tickConfig(map)] });
     else batch.push({ type: 'SetValue', componentId: 'liveLabel', property: 'text', value: 'Pausado · di "Alexa, muestra el mapa"' });
-    return { type: 'Alexa.Presentation.APL.ExecuteCommands', token: MAP_TOKEN, commands: batch };
+    return {
+        type: 'Alexa.Presentation.APL.ExecuteCommands',
+        token: MAP_TOKEN,
+        commands: [{ type: 'Sequential', sequencer: LOOP_SEQUENCER, commands: batch }],
+    };
 }
 
 // ---------------------------------------------------------------------------------------------
 // Documents
 // ---------------------------------------------------------------------------------------------
+
+/** A rounded button that sends a UserEvent; the skill answers it like the matching voice request. */
+export function touchButton(label: string, args: string[], opts: { background?: string; labelId?: string } = {}) {
+    return {
+        type: 'TouchWrapper',
+        onPress: [{ type: 'SendEvent', arguments: args }],
+        item: {
+            type: 'Frame',
+            background: opts.background ?? 'rgba(255,255,255,0.12)',
+            borderRadius: 18,
+            item: {
+                type: 'Text', ...(opts.labelId ? { id: opts.labelId } : {}), text: label, fontSize: 15, fontWeight: '700', color: '#FFFFFF', maxLines: 1,
+                paddingLeft: 14, paddingRight: 14, paddingTop: 8, paddingBottom: 8,
+            },
+        },
+    };
+}
 
 function busTemplate() {
     return {
@@ -469,7 +507,7 @@ function baseDocument(body: any, map: MapSession) {
             },
         },
         // First tick. Later ones are chained by the skill's answers (see tickDirective).
-        onMount: [{ type: 'SendEvent', arguments: [MAP_TICK, map.gen, tickConfig(map)], delay: TICK_MS }],
+        onMount: [{ type: 'SendEvent', sequencer: LOOP_SEQUENCER, arguments: [MAP_TICK, map.gen, tickConfig(map)], delay: TICK_MS }],
         // Not "payload": a lone parameter with that name receives the whole datasources object, so
         // ${payload.map.slots} came out empty and no bus was drawn.
         mainTemplate: { parameters: ['mapData'], items: [body] },
@@ -492,34 +530,64 @@ export function stopMapDirective(opts: {
     opts.map.rows = rows;
     const rowItems = Array.from({ length: rows }, (_, i) => {
         const a = opts.arrivals[i];
+        // Tapping a bus opens its line's map. The line is a bound value so the refresh can change it.
         return {
-            type: 'Container',
-            id: `arrRow${i}`,
-            direction: 'row',
-            alignItems: 'center',
-            height: 58,
+            type: 'TouchWrapper',
+            id: `arrTouch${i}`,
             width: '100%',
-            opacity: a ? 1 : 0,
-            items: [
-                {
-                    type: 'Frame', id: `arrPill${i}`, width: 54, height: 34, borderRadius: 17,
-                    background: lineColor(a?.line ?? ''),
-                    item: {
-                        type: 'Text', id: `arrLine${i}`, text: a?.line ?? '', width: '100%', height: '100%',
-                        textAlign: 'center', textAlignVertical: 'center', fontSize: 18, fontWeight: '700', color: '#FFFFFF',
+            bind: [{ name: 'line', value: a?.line ?? '' }],
+            onPress: [{ type: 'SendEvent', arguments: [TOUCH_OPEN_LINE, '${line}', String(opts.stopNumber)] }],
+            item: {
+                type: 'Container',
+                id: `arrRow${i}`,
+                direction: 'row',
+                alignItems: 'center',
+                height: 58,
+                width: '100%',
+                opacity: a ? 1 : 0,
+                items: [
+                    {
+                        type: 'Frame', id: `arrPill${i}`, width: 54, height: 34, borderRadius: 17,
+                        background: lineColor(a?.line ?? ''),
+                        item: {
+                            type: 'Text', id: `arrLine${i}`, text: a?.line ?? '', width: '100%', height: '100%',
+                            textAlign: 'center', textAlignVertical: 'center', fontSize: 18, fontWeight: '700', color: '#FFFFFF',
+                        },
                     },
-                },
-                {
-                    type: 'Text', id: `arrDest${i}`, text: a?.destination ?? '', grow: 1, shrink: 1,
-                    paddingLeft: 12, paddingRight: 8, fontSize: 16, color: '#D1D5DB', maxLines: 1,
-                },
-                {
-                    type: 'Text', id: `arrWhen${i}`, text: a?.when ?? '', fontSize: 22, fontWeight: '700',
-                    color: '#FFFFFF', textAlign: 'right', maxLines: 1,
-                },
-            ],
+                    {
+                        type: 'Text', id: `arrDest${i}`, text: a?.destination ?? '', grow: 1, shrink: 1,
+                        paddingLeft: 12, paddingRight: 8, fontSize: 16, color: '#D1D5DB', maxLines: 1,
+                    },
+                    {
+                        type: 'Container',
+                        alignItems: 'end',
+                        items: [
+                            {
+                                type: 'Text', id: `arrWhen${i}`, text: a?.when ?? '', fontSize: 22, fontWeight: '700',
+                                color: '#FFFFFF', textAlign: 'right', maxLines: 1,
+                            },
+                            {
+                                type: 'Text', id: `arrClock${i}`, text: a?.clock ?? '', fontSize: 13,
+                                color: '#9CA3AF', textAlign: 'right', maxLines: 1,
+                            },
+                        ],
+                    },
+                ],
+            },
         };
     });
+
+    const buttons = {
+        type: 'Container',
+        direction: 'row',
+        paddingTop: 8,
+        paddingBottom: 6,
+        items: [
+            touchButton('Mapa de la red', [TOUCH_OPEN_CITY, String(opts.stopNumber)]),
+            { type: 'Container', width: 10 },
+            touchButton('★ Guardar parada', [TOUCH_SAVE_STOP, String(opts.stopNumber)], { labelId: 'saveLabel' }),
+        ],
+    };
 
     // Backgrounds go on Frames: a Container has no background in APL (the authoring tool shows
     // one as empty), so a coloured Container would come out black.
@@ -541,7 +609,8 @@ export function stopMapDirective(opts: {
                 opacity: opts.arrivals.length ? 0 : 1, position: 'absolute', top: 140, left: 22,
             },
             { type: 'Container', grow: 1 },
-            { type: 'Text', id: 'liveLabel', text: '● En directo', fontSize: 14, color: '#22C55E', maxLines: 1 },
+            buttons,
+            { type: 'Text', id: 'liveLabel', text: '● En directo · toca un autobús para ver su línea', fontSize: 13, color: '#22C55E', maxLines: 1 },
         ],
     };
     const panel = { type: 'Frame', width: panelWidth, height, background: '#0B1220', item: panelContent };
@@ -580,8 +649,11 @@ export function fullMapDirective(opts: {
     imageUrl: string;
     attribution: string;
     map: MapSession;
+    /** Buttons under the card: back to a stop, the whole network. */
+    actions?: { label: string; args: string[] }[];
 }) {
     const { width, height } = fullMapSize(opts.screen);
+    const actions = (opts.actions ?? []).map(a => touchButton(a.label, a.args));
     const card = {
         type: 'Frame',
         position: 'absolute',
@@ -597,6 +669,10 @@ export function fullMapDirective(opts: {
                 { type: 'Text', text: opts.subtitle, fontSize: 15, color: '#9CA3AF', maxLines: 1, paddingTop: 2 },
                 { type: 'Text', id: 'busCount', text: countText(opts.count), fontSize: 15, color: '#FFFFFF', paddingTop: 6, maxLines: 1 },
                 { type: 'Text', id: 'liveLabel', text: '● En directo', fontSize: 13, color: '#22C55E', paddingTop: 2, maxLines: 1 },
+                ...(actions.length ? [{
+                    type: 'Container', direction: 'row', paddingTop: 10,
+                    items: actions.flatMap((a, i) => i ? [{ type: 'Container', width: 8 }, a] : [a]),
+                }] : []),
             ],
         },
     };

@@ -1,6 +1,7 @@
 import { Directive, Response, ui } from 'ask-sdk-model';
 import { HandlerInput } from 'ask-sdk-core';
 import * as Alexa from 'ask-sdk-core';
+import { TOUCH_OPEN_STOP } from './MapAPL.js';
 
 const IS_DEV = process.env.IS_DEV || '';
 const APL_TOKEN_CARD = "BusSalamancaToken";
@@ -8,8 +9,17 @@ const APL_TOKEN_CARD = "BusSalamancaToken";
 interface BusLineInfo {
     line: number | string;
     minutesRemaining: number;
-    /** What to show, as the voice says it ("7 min", "≈7 min", "5–9 min", "llegando"). */
+    /** What to show, as the voice says it ("7 min", "unos 7 min", "5 a 9 min", "llegando"). */
     when?: string;
+    /** Clock time it is due, "14:32". */
+    clock?: string;
+}
+
+/** A stop offered on screen; tapping it opens its arrivals, as saying its number would. */
+export interface StopChoice {
+    id: string;
+    label: string;
+    detail?: string;
 }
 
 export const APLUtils = {
@@ -121,7 +131,8 @@ export const APLUtils = {
                                                     },
                                                     {
                                                         "type": "Text",
-                                                        "text": l.when ?? ((l.minutesRemaining < 1) ? "llegando" : `en ${l.minutesRemaining} minutos`),
+                                                        "text": (l.when ?? ((l.minutesRemaining < 1) ? "llegando" : `en ${l.minutesRemaining} minutos`))
+                                                            + (l.clock ? ` · ${l.clock}` : ''),
                                                         "alignSelf": "center",
                                                         "width": "55%",
                                                         "style": "customStatDescriptionStyle"
@@ -227,6 +238,92 @@ export const APLUtils = {
         };
     },
 
+    /** Title, a short line of text, and the stops as big rows to tap. */
+    buildChoicesDocument(title: string, subtitle: string | undefined, intro: string, choices: StopChoice[], hint: string) {
+        return {
+            "type": "APL",
+            "version": "2024.3",
+            "theme": "dark",
+            "import": [{ "name": "alexa-layouts", "version": "1.7.0" }],
+            "mainTemplate": {
+                "parameters": ["payload"],
+                "item": [{
+                    "type": "Container",
+                    "height": "100%",
+                    "width": "100%",
+                    "items": [
+                        {
+                            "type": "AlexaBackground",
+                            "backgroundImageSource": "https://bussalamanca.s3.eu-west-1.amazonaws.com/publicimages/BusSalamancaBackground.png",
+                            "backgroundBlur": false
+                        },
+                        {
+                            "type": "AlexaHeader",
+                            "headerTitle": IS_DEV + title,
+                            "headerSubtitle": subtitle,
+                            "headerAttributionImage": "https://m.media-amazon.com/images/I/41E21ldSofL.png",
+                            "when": "${@viewportProfile != @hubRoundSmall}"
+                        },
+                        {
+                            "type": "Text",
+                            "text": intro,
+                            "fontSize": "20dp",
+                            "maxLines": 3,
+                            "paddingLeft": "32dp",
+                            "paddingRight": "32dp",
+                            "paddingBottom": "8dp"
+                        },
+                        {
+                            "type": "Sequence",
+                            "grow": 1,
+                            "shrink": 1,
+                            "width": "100%",
+                            "paddingLeft": "32dp",
+                            "paddingRight": "32dp",
+                            "items": choices.map(c => ({
+                                "type": "TouchWrapper",
+                                "onPress": [{ "type": "SendEvent", "arguments": [TOUCH_OPEN_STOP, c.id] }],
+                                "item": {
+                                    "type": "Frame",
+                                    "background": "rgba(255,255,255,0.10)",
+                                    "borderRadius": "14dp",
+                                    "item": {
+                                        "type": "Container",
+                                        "direction": "row",
+                                        "alignItems": "center",
+                                        "paddingLeft": "16dp",
+                                        "paddingRight": "16dp",
+                                        "paddingTop": "10dp",
+                                        "paddingBottom": "10dp",
+                                        "items": [
+                                            {
+                                                "type": "Text", "text": c.id, "width": "76dp", "fontSize": "28dp",
+                                                "fontWeight": "700", "color": "#FFFFFF"
+                                            },
+                                            {
+                                                "type": "Container", "grow": 1, "shrink": 1,
+                                                "items": [
+                                                    { "type": "Text", "text": c.label, "fontSize": "22dp", "color": "#FFFFFF", "maxLines": 1 },
+                                                    ...(c.detail ? [{ "type": "Text", "text": c.detail, "fontSize": "16dp", "color": "#9CA3AF", "maxLines": 1 }] : [])
+                                                ]
+                                            },
+                                            { "type": "Text", "text": "›", "fontSize": "34dp", "color": "#9CA3AF" }
+                                        ]
+                                    }
+                                }
+                            })).flatMap((row, i) => i ? [{ "type": "Container", "height": "10dp" }, row] : [row])
+                        },
+                        {
+                            "type": "AlexaFooter",
+                            "hintText": hint,
+                            "when": "${@viewportProfile != @hubRoundSmall}"
+                        }
+                    ]
+                }]
+            }
+        };
+    },
+
     /**
      * Builds a text response: speech + StandardCard (+ APL document when the device supports it).
      * - reprompt   → keeps the session open and asks again if the user stays silent.
@@ -234,11 +331,17 @@ export const APLUtils = {
      * Alexa+ is strict about sessions left half-open, so we always make the intent explicit.
      */
     cardForText(handlerInput: HandlerInput, {
-        title, subtitle, mainText, hint, reprompt, endSession
+        title, subtitle, mainText, hint, reprompt, endSession, choices, screenText
     }: {
-        title: string, subtitle?: string, mainText: string, hint: string, reprompt?: string, endSession?: boolean
+        title: string, subtitle?: string, mainText: string, hint: string, reprompt?: string, endSession?: boolean,
+        /** Stops to tap, on a screen; the speech still lists them for everyone else. */
+        choices?: StopChoice[],
+        /** Shorter text above the choices; the speech already names every stop. */
+        screenText?: string,
     }): Response {
-        const cardDocument = this.buildCardTextDocument(title, subtitle, mainText, hint);
+        const cardDocument = choices?.length
+            ? this.buildChoicesDocument(title, subtitle, screenText ?? mainText, choices, hint)
+            : this.buildCardTextDocument(title, subtitle, mainText, hint);
 
         if (Alexa.getSupportedInterfaces(handlerInput.requestEnvelope)['Alexa.Presentation.APL']) {
             handlerInput.responseBuilder.addDirective({

@@ -8,7 +8,7 @@ import { createSkill } from './skill.js';
 import type { IStorageService } from './services/StorageService.js';
 import { SERVICE_UNAVAILABLE } from './services/BusService.js';
 import { arrivalsService, sharedWebApi } from './services/ArrivalsService.js';
-import { arrivalsSentence, closuresSentence, whenShort } from './utils/ArrivalSpeech.js';
+import { arrivalsSentence, closuresSentence, doubtSentence, whenShort } from './utils/ArrivalSpeech.js';
 import { createMcpServer } from './mcp/server.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import path from 'path';
@@ -129,7 +129,7 @@ export function createApp(storageService: IStorageService) {
             }
             // Same arrivals and wording as the web, the skill and the MCP server (one arrival model).
             res.json({
-                linesText: [arrivalsSentence(report.arrivals), closuresSentence(report.arrivals.slice(0, 4))].filter(Boolean).join(' '),
+                linesText: [arrivalsSentence(report.arrivals), doubtSentence(report.arrivals.slice(0, 4)), closuresSentence(report.arrivals.slice(0, 4))].filter(Boolean).join(' '),
                 stopData: { address: report.stopName, number: stopNumber.toString() },
                 arrivalData: report.arrivals.map(a => ({
                     line: a.lineId,
@@ -139,6 +139,8 @@ export function createApp(storageService: IStorageService) {
                     minutesHigh: a.minutesHigh,
                     approximate: a.approximate,
                     closures: a.closures,
+                    status: a.status,
+                    distanceMeters: a.distanceMeters,
                     when: whenShort(a),
                 })),
                 source: report.source,

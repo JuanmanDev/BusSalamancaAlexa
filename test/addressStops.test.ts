@@ -16,6 +16,7 @@ const CATALOGUE = [
     { id: '103', name: 'Pº. Canalejas, 12', lines: ['3'] },
     { id: '199', name: 'C/mno. Miranda, 55', lines: ['9'] },
     { id: '1', name: 'Pº. Los Madroños, s/n', lines: ['7'] },
+    { id: '133', name: 'C/ Mayor de Chamberí, 46', lines: ['5'] },
 ];
 
 describe('matching an address to stop names', () => {
@@ -39,6 +40,16 @@ describe('matching an address to stop names', () => {
         assert.deepEqual(found.map(f => f.stop.id), ['222', '223']);
         assert.deepEqual(stopsOnStreet(CATALOGUE as any, 'Paseo de Canalejas 30', 3).map(f => f.stop.id), ['103']);
         assert.deepEqual(stopsOnStreet(CATALOGUE as any, 'Avenida de los Maristas 7', 3).map(f => f.stop.id), ['100']);
+    });
+
+    test('OpenStreetMap and the catalogue name the same camino differently', () => {
+        // The Alexa app writes the address as OpenStreetMap does; the catalogue says "C/mno.".
+        assert.deepEqual(stopsOnStreet(CATALOGUE as any, 'Calle Camino de Miranda 55', 3).map(f => f.stop.id), ['199']);
+        assert.deepEqual(stopsOnStreet(CATALOGUE as any, 'Camino de Miranda, 50', 3).map(f => f.stop.id), ['199']);
+    });
+
+    test('a street is not another street that starts the same', () => {
+        assert.deepEqual(stopsOnStreet(CATALOGUE as any, 'Calle Mayor 5', 3), []);
     });
 
     test('no match for a street without stops, nor for a too-short name', () => {

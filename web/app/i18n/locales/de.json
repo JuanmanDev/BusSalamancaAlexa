@@ -61,7 +61,10 @@
     "stop": "Haltestelle",
     "no_results": "Keine Ergebnisse gefunden",
     "type_to_search": "Tippen, um nach Haltestellen oder Linien zu suchen",
-    "line": "Linie"
+    "line": "Linie",
+    "places": "Straßen und Orte in der Nähe",
+    "near_place": "Nächste Haltestellen",
+    "meters_away": "{m} m entfernt"
   },
   "settings": {
     "title": "Einstellungen",

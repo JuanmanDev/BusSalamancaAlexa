@@ -1,0 +1,58 @@
+/**
+ * The Echo Show widget: the saved stop and another favourite, each bus with its minutes and the
+ * clock time it is due.
+ */
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { widgetContent } from '../src/services/WidgetRefresher.ts';
+
+// 14:00 in Salamanca (winter, UTC+1).
+const NOW = Date.parse('2026-12-22T13:00:00Z');
+
+const snapshots = new Map([
+    [199, { address: 'C/mno. Miranda, 55', arrivals: [{ line: '9', minutes: 3 }, { line: '14', minutes: 12 }, { line: '92', minutes: 20 }] }],
+    [41, { address: 'Avda. Mirat, 43', arrivals: [] }],
+    [7, null],
+]);
+
+describe('widget content', () => {
+    test('one stop: up to four buses, each with the time it is due', () => {
+        const c = widgetContent([199], snapshots, NOW);
+        assert.equal(c.status, 'ok');
+        assert.equal(c.stopName, 'Camino Miranda, 55');
+        assert.deepEqual(c.arrivals.map(a => [a.line, a.label, a.clock]), [['9', '3 min', '14:03'], ['14', '12 min', '14:12'], ['92', '20 min', '14:20']]);
+        assert.equal(c.stops.length, 1);
+    });
+
+    test('two favourites: two buses each, and the old fields still describe the first stop', () => {
+        const c = widgetContent([199, 41], snapshots, NOW);
+        assert.equal(c.stopNumber, '199');
+        assert.equal(c.arrivals.length, 3, 'an installed older widget keeps its full list');
+        assert.deepEqual(c.stops.map(s => [s.stopNumber, s.status, s.arrivals.length]), [['199', 'ok', 2], ['41', 'no-arrivals', 0]]);
+        assert.equal(c.stops[1]!.stopName, 'Avenida Mirat, 43');
+    });
+
+    test('an unreachable service is not shown as "no buses"', () => {
+        const c = widgetContent([7], snapshots, NOW);
+        assert.equal(c.status, 'unavailable');
+    });
+
+    test('no stop saved asks for one', () => {
+        const c = widgetContent([], snapshots, NOW);
+        assert.equal(c.status, 'no-stop');
+        assert.deepEqual(c.stops, []);
+    });
+
+    test('the widget document switches views with display, never with when or data', () => {
+        const raw = readFileSync(new URL('../skill-package/dataStorePackages/BusSalamancaWidget/documents/document.json', import.meta.url), 'utf8');
+        const doc = JSON.parse(raw);
+        const [single, multi] = doc.mainTemplate.items[0].item.items;
+        assert.match(single.display, /w\.stops\.length > 1 \? 'none'/);
+        assert.match(multi.display, /w\.stops\.length > 1 \? 'normal'/);
+        // `when` and `data` are evaluated once, when the widget is first drawn with the defaults.
+        assert.doesNotMatch(raw, /"when":/);
+        assert.doesNotMatch(raw, /"data":/);
+        assert.match(raw, /w\.stops\[1\]\.arrivals\[1\]\.clock/);
+    });
+});

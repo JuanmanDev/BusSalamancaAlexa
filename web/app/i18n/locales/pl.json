@@ -61,7 +61,10 @@
     "stop": "Przystanek",
     "no_results": "Brak wyników",
     "type_to_search": "Zacznij pisać, aby wyszukać",
-    "line": "Linia"
+    "line": "Linia",
+    "places": "Pobliskie ulice i miejsca",
+    "near_place": "Najbliższe przystanki",
+    "meters_away": "{m} m stąd"
   },
   "settings": {
     "title": "Ustawienia",

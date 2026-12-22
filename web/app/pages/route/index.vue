@@ -281,9 +281,10 @@ const performSearch = useDebounceFn(async (query: string) => {
     const q = query.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 
     // 1. Local Stops Search (Fuzzy-ish)
+    const byStreet = new Set(rankStopsByName(allStops.value, query, 20).map(r => r.stop.id))
     const stopMatches = allStops.value.filter(s => {
         const name = s.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-        return (name.includes(q) || s.id.includes(q)) && (s.latitude !== undefined && s.longitude !== undefined)
+        return (name.includes(q) || s.id.includes(q) || byStreet.has(s.id)) && (s.latitude !== undefined && s.longitude !== undefined)
     }).slice(0, 5)
 
     stopMatches.forEach(stop => {

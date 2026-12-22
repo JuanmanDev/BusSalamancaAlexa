@@ -61,7 +61,10 @@
     "stop": "バス停",
     "no_results": "結果が見つかりません",
     "type_to_search": "入力してバス停や路線を検索",
-    "line": "路線"
+    "line": "路線",
+    "places": "近くの通りと場所",
+    "near_place": "最寄りの停留所",
+    "meters_away": "{m} m"
   },
   "settings": {
     "title": "設定",

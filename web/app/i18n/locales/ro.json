@@ -61,7 +61,10 @@
     "stop": "Stație",
     "no_results": "Nu au fost găsite rezultate",
     "type_to_search": "Tastați pentru a căuta stații sau linii",
-    "line": "Linia"
+    "line": "Linia",
+    "places": "Străzi și locuri din apropiere",
+    "near_place": "Cele mai apropiate stații",
+    "meters_away": "la {m} m"
   },
   "settings": {
     "title": "Setări",

@@ -61,7 +61,10 @@
     "stop": "Halte",
     "no_results": "Geen resultaten gevonden",
     "type_to_search": "Typ om haltes of lijnen te zoeken",
-    "line": "Lijn"
+    "line": "Lijn",
+    "places": "Straten en plekken in de buurt",
+    "near_place": "Dichtstbijzijnde haltes",
+    "meters_away": "op {m} m"
   },
   "settings": {
     "title": "Instellingen",

@@ -110,7 +110,7 @@ describe('classic flow: "abre Bus Salamanca"', () => {
     test('save a stop, then launch reads it', async () => {
         const saved = await invoke(envelope(intent('AddStopIntent', { stopNumber: '199' }), { userId }));
         assertWellFormed(saved);
-        assert.match(speechOf(saved), /He guardado la parada 199 \(Plaza Mayor\)/);
+        assert.match(speechOf(saved), /He guardado la parada 199, Plaza Mayor\./);
 
         const launch = await invoke(envelope({ type: 'LaunchRequest' }, { userId }));
         assertWellFormed(launch);
@@ -277,6 +277,65 @@ describe('favourites, nearby stops and a street', () => {
         const out = await invoke(envelope(intent('SearchStreetIntent', { street: 'calle que no existe' })));
         assert.match(speechOf(out), /No encuentro paradas/);
         assert.equal(out.response.shouldEndSession, false);
+    });
+
+    test('a street with no stop names the nearest ones, never opening one by itself', async () => {
+        world.web.places = {
+            stops: [],
+            places: [{ name: 'Calle del Pico de Jálama', kind: 'street', score: 30, stops: [
+                { id: '199', name: 'C/mno. Miranda, 55', meters: 3, lines: ['9'] },
+                { id: '193', name: 'Pº. Los Madroños, s/n', meters: 161, lines: ['7'] },
+            ] }],
+            placesFirst: true,
+        };
+        try {
+            const out = await invoke(envelope(intent('SearchStreetIntent', { street: 'la calle pico jalama' }), { apl: true }));
+            assertWellFormed(out);
+            const said = speechOf(out);
+            assert.match(said, /Las paradas más cercanas a Calle del Pico de Jálama son/);
+            assert.match(said, /la 199, Camino Miranda, 55, a 10 metros/);
+            assert.match(said, /la 193, Paseo Los Madroños, sin número, a 160 metros/);
+            assert.equal(out.response.shouldEndSession, false);
+            const doc = out.response.directives[0].document;
+            assert.match(JSON.stringify(doc), /"arguments":\["openStop","199"\]/, 'the stops can be tapped');
+        } finally {
+            world.web.places = undefined;
+        }
+    });
+
+    test('a square said as "la plaza {street}" keeps its kind, and a tie offers each place', async () => {
+        world.web.places = {
+            stops: [],
+            places: [
+                { name: 'Calle Mayor', kind: 'street', score: 30, stops: [{ id: '143', name: 'C/ Río Mondego, fren. 61', meters: 39, lines: ['1'] }] },
+                { name: 'Plaza Mayor', kind: 'street', score: 30, stops: [{ id: '266', name: 'Pza. San Julían, 6', meters: 214, lines: ['2'] }] },
+            ],
+            placesFirst: true,
+        };
+        try {
+            const tie = speechOf(await invoke(envelope(intent('SearchStreetIntent', { street: 'mayor' }))));
+            assert.match(tie, /Hay varios sitios que se llaman "mayor": cerca de Calle Mayor, la 143, .* y cerca de Plaza Mayor, la 266/);
+            await invoke(envelope(intent('SearchSquareIntent', { street: 'mayor' })));
+            assert.ok(world.web.requests.some(u => u === '/api/bus/places?q=plaza+mayor'), 'the square intent searches "plaza mayor"');
+        } finally {
+            world.web.places = undefined;
+        }
+    });
+
+    test('"la parada más cercana a mí" is the nearby search', async () => {
+        const out = await invoke(envelope(intent('SearchStreetIntent', { street: 'mí' }), { geo: { lat: 40.9651, lng: -5.6641 } }));
+        assert.match(speechOf(out), /Las paradas más cercanas son la 199/);
+    });
+
+    test('abbreviations in the catalogue are read out in full', async () => {
+        world.web.places = { stops: [{ id: '199', name: 'C/mno. Miranda, 55', lines: ['9'], score: 30 }, { id: '200', name: 'C/mno. Miranda, 5', lines: ['9'], score: 30 }], places: [], placesFirst: false };
+        try {
+            const out = await invoke(envelope(intent('SearchStreetIntent', { street: 'camino de miranda' })));
+            assert.match(speechOf(out), /la 199, Camino Miranda, 55 y la 200, Camino Miranda, 5/);
+            assert.doesNotMatch(speechOf(out), /C\/mno/);
+        } finally {
+            world.web.places = undefined;
+        }
     });
 
     test('help offers favourites, nearby stops and a street', async () => {

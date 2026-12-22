@@ -23,6 +23,17 @@ the closures it is applying today.
 npm test        # node --test: map camera, arrival model, calendar, street closures
 ```
 
+## Street search
+
+`/api/bus/places?q=…` finds the stops on a street and, for a street with no stop of its own
+("calle Pico de Jálama"), the stops nearest to it. It reads `server/assets/places.json`, a copy of
+Salamanca's named streets, squares, neighbourhoods and a few landmarks from OpenStreetMap
+(© OpenStreetMap contributors, ODbL), so nothing is looked up on a third party at run time.
+Regenerate it when the city changes: `node scripts/build-places.mjs`.
+
+Abbreviations ("C/mno.", "Avda.", "Pº.") are handled by `shared/utils/stopNames.ts`, which the Alexa
+skill keeps an identical copy of in `src/utils/stopNames.ts` (a test fails if they drift).
+
 ## Setup
 
 Make sure to install dependencies:
