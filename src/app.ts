@@ -100,11 +100,17 @@ export function createApp(storageService: IStorageService) {
 
     app.use(express.json());
 
-    // Serve the OpenAPI schema for Alexa+ / agent discovery
-    const openapiPath = [path.join(__dirname, '../openapi.yaml'), path.join(process.cwd(), 'openapi.yaml')].find(p => fs.existsSync(p));
+    // Serve the OpenAPI schema for Alexa+ / agent discovery.
+    // Check both ../openapi.yaml (src/ or dist/) and ./openapi.yaml (embedded $bunfs root / cwd).
+    const openapiPath = [
+        path.join(__dirname, '../openapi.yaml'),
+        path.join(__dirname, 'openapi.yaml'),
+        path.join(process.cwd(), 'openapi.yaml'),
+    ].find(p => fs.existsSync(p));
+    const openapiContent = openapiPath ? fs.readFileSync(openapiPath, 'utf8') : undefined;
     app.get('/openapi.yaml', (_req, res) => {
-        if (!openapiPath) return res.status(404).send('openapi.yaml not found');
-        res.type('application/yaml').sendFile(openapiPath);
+        if (openapiContent === undefined) return res.status(404).send('openapi.yaml not found');
+        res.type('application/yaml').send(openapiContent);
     });
 
     app.get('/api/action/stop/:stopNumber', async (req, res) => {

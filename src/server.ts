@@ -27,7 +27,13 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.on(signal, () => {
         console.log(`[server] ${signal} received, shutting down…`);
         widgetRefresher.stop();
-        server.close(() => process.exit(0));
-        setTimeout(() => process.exit(0), 5000).unref();
+        server.close(() => {
+            storageService.close?.();
+            process.exit(0);
+        });
+        setTimeout(() => {
+            storageService.close?.();
+            process.exit(0);
+        }, 5000).unref();
     });
 }

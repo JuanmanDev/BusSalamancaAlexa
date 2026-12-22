@@ -1,7 +1,13 @@
 node_modules/
 dist/
+*.exe
 .env
 storage.db
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 
 # logs
 *.log
