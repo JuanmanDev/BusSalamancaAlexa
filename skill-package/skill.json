@@ -171,7 +171,7 @@
     },
     "permissions": [
       { "name": "alexa::devices:all:geolocation:read" },
-      { "name": "read::alexa:device:all:address" }
+      { "name": "alexa::devices:all:address:full:read" }
     ],
     "privacyAndCompliance": {
       "allowsPurchases": false,
