@@ -1,3 +1,10 @@
+## [1.9.3](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.9.2...v1.9.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **widget:** do not highlight an unconfirmed bus as about to arrive ([a4355ce](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/a4355ce2f95ea3f65b0c328f51b354b3918d64b0))
+
 ## [1.9.2](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.9.1...v1.9.2) (2026-12-22)
 
 
