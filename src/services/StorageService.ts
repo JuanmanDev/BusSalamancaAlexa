@@ -1,9 +1,29 @@
-import type { Database } from 'sqlite3';
-import { createRequire } from 'module';
+type SqliteParam = string | number | bigint | Uint8Array | null;
 
-// sqlite3 is a native module. It is loaded when a SQLiteStorage is built, not when this file is
-// imported, so the tests and STORAGE=memory runs work where the binary was never compiled.
-const require = createRequire(import.meta.url);
+interface SyncStatement {
+    get(...params: SqliteParam[]): Record<string, unknown> | null | undefined;
+    all(...params: SqliteParam[]): Record<string, unknown>[];
+    run(...params: SqliteParam[]): unknown;
+}
+
+interface SyncDatabase {
+    exec(sql: string): void;
+    prepare(sql: string): SyncStatement;
+    close(): void;
+}
+
+/**
+ * Uses Bun's built-in `bun:sqlite` when running under Bun (including AOT standalone binaries)
+ * and Node's built-in `node:sqlite` (`DatabaseSync`, Node 22.5+/24) otherwise — zero native addons.
+ */
+async function openDatabase(dbPath: string): Promise<SyncDatabase> {
+    if (typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined') {
+        const { Database } = await import('bun:sqlite');
+        return new Database(dbPath) as unknown as SyncDatabase;
+    }
+    const { DatabaseSync } = await import('node:sqlite');
+    return new DatabaseSync(dbPath) as unknown as SyncDatabase;
+}
 
 /** A device that has the widget installed, joined with the stop its owner saved. */
 export interface WidgetDevice {
@@ -26,39 +46,54 @@ export interface IStorageService {
     removeWidgetDevice(deviceId: string, packageId: string): Promise<void>;
     getWidgetDevices(): Promise<WidgetDevice[]>;
     setWidgetPushHash(deviceId: string, hash: string): Promise<void>;
+    close?(): void;
 }
 
 export class SQLiteStorage implements IStorageService {
-    private db: Database;
+    private readonly dbReady: Promise<SyncDatabase>;
+    private db?: SyncDatabase;
+    private closed = false;
     private readonly tableName = 'user_stops';
     private readonly favoritesTableName = 'user_favorites';
     private readonly widgetTableName = 'widget_devices';
 
     constructor(dbPath?: string) {
         const path = dbPath || process.env.DATABASE_PATH || 'storage.db';
-        const sqlite3 = require('sqlite3') as typeof import('sqlite3');
-        this.db = new sqlite3.Database(path, (err) => {
-            if (err) {
-                console.error('[SQLiteStorage] Could not connect to database', err);
-            } else {
-                console.log(`[SQLiteStorage] Connected to database at ${path}`);
-                this.initialize();
-            }
-        });
+        this.dbReady = this.connect(path);
+        // Avoid unhandledRejection if a caller never awaits a query after a failed open;
+        // individual methods still await dbReady and reject with the original error.
+        this.dbReady.catch(() => {});
     }
 
-    private initialize() {
-        this.db.run(`CREATE TABLE IF NOT EXISTS ${this.tableName} (
+    private async connect(path: string): Promise<SyncDatabase> {
+        try {
+            const db = await openDatabase(path);
+            if (this.closed) {
+                db.close();
+                throw new Error('SQLiteStorage was closed before connection completed');
+            }
+            this.initialize(db);
+            this.db = db;
+            console.log(`[SQLiteStorage] Connected to database at ${path}`);
+            return db;
+        } catch (err) {
+            console.error('[SQLiteStorage] Could not connect to database', err);
+            throw err;
+        }
+    }
+
+    private initialize(db: SyncDatabase): void {
+        db.exec(`CREATE TABLE IF NOT EXISTS ${this.tableName} (
             userId TEXT PRIMARY KEY,
             stopNumber INTEGER
         )`);
-        this.db.run(`CREATE TABLE IF NOT EXISTS ${this.favoritesTableName} (
+        db.exec(`CREATE TABLE IF NOT EXISTS ${this.favoritesTableName} (
             userId TEXT NOT NULL,
             stopNumber INTEGER NOT NULL,
             addedAt TEXT NOT NULL,
             PRIMARY KEY (userId, stopNumber)
         )`);
-        this.db.run(`CREATE TABLE IF NOT EXISTS ${this.widgetTableName} (
+        db.exec(`CREATE TABLE IF NOT EXISTS ${this.widgetTableName} (
             deviceId TEXT PRIMARY KEY,
             userId TEXT NOT NULL,
             packageId TEXT NOT NULL,
@@ -67,52 +102,61 @@ export class SQLiteStorage implements IStorageService {
         )`);
     }
 
-    public getStop(userId: string): Promise<number | undefined> {
-        return new Promise((resolve, reject) => {
-            this.db.get(`SELECT stopNumber FROM ${this.tableName} WHERE userId = ?`, [userId], (err, row: any) => {
-                if (err) {
-                    reject(err);
-                } else {
-                    resolve(row ? row.stopNumber : undefined);
-                }
-            });
-        });
+    private async getDb(): Promise<SyncDatabase> {
+        if (this.closed) {
+            throw new Error('SQLiteStorage is closed');
+        }
+        return this.dbReady;
     }
 
-    public getFavorites(userId: string): Promise<number[]> {
-        return new Promise((resolve, reject) => {
-            this.db.all(
-                `SELECT stopNumber FROM ${this.favoritesTableName} WHERE userId = ? ORDER BY addedAt DESC`,
-                [userId],
-                (err, rows: { stopNumber: number }[]) => {
-                    if (err) return reject(err);
-                    if (rows.length) return resolve(rows.map(r => r.stopNumber));
-                    this.getStop(userId).then(one => resolve(one === undefined ? [] : [one]), reject);
-                },
-            );
-        });
+    public close(): void {
+        if (this.closed) return;
+        this.closed = true;
+        if (this.db) {
+            this.db.close();
+            this.db = undefined;
+        }
     }
 
-    public saveStop(userId: string, stopNumber: number): Promise<void> {
+    public async getStop(userId: string): Promise<number | undefined> {
+        const db = await this.getDb();
+        const row = db
+            .prepare(`SELECT stopNumber FROM ${this.tableName} WHERE userId = ?`)
+            .get(userId) as { stopNumber: number | null } | null | undefined;
+        return row && row.stopNumber !== null ? row.stopNumber : undefined;
+    }
+
+    public async getFavorites(userId: string): Promise<number[]> {
+        const db = await this.getDb();
+        const rows = db
+            .prepare(`SELECT stopNumber FROM ${this.favoritesTableName} WHERE userId = ? ORDER BY addedAt DESC`)
+            .all(userId) as { stopNumber: number }[];
+        if (rows.length) return rows.map(r => r.stopNumber);
+        const one = await this.getStop(userId);
+        return one === undefined ? [] : [one];
+    }
+
+    public async saveStop(userId: string, stopNumber: number): Promise<void> {
+        const db = await this.getDb();
         const addedAt = new Date().toISOString();
-        return new Promise((resolve, reject) => {
-            this.db.serialize(() => {
-                this.db.run(`INSERT OR REPLACE INTO ${this.tableName} (userId, stopNumber) VALUES (?, ?)`, [userId, stopNumber]);
-                this.db.run(
-                    `INSERT INTO ${this.favoritesTableName} (userId, stopNumber, addedAt) VALUES (?, ?, ?)
-                     ON CONFLICT(userId, stopNumber) DO UPDATE SET addedAt = excluded.addedAt`,
-                    [userId, stopNumber, addedAt],
-                );
-                this.db.run(
-                    `DELETE FROM ${this.favoritesTableName}
-                     WHERE userId = ? AND stopNumber NOT IN (
-                        SELECT stopNumber FROM ${this.favoritesTableName} WHERE userId = ? ORDER BY addedAt DESC LIMIT ?
-                     )`,
-                    [userId, userId, MAX_FAVORITES],
-                    (err) => err ? reject(err) : resolve(),
-                );
-            });
-        });
+        db.exec('BEGIN');
+        try {
+            db.prepare(`INSERT OR REPLACE INTO ${this.tableName} (userId, stopNumber) VALUES (?, ?)`).run(userId, stopNumber);
+            db.prepare(
+                `INSERT INTO ${this.favoritesTableName} (userId, stopNumber, addedAt) VALUES (?, ?, ?)
+                 ON CONFLICT(userId, stopNumber) DO UPDATE SET addedAt = excluded.addedAt`,
+            ).run(userId, stopNumber, addedAt);
+            db.prepare(
+                `DELETE FROM ${this.favoritesTableName}
+                 WHERE userId = ? AND stopNumber NOT IN (
+                    SELECT stopNumber FROM ${this.favoritesTableName} WHERE userId = ? ORDER BY addedAt DESC LIMIT ?
+                 )`,
+            ).run(userId, userId, MAX_FAVORITES);
+            db.exec('COMMIT');
+        } catch (err) {
+            db.exec('ROLLBACK');
+            throw err;
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -123,63 +167,51 @@ export class SQLiteStorage implements IStorageService {
     // it (Alexa.DataStore.PackageManager.UsagesInstalled) and which removed it.
     // -----------------------------------------------------------------------
 
-    public addWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void> {
-        return new Promise((resolve, reject) => {
-            // Re-installing clears lastPushHash so the next tick pushes a full payload.
-            this.db.run(
-                `INSERT OR REPLACE INTO ${this.widgetTableName} (deviceId, userId, packageId, installedAt, lastPushHash)
-                 VALUES (?, ?, ?, ?, NULL)`,
-                [deviceId, userId, packageId, new Date().toISOString()],
-                (err) => err ? reject(err) : resolve()
-            );
-        });
+    public async addWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void> {
+        const db = await this.getDb();
+        // Re-installing clears lastPushHash so the next tick pushes a full payload.
+        db.prepare(
+            `INSERT OR REPLACE INTO ${this.widgetTableName} (deviceId, userId, packageId, installedAt, lastPushHash)
+             VALUES (?, ?, ?, ?, NULL)`,
+        ).run(deviceId, userId, packageId, new Date().toISOString());
     }
 
-    public removeWidgetDevice(deviceId: string, packageId: string): Promise<void> {
-        return new Promise((resolve, reject) => {
-            this.db.run(
-                `DELETE FROM ${this.widgetTableName} WHERE deviceId = ? AND packageId = ?`,
-                [deviceId, packageId],
-                (err) => err ? reject(err) : resolve()
-            );
-        });
+    public async removeWidgetDevice(deviceId: string, packageId: string): Promise<void> {
+        const db = await this.getDb();
+        db.prepare(
+            `DELETE FROM ${this.widgetTableName} WHERE deviceId = ? AND packageId = ?`,
+        ).run(deviceId, packageId);
     }
 
     /** Every installed device with the stop its owner saved (undefined when they saved none). */
-    public getWidgetDevices(): Promise<WidgetDevice[]> {
-        return new Promise((resolve, reject) => {
-            this.db.all(
+    public async getWidgetDevices(): Promise<WidgetDevice[]> {
+        const db = await this.getDb();
+        const rows = db
+            .prepare(
                 `SELECT w.deviceId, w.userId, w.lastPushHash, s.stopNumber
                  FROM ${this.widgetTableName} w
                  LEFT JOIN ${this.tableName} s ON s.userId = w.userId`,
-                [],
-                (err, rows: any[]) => {
-                    if (err) return reject(err);
-                    resolve(rows.map(r => ({
-                        deviceId: r.deviceId,
-                        userId: r.userId,
-                        stopNumber: r.stopNumber ?? undefined,
-                        lastPushHash: r.lastPushHash ?? undefined,
-                    })));
-                }
-            );
-        });
+            )
+            .all() as { deviceId: string; userId: string; lastPushHash: string | null; stopNumber: number | null }[];
+        return rows.map(r => ({
+            deviceId: r.deviceId,
+            userId: r.userId,
+            stopNumber: r.stopNumber ?? undefined,
+            lastPushHash: r.lastPushHash ?? undefined,
+        }));
     }
 
-    public setWidgetPushHash(deviceId: string, hash: string): Promise<void> {
-        return new Promise((resolve, reject) => {
-            this.db.run(
-                `UPDATE ${this.widgetTableName} SET lastPushHash = ? WHERE deviceId = ?`,
-                [hash, deviceId],
-                (err) => err ? reject(err) : resolve()
-            );
-        });
+    public async setWidgetPushHash(deviceId: string, hash: string): Promise<void> {
+        const db = await this.getDb();
+        db.prepare(
+            `UPDATE ${this.widgetTableName} SET lastPushHash = ? WHERE deviceId = ?`,
+        ).run(hash, deviceId);
     }
 }
 
 /**
- * Keeps everything in memory: for the tests, and for a local run without the sqlite3 binary
- * (STORAGE=memory). Saved stops are lost on restart, so never use it in production.
+ * Keeps everything in memory: for the tests, and for local runs with STORAGE=memory.
+ * Saved stops are lost on restart, so never use it in production.
  */
 export class MemoryStorage implements IStorageService {
     private readonly stops = new Map<string, number>();
@@ -228,7 +260,7 @@ export class MemoryStorage implements IStorageService {
     }
 }
 
-/** SQLite unless STORAGE=memory (local runs without the native sqlite3 binary). */
+/** SQLite unless STORAGE=memory. */
 export function createStorage(): IStorageService {
     if (process.env.STORAGE === 'memory') {
         console.warn('[storage] STORAGE=memory: saved stops live in memory and are lost on restart. Local use only.');
