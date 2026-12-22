@@ -364,3 +364,60 @@ describe('CanFulfill never calls the bus services', () => {
         assert.equal(world.siri.requests, siri);
     });
 });
+
+describe('"mi parada es esta"', () => {
+    const say = async (userId: string, name: string, slots: Record<string, string> = {}) =>
+        await invoke(envelope(intent(name, slots), { userId }));
+
+    test('saves the stop just answered, even in a new session', async () => {
+        const userId = 'amzn1.ask.account.THIS';
+        await say(userId, 'CheckAnyStopIntent', { stopNumber: '199' });
+        const out = await say(userId, 'SaveThisStopIntent');
+        assertWellFormed(out);
+        assert.match(speechOf(out), /He guardado la parada 199/);
+    });
+
+    test('"esta" in the number slot means the same; "?" asks again', async () => {
+        const userId = 'amzn1.ask.account.SLOT';
+        await say(userId, 'CheckAnyStopIntent', { stopNumber: '199' });
+        assert.match(speechOf(await say(userId, 'AddStopIntent', { stopNumber: '?' })), /No he entendido/);
+        assert.match(speechOf(await say(userId, 'AddStopIntent', { stopNumber: 'esta' })), /He guardado la parada 199/);
+    });
+
+    test('with nothing answered it asks for the number', async () => {
+        const out = await say('amzn1.ask.account.NEW', 'SaveThisStopIntent');
+        assertWellFormed(out);
+        assert.equal(out.sessionAttributes?.pendingAction, 'save');
+        assert.match(speechOf(out), /Qué número de parada/);
+    });
+
+    test('an unknown stop is not "esta"', async () => {
+        const userId = 'amzn1.ask.account.GHOST';
+        await say(userId, 'CheckAnyStopIntent', { stopNumber: '9999' });
+        assert.match(speechOf(await say(userId, 'SaveThisStopIntent')), /Qué número de parada/);
+    });
+
+    test('a failed check never leaves the previous stop as "esta"', async () => {
+        const userId = 'amzn1.ask.account.STALE';
+        await say(userId, 'CheckAnyStopIntent', { stopNumber: '199' });
+        await say(userId, 'CheckAnyStopIntent', { stopNumber: '9999' });
+        assert.match(speechOf(await say(userId, 'SaveThisStopIntent')), /Qué número de parada/);
+
+        await say(userId, 'CheckAnyStopIntent', { stopNumber: '199' });
+        world.web.mode = 'siri-down';
+        try {
+            await say(userId, 'CheckAnyStopIntent', { stopNumber: '41' });
+        } finally {
+            world.web.mode = 'ok';
+        }
+        assert.match(speechOf(await say(userId, 'SaveThisStopIntent')), /Qué número de parada/);
+    });
+
+    test('after several stops are offered nothing is guessed', async () => {
+        const userId = 'amzn1.ask.account.MANY';
+        await say(userId, 'CheckAnyStopIntent', { stopNumber: '199' });
+        const list = await say(userId, 'SearchStreetIntent', { street: 'avenida de portugal' });
+        assert.match(speechOf(list), /varias paradas/);
+        assert.match(speechOf(await say(userId, 'SaveThisStopIntent')), /Qué número de parada/);
+    });
+});

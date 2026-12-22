@@ -38,7 +38,7 @@ src/                 Alexa skill backend (TypeScript, ask-sdk, Express, SQLite)
   handlers/          Intent handlers (incl. CanFulfillIntentRequest, Fallback, Repeat…)
   services/          BusService (SIRI SOAP client), StorageService (SQLite)
   utils/             APL documents, StopNumberParser (digits + Spanish/English words)
-skill-package/       Alexa manifest (skill.json) + interaction model (es-ES.json)
+skill-package/       Alexa manifest (skill.json) + interaction models (one per language)
 openapi.yaml         REST API for Alexa+ Action SDK / agents (/api/action/…)
 web/                 Nuxt 4 web app + PWA (Nuxt UI, MapLibre, Pinia, i18n, Umami)
 siri/                SIRI experiments / test scripts

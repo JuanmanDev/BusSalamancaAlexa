@@ -1,0 +1,184 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "bus salamanca",
+      "intents": [
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        { "name": "AMAZON.RepeatIntent", "samples": [] },
+        { "name": "AMAZON.YesIntent", "samples": [] },
+        { "name": "AMAZON.NoIntent", "samples": [] },
+        {
+          "name": "CheckStopIntent",
+          "slots": [],
+          "samples": [
+            "quando arriva l'autobus",
+            "quando arriva il mio autobus",
+            "quando passa il bus",
+            "quando arriva il prossimo autobus",
+            "tra quanto arriva il bus",
+            "quanto manca per l'autobus",
+            "quanto devo aspettare",
+            "sta arrivando il mio bus",
+            "prossimo autobus",
+            "il mio bus",
+            "gli autobus della mia fermata",
+            "controlla la mia fermata",
+            "quali autobus arrivano",
+            "orari degli autobus",
+            "di dirmi quando arriva l'autobus"
+          ]
+        },
+        {
+          "name": "CheckAnyStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "controlla la fermata {stopNumber}",
+            "fermata {stopNumber}",
+            "fermata numero {stopNumber}",
+            "quando arriva il bus alla fermata {stopNumber}",
+            "gli autobus della fermata {stopNumber}",
+            "prossimi autobus alla fermata {stopNumber}",
+            "quanto manca alla fermata {stopNumber}",
+            "orari della fermata {stopNumber}",
+            "sono alla fermata {stopNumber}",
+            "di controllare la fermata {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckLineIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" },
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "quando arriva la linea {lineNumber}",
+            "quando passa la linea {lineNumber}",
+            "quando arriva il {lineNumber}",
+            "quando arriva l'autobus {lineNumber}",
+            "quanto manca per la linea {lineNumber}",
+            "linea {lineNumber}",
+            "autobus {lineNumber}",
+            "quando arriva la linea {lineNumber} alla fermata {stopNumber}",
+            "quando passa il {lineNumber} alla fermata {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckMyStopIntent",
+          "slots": [],
+          "samples": [
+            "qual è la mia fermata",
+            "la mia fermata",
+            "dimmi la mia fermata",
+            "quale fermata ho salvato"
+          ]
+        },
+        {
+          "name": "SaveThisStopIntent",
+          "slots": [],
+          "samples": [
+            "questa è la mia fermata",
+            "salva questa fermata",
+            "salvala",
+            "ricorda questa fermata",
+            "aggiungi questa fermata ai preferiti",
+            "di salvare questa fermata",
+            "di ricordare questa fermata"
+          ]
+        },
+        {
+          "name": "AddStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "salva la fermata {stopNumber}",
+            "ricorda la fermata {stopNumber}",
+            "aggiungi la fermata {stopNumber}",
+            "la mia fermata è la {stopNumber}",
+            "la mia fermata è la numero {stopNumber}",
+            "cambia la mia fermata con la {stopNumber}",
+            "di salvare la fermata {stopNumber}"
+          ]
+        },
+        {
+          "name": "ListFavoritesIntent",
+          "slots": [],
+          "samples": [
+            "le mie fermate preferite",
+            "quali sono le mie fermate preferite",
+            "i miei preferiti",
+            "fermate salvate",
+            "elenca le mie fermate"
+          ]
+        },
+        {
+          "name": "NearbyStopsIntent",
+          "slots": [],
+          "samples": [
+            "fermate vicine",
+            "fermate vicino a me",
+            "quali fermate ci sono qui vicino",
+            "dov'è la fermata più vicina",
+            "la fermata più vicina",
+            "dove prendo l'autobus"
+          ]
+        },
+        {
+          "name": "SearchStreetIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "fermate in via {street}",
+            "fermate in {street}",
+            "fermate vicino a {street}",
+            "cerca fermate vicino a {street}",
+            "quali fermate ci sono in via {street}",
+            "la fermata più vicina a {street}",
+            "sono in via {street}",
+            "fermate in piazza {street}"
+          ]
+        },
+        {
+          "name": "ShowMapIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "mostrami la mappa",
+            "mostra la mappa",
+            "apri la mappa",
+            "la mappa",
+            "mappa degli autobus",
+            "dove sono gli autobus",
+            "mostrami gli autobus",
+            "di mostrare la mappa",
+            "mappa della linea {lineNumber}",
+            "mostrami la linea {lineNumber}",
+            "dove sono gli autobus della linea {lineNumber}"
+          ]
+        },
+        {
+          "name": "StopNumberOnlyIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "{stopNumber}",
+            "la {stopNumber}",
+            "numero {stopNumber}",
+            "la numero {stopNumber}",
+            "è la {stopNumber}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "bus salamanca",
+      "intents": [
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        { "name": "AMAZON.RepeatIntent", "samples": [] },
+        { "name": "AMAZON.YesIntent", "samples": [] },
+        { "name": "AMAZON.NoIntent", "samples": [] },
+        {
+          "name": "CheckStopIntent",
+          "slots": [],
+          "samples": [
+            "quando chega o ônibus",
+            "quando chega o meu ônibus",
+            "quando passa o ônibus",
+            "quando chega o próximo ônibus",
+            "quanto falta para o ônibus",
+            "quanto tempo tenho que esperar",
+            "meu ônibus está chegando",
+            "próximo ônibus",
+            "meu ônibus",
+            "os ônibus da minha parada",
+            "consulte minha parada",
+            "quais ônibus estão vindo",
+            "horários dos ônibus",
+            "para dizer quando chega o ônibus"
+          ]
+        },
+        {
+          "name": "CheckAnyStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "consulte a parada {stopNumber}",
+            "parada {stopNumber}",
+            "parada número {stopNumber}",
+            "quando chega o ônibus na parada {stopNumber}",
+            "os ônibus da parada {stopNumber}",
+            "próximos ônibus na parada {stopNumber}",
+            "quanto falta na parada {stopNumber}",
+            "horários da parada {stopNumber}",
+            "estou na parada {stopNumber}",
+            "para consultar a parada {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckLineIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" },
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "quando chega a linha {lineNumber}",
+            "quando passa a linha {lineNumber}",
+            "quando chega o ônibus {lineNumber}",
+            "quando passa o {lineNumber}",
+            "quanto falta para a linha {lineNumber}",
+            "linha {lineNumber}",
+            "ônibus {lineNumber}",
+            "quando chega a linha {lineNumber} na parada {stopNumber}",
+            "quando passa o ônibus {lineNumber} na parada {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckMyStopIntent",
+          "slots": [],
+          "samples": [
+            "qual é a minha parada",
+            "minha parada",
+            "diga minha parada",
+            "qual parada eu salvei"
+          ]
+        },
+        {
+          "name": "SaveThisStopIntent",
+          "slots": [],
+          "samples": [
+            "essa é minha parada",
+            "esta é a minha parada",
+            "salve esta parada",
+            "salve essa parada",
+            "salve ela",
+            "lembre desta parada",
+            "adicione esta parada às favoritas",
+            "para salvar esta parada"
+          ]
+        },
+        {
+          "name": "AddStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "salve a parada {stopNumber}",
+            "lembre da parada {stopNumber}",
+            "adicione a parada {stopNumber}",
+            "minha parada é a {stopNumber}",
+            "minha parada é a número {stopNumber}",
+            "mude minha parada para a {stopNumber}",
+            "para salvar a parada {stopNumber}"
+          ]
+        },
+        {
+          "name": "ListFavoritesIntent",
+          "slots": [],
+          "samples": [
+            "minhas paradas favoritas",
+            "quais são minhas paradas favoritas",
+            "minhas favoritas",
+            "paradas salvas",
+            "liste minhas paradas"
+          ]
+        },
+        {
+          "name": "NearbyStopsIntent",
+          "slots": [],
+          "samples": [
+            "paradas próximas",
+            "paradas perto de mim",
+            "quais paradas há por perto",
+            "onde fica a parada mais próxima",
+            "a parada mais próxima",
+            "onde pego o ônibus"
+          ]
+        },
+        {
+          "name": "SearchStreetIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "paradas na rua {street}",
+            "paradas em {street}",
+            "paradas perto de {street}",
+            "procure paradas perto de {street}",
+            "quais paradas há na rua {street}",
+            "a parada mais próxima de {street}",
+            "estou na rua {street}",
+            "paradas na praça {street}"
+          ]
+        },
+        {
+          "name": "ShowMapIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "mostre o mapa",
+            "mostre me o mapa",
+            "abra o mapa",
+            "o mapa",
+            "mapa dos ônibus",
+            "onde estão os ônibus",
+            "mostre os ônibus",
+            "para mostrar o mapa",
+            "mapa da linha {lineNumber}",
+            "mostre a linha {lineNumber}",
+            "onde estão os ônibus da linha {lineNumber}"
+          ]
+        },
+        {
+          "name": "StopNumberOnlyIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "{stopNumber}",
+            "a {stopNumber}",
+            "número {stopNumber}",
+            "a número {stopNumber}",
+            "é a {stopNumber}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

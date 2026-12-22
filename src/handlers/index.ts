@@ -1,7 +1,7 @@
 import { HandlerInput, RequestHandler, RequestInterceptor, ResponseInterceptor } from 'ask-sdk-core';
 import { Directive, Response, canfulfill } from 'ask-sdk-model';
 import * as Alexa from 'ask-sdk-core';
-import { SERVICE_UNAVAILABLE } from '../services/BusService.js';
+import { messagesFor, plainText, type Messages } from '../i18n/index.js';
 import { arrivalsService } from '../services/ArrivalsService.js';
 import { arrivalsSentence, closuresSentence, doubtSentence, rowTiming } from '../utils/ArrivalSpeech.js';
 import { IStorageService } from '../services/StorageService.js';
@@ -53,7 +53,7 @@ const STREET_INTENT_TYPE: Record<string, string> = {
 /** Intents that carry a stopNumber slot and that we can fulfil name-free (CanFulfillIntentRequest). */
 const FULFILLABLE_INTENTS = new Set([
     'CheckAnyStopIntent', 'AddStopIntent', 'CheckStopIntent', 'CheckMyStopIntent', 'StopNumberOnlyIntent',
-    'ListFavoritesIntent', 'NearbyStopsIntent', 'ShowMapIntent', ...Object.keys(STREET_INTENT_TYPE),
+    'ListFavoritesIntent', 'NearbyStopsIntent', 'ShowMapIntent', 'CheckLineIntent', ...Object.keys(STREET_INTENT_TYPE),
 ]);
 
 /** Asked once, on the device, so "paradas cercanas" can use the phone or the Echo's location. */
@@ -76,14 +76,19 @@ const CONSENT_PERMISSIONS = process.env.ALEXA_ADDRESS_PERMISSION === '1'
 const NEARBY_MAX_METERS = 700;
 const NEARBY_LIMIT = 3;
 
-const OFFER_HELP = 'Puedo decirte tus paradas favoritas, las que tienes cerca, o buscar una por una calle. '
-    + 'Di "mis paradas favoritas", "paradas cercanas", o "paradas de Gran Vía".';
-
 type PendingAction = 'check' | 'save';
+
+/** How long "mi parada es esta" still refers to the stop last answered on that device. */
+const LAST_STOP_TTL_MS = 15 * 60 * 1000;
+
+/** "esta", "esa parada", "la de ahora": the person means the stop just answered, not a number. */
+const THIS_STOP = /^((la )?(de )?(esta|ésta|esa|ésa|esta misma|esa misma|ahora)( parada)?|(this|that)( one| stop)?|cet arrêt|celui-ci|diese( haltestelle)?|questa( fermata)?|est[ae]( parada)?|ess[ae]( parada)?)$/i;
 
 interface SessionAttrs {
     lastSpeech?: string;
     pendingAction?: PendingAction;
+    /** The line asked about while we still need the stop ("¿en qué parada?"). */
+    line?: string;
 }
 
 function newGeneration(): string {
@@ -101,10 +106,20 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
     ]);
 }
 
-function arrivalRows(arrivals: StopArrival[]) {
+function arrivalRows(arrivals: StopArrival[], t: Messages) {
     return arrivals.map(a => ({
-        line: a.lineId, destination: a.destination || a.lineName, ...rowTiming(a),
+        line: a.lineId, destination: a.destination || a.lineName, ...rowTiming(a, undefined, t),
     }));
+}
+
+/** The texts in the language of the device. */
+function textsFor(handlerInput: HandlerInput): Messages {
+    return messagesFor((handlerInput.requestEnvelope.request as { locale?: string }).locale);
+}
+
+/** A stop or street name as it is said: expanded, and marked as Spanish in other languages. */
+function said(t: Messages, name: string): string {
+    return t.place(spokenStopName(name));
 }
 
 const TOUCH_ACTIONS = new Set([TOUCH_OPEN_STOP, TOUCH_OPEN_LINE, TOUCH_OPEN_CITY, TOUCH_SAVE_STOP]);
@@ -120,13 +135,19 @@ interface StreetAnswer {
 }
 
 /** What people say for "here" in "la parada más cercana a {street}". */
-const HERE = /^(a )?(mi|mí|aqui|aquí|aca|acá|casa|mi casa|donde estoy|mi ubicacion|mi ubicación|mi posicion|mi posición|este sitio)$/i;
+const HERE = /^((a )?(mi|mí|aqui|aquí|aca|acá|casa|mi casa|donde estoy|mi ubicacion|mi ubicación|mi posicion|mi posición|este sitio)|me|here|home|my (house|home|location)|moi|ici|chez moi|mir|hier|zu ?hause|meinem standort|qui|casa mia|la mia posizione|aqui|minha casa|mim)$/i;
 
 function randomStop(): number {
     return Math.floor(Math.random() * 250) + 1;
 }
 
 export class Handlers {
+    /**
+     * The stop last answered on each device. In memory, not in session attributes: the arrivals
+     * answer closes the session, so "guarda esta parada" arrives in a new one.
+     */
+    private readonly lastStops = new Map<string, { stop: number; at: number }>();
+
     constructor(private storageService: IStorageService) { }
 
     // ---------------------------------------------------------------------
@@ -191,13 +212,15 @@ export class Handlers {
                     slotResults[slotName] = { canUnderstand: ok ? 'YES' : 'NO', canFulfill: ok ? 'YES' : 'NO' };
                     continue;
                 }
-                if (slotName !== 'stopNumber') {
+                if (slotName !== 'stopNumber' && slotName !== 'lineNumber') {
                     // Alexa+ adds slots this model does not use (a city, a time of day).
                     // Marking them NO downgrades a request we can answer to MAYBE, and the
                     // router then skips the skill. They do not change the verdict.
                     slotResults[slotName] = { canUnderstand: 'YES', canFulfill: 'YES' };
                     continue;
                 }
+                // "cuándo llega el 4" needs no stop: the saved one is used.
+                if (intentName === 'CheckLineIntent' && !slot.value) continue;
                 const n = parseStopNumber(slot.value);
                 const ok = n !== null;
                 allSlotsOk = allSlotsOk && ok;
@@ -234,17 +257,17 @@ export class Handlers {
                 // No stop saved yet: ask for it and keep the session open so the user can
                 // simply answer with a number ("la 199").
                 const example = randomStop();
-                const speechText = `Bienvenido a Bus Salamanca. Todavía no tienes una parada favorita. ${OFFER_HELP} ` +
-                    `Si ya sabes el número, di parada ${example}. Los números están en el poste y en ${WEB_URL}.`;
-                const reprompt = `Puedes decir mis paradas favoritas, paradas cercanas, una calle, o parada ${example}.`;
+                const t = textsFor(handlerInput);
+                const speechText = t.launchNoStop(t.offerHelp, example, WEB_URL);
+                const reprompt = t.launchReprompt(example);
 
                 this.setPending(handlerInput, 'check');
 
                 return APLUtils.cardForText(handlerInput, {
                     title: "Bus Salamanca",
-                    subtitle: "No hay parada configurada",
+                    subtitle: t.noStopSubtitle,
                     mainText: speechText,
-                    hint: `Prueba "Alexa, guarda la parada ${example}".`,
+                    hint: t.hintSaveAlexa(example),
                     reprompt,
                 });
             } catch (error) {
@@ -275,19 +298,22 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const n = this.getStopNumberFromSlot(handlerInput);
 
+            const { line } = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
+
             if (n === null) {
                 const example = randomStop();
-                const speechText = `No he entendido el número de parada. ¿Qué parada quieres consultar? Por ejemplo, di: parada ${example}.`;
-                this.setPending(handlerInput, 'check');
+                const t = textsFor(handlerInput);
+                const speechText = t.badNumberAsk(example);
+                this.setPending(handlerInput, 'check', line);
                 return APLUtils.cardForText(handlerInput, {
                     title: "Bus Salamanca",
                     mainText: speechText,
-                    hint: `Prueba "consulta la parada ${example}".`,
+                    hint: t.hintCheck(example),
                     reprompt: speechText,
                 });
             }
 
-            return await this.returnInfoResponse(handlerInput, String(n));
+            return await this.returnInfoResponse(handlerInput, String(n), line);
         }
     };
 
@@ -299,34 +325,35 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const userId = Alexa.getUserId(handlerInput.requestEnvelope);
             const stopInfo = await this.storageService.getStop(userId);
+            const t = textsFor(handlerInput);
 
             if (!stopInfo) {
                 const example = randomStop();
-                const speechText = `No tienes ninguna parada guardada. Dime "guarda la parada ${example}" y la recordaré para informarte cada vez que abras Bus Salamanca.`;
+                const speechText = t.myStopNone(example);
                 this.setPending(handlerInput, 'save');
                 return APLUtils.cardForText(handlerInput, {
                     title: "Bus Salamanca",
-                    subtitle: "Sin parada guardada",
+                    subtitle: t.noSavedSubtitle,
                     mainText: speechText,
-                    hint: `Prueba "guarda la parada ${example}".`,
-                    reprompt: `¿Qué número de parada quieres guardar?`,
+                    hint: t.hintSave(example),
+                    reprompt: t.whichSave,
                 });
             }
 
             let addressText = '';
             try {
                 const stopName = await arrivalsService.getStopName(Number(stopInfo));
-                if (stopName) addressText = ` Está en ${spokenStopName(stopName)}.`;
+                if (stopName) addressText = t.stopIsIn(said(t, stopName));
             } catch (err) {
                 console.error('Error fetching stop details:', err);
             }
-            const speechText = `Tu parada guardada es la número ${stopInfo}.${addressText}`;
+            const speechText = t.myStopIs(stopInfo, addressText);
 
             return APLUtils.cardForText(handlerInput, {
                 title: "Bus Salamanca",
-                subtitle: "Parada guardada " + stopInfo,
+                subtitle: t.savedStopSubtitle(stopInfo),
                 mainText: speechText,
-                hint: "Prueba \"Alexa, ¿cuándo llega el autobús?\".",
+                hint: t.hintWhenBus,
                 endSession: true,
             });
         }
@@ -340,34 +367,33 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const userId = Alexa.getUserId(handlerInput.requestEnvelope);
             const favorites = await this.storageService.getFavorites(userId);
+            const t = textsFor(handlerInput);
             if (!favorites.length) {
                 const example = randomStop();
-                const speechText = `No tienes paradas favoritas guardadas. Di "guarda la parada ${example}" y la recordaré. `
-                    + `Si no sabes el número, dime una calle, por ejemplo "paradas de Gran Vía", o di "paradas cercanas".`;
+                const speechText = t.noFavorites(example);
                 this.setPending(handlerInput, 'save');
                 return APLUtils.cardForText(handlerInput, {
                     title: 'Bus Salamanca',
-                    subtitle: 'Sin favoritas',
+                    subtitle: t.noFavoritesSubtitle,
                     mainText: speechText,
-                    hint: `Prueba "guarda la parada ${example}".`,
-                    reprompt: '¿Qué parada quieres guardar, o qué calle busco?',
+                    hint: t.hintSave(example),
+                    reprompt: t.noFavoritesReprompt,
                 });
             }
 
+            this.offered(handlerInput, favorites);
             const named = await this.nameStops(favorites);
-            const list = this.joinSpoken(named.map(s => `la ${s.number}${s.name ? ', ' + spokenStopName(s.name) : ''}`));
-            const speechText = favorites.length === 1
-                ? `Tu parada favorita es ${list}. ¿Te digo los autobuses? Di el número, o pide paradas cercanas, o una calle.`
-                : `Tus paradas favoritas son ${list}. ¿Te digo los autobuses de alguna? Di el número, o pide paradas cercanas, o una calle.`;
+            const list = t.join(named.map(s => t.favoriteItem(s.number, s.name ? said(t, s.name) : '')));
+            const speechText = t.favorites(list, favorites.length);
             this.setPending(handlerInput, 'check');
             return APLUtils.cardForText(handlerInput, {
                 title: 'Bus Salamanca',
-                subtitle: favorites.length === 1 ? 'Parada favorita' : 'Paradas favoritas',
+                subtitle: t.favoritesSubtitle(favorites.length),
                 mainText: speechText,
-                hint: 'Prueba "paradas cercanas".',
-                reprompt: 'Di el número de la parada, "paradas cercanas", o una calle.',
-                screenText: 'Toca una parada para ver sus autobuses, o di su número.',
-                choices: named.map(s => ({ id: String(s.number), label: s.name ? expandStopName(s.name) : `Parada ${s.number}` })),
+                hint: t.hintNearby,
+                reprompt: t.favoritesReprompt,
+                screenText: t.touchStop,
+                choices: named.map(s => ({ id: String(s.number), label: s.name ? expandStopName(s.name) : t.stopLabel(s.number) })),
             });
         }
     };
@@ -378,6 +404,7 @@ export class Handlers {
             Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
             && Alexa.getIntentName(handlerInput.requestEnvelope) === 'NearbyStopsIntent',
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
+            const t = textsFor(handlerInput);
             const where = this.readLocation(handlerInput);
             if (where === 'denied' || where === 'missing') {
                 // No coordinates, which is always the case on an Echo: use the device's address.
@@ -385,15 +412,11 @@ export class Handlers {
                 if (address && address !== 'denied') {
                     return await this.streetStopsResponse(handlerInput, address);
                 }
-                const speechText = where === 'denied' || address === 'denied'
-                    ? 'No tengo permiso para ver dónde estás. Activa la dirección del dispositivo o la localización en la tarjeta de la app de Alexa. '
-                        + 'Mientras tanto puedo buscar por una calle: di, por ejemplo, "paradas de Gran Vía".'
-                    : 'Para decirte las paradas cercanas necesito la dirección de este dispositivo o tu ubicación. '
-                        + 'Acepta el permiso en la tarjeta de la app de Alexa. Si lo prefieres, dime una calle, por ejemplo "paradas de Gran Vía".';
+                const speechText = where === 'denied' || address === 'denied' ? t.locationDenied : t.locationNeeded;
                 this.setPending(handlerInput, 'check');
                 return handlerInput.responseBuilder
                     .speak(speechText)
-                    .reprompt('Dime una calle, o el número de una parada.')
+                    .reprompt(t.streetOrStopReprompt)
                     .withAskForPermissionsConsentCard(CONSENT_PERMISSIONS)
                     .withShouldEndSession(false)
                     .getResponse();
@@ -408,27 +431,28 @@ export class Handlers {
             }
             const near = nearbyStops(stops, where.lat, where.lng, NEARBY_LIMIT, NEARBY_MAX_METERS);
             if (!near.length) {
-                const speechText = 'No veo paradas urbanas a menos de setecientos metros. Dime una calle, por ejemplo "paradas de Gran Vía", o el número del poste.';
+                const speechText = t.noNearby;
                 this.setPending(handlerInput, 'check');
                 return APLUtils.cardForText(handlerInput, {
                     title: 'Bus Salamanca',
-                    subtitle: 'Sin paradas cerca',
+                    subtitle: t.noNearbySubtitle,
                     mainText: speechText,
-                    hint: 'Prueba "paradas de Gran Vía".',
-                    reprompt: '¿Qué calle busco, o qué número de parada?',
+                    hint: t.hintStreet,
+                    reprompt: t.whichStreetReprompt,
                 });
             }
 
-            const list = this.joinSpoken(near.map(n => `la ${n.stop.id}, ${spokenStopName(n.stop.name)}, ${distancePhrase(n.meters)}`));
-            const speechText = `Las paradas más cercanas son ${list}. Di el número de la que quieras y te digo los autobuses.`;
+            this.offered(handlerInput, near.map(n => n.stop.id));
+            const list = t.join(near.map(n => t.stopItem(n.stop.id, said(t, n.stop.name), t.distance(n.meters))));
+            const speechText = t.nearby(list);
             this.setPending(handlerInput, 'check');
             return APLUtils.cardForText(handlerInput, {
                 title: 'Bus Salamanca',
-                subtitle: 'Paradas cercanas',
+                subtitle: t.nearbySubtitle,
                 mainText: speechText,
-                hint: `Prueba "parada ${near[0].stop.id}".`,
-                reprompt: `Di el número, por ejemplo ${near[0].stop.id}.`,
-                screenText: 'Toca una parada para ver sus autobuses, o di su número.',
+                hint: t.hintStop(near[0].stop.id),
+                reprompt: t.sayNumber(near[0].stop.id),
+                screenText: t.touchStop,
                 choices: near.map(n => ({ id: String(n.stop.id), label: expandStopName(n.stop.name), detail: `${Math.round(n.meters)} m` })),
             });
         }
@@ -440,18 +464,19 @@ export class Handlers {
             Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
             && Alexa.getIntentName(handlerInput.requestEnvelope) in STREET_INTENT_TYPE,
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
-            const said = this.getSlotText(handlerInput, 'street');
-            if (said && HERE.test(said.trim())) return await this.NearbyStopsIntentHandler.handle(handlerInput);
+            const t = textsFor(handlerInput);
+            const heard = this.getSlotText(handlerInput, 'street');
+            if (heard && HERE.test(heard.trim())) return await this.NearbyStopsIntentHandler.handle(handlerInput);
             const type = STREET_INTENT_TYPE[Alexa.getIntentName(handlerInput.requestEnvelope)] ?? '';
-            const query = said && said !== '?' && type && !normalise(said).startsWith(type) ? `${type} ${said}` : said;
+            const query = heard && heard !== '?' && type && !normalise(heard).startsWith(type) ? `${type} ${heard}` : heard;
             if (!query || query === '?') {
-                const speechText = '¿De qué calle o plaza busco la parada? Por ejemplo, di "paradas de Gran Vía".';
+                const speechText = t.askStreet;
                 this.setPending(handlerInput, 'check');
                 return APLUtils.cardForText(handlerInput, {
                     title: 'Bus Salamanca',
-                    subtitle: 'Buscar por calle',
+                    subtitle: t.streetSearchSubtitle,
                     mainText: speechText,
-                    hint: 'Prueba "paradas de Gran Vía".',
+                    hint: t.hintStreet,
                     reprompt: speechText,
                 });
             }
@@ -471,29 +496,30 @@ export class Handlers {
                 return this.nearPlaceResponse(handlerInput, answer.place);
             }
             if (!matches.length) {
-                const speechText = `No encuentro paradas de Salamanca en "${query}". Prueba con otra calle, o dime el número del poste.`;
+                const speechText = t.noStreet(query);
                 this.setPending(handlerInput, 'check');
                 return APLUtils.cardForText(handlerInput, {
                     title: 'Bus Salamanca',
-                    subtitle: 'Sin resultados',
+                    subtitle: t.noResultsSubtitle,
                     mainText: speechText,
-                    hint: 'Prueba "consulta la parada 199".',
-                    reprompt: '¿Qué calle busco, o qué número de parada?',
+                    hint: t.hintCheck(199),
+                    reprompt: t.whichStreetReprompt,
                 });
             }
             if (matches.length === 1) {
                 return await this.returnInfoResponse(handlerInput, String(matches[0].id));
             }
-            const list = this.joinSpoken(matches.map(s => `la ${s.id}, ${spokenStopName(s.name)}`));
-            const speechText = `En "${query}" hay varias paradas: ${list}. Di el número de la que quieras.`;
+            this.offered(handlerInput, matches.map(s => s.id));
+            const list = t.join(matches.map(s => t.stopItem(s.id, said(t, s.name))));
+            const speechText = t.severalOnStreet(query, list);
             this.setPending(handlerInput, 'check');
             return APLUtils.cardForText(handlerInput, {
                 title: 'Bus Salamanca',
-                subtitle: 'Paradas en ' + query,
+                subtitle: t.stopsInSubtitle(query),
                 mainText: speechText,
-                hint: `Prueba "parada ${matches[0].id}".`,
-                reprompt: `Di el número, por ejemplo ${matches[0].id}.`,
-                screenText: 'Toca una parada para ver sus autobuses, o di su número.',
+                hint: t.hintStop(matches[0].id),
+                reprompt: t.sayNumber(matches[0].id),
+                screenText: t.touchStop,
                 choices: matches.map(s => ({ id: String(s.id), label: expandStopName(s.name) })),
             });
         }
@@ -508,7 +534,12 @@ export class Handlers {
             const n = this.getStopNumberFromSlot(handlerInput);
 
             if (n === null) {
-                const speechText = 'No he entendido el número de parada. ¿Qué número de parada quieres guardar?';
+                // "mi parada es esta" can land here, with the word in the number slot. Anything
+                // else is a misheard number: never save another stop in its place.
+                if (THIS_STOP.test(this.getSlotText(handlerInput, 'stopNumber') ?? '')) {
+                    return await this.saveThisStop(handlerInput);
+                }
+                const speechText = textsFor(handlerInput).badSaveNumber;
                 this.setPending(handlerInput, 'save');
                 return handlerInput.responseBuilder
                     .speak(speechText)
@@ -518,6 +549,14 @@ export class Handlers {
 
             return await this.saveStopResponse(handlerInput, n);
         }
+    };
+
+    /** "mi parada es esta", "guárdala": saves the stop just answered. */
+    public SaveThisStopIntentHandler: RequestHandler = {
+        canHandle: (handlerInput: HandlerInput): boolean =>
+            Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
+            && Alexa.getIntentName(handlerInput.requestEnvelope) === 'SaveThisStopIntent',
+        handle: async (handlerInput: HandlerInput): Promise<Response> => await this.saveThisStop(handlerInput),
     };
 
     /**
@@ -533,14 +572,33 @@ export class Handlers {
             const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
 
             if (n === null) {
-                const speechText = 'No he entendido el número de parada. ¿Puedes repetirlo?';
+                const speechText = textsFor(handlerInput).badNumberRepeat;
                 return handlerInput.responseBuilder.speak(speechText).reprompt(speechText).getResponse();
             }
 
             if (attrs.pendingAction === 'save') {
                 return await this.saveStopResponse(handlerInput, n);
             }
-            return await this.returnInfoResponse(handlerInput, String(n));
+            return await this.returnInfoResponse(handlerInput, String(n), attrs.line);
+        }
+    };
+
+    /** "cuándo llega el 4": one line, at the stop said or else the saved one. */
+    public CheckLineIntentHandler: RequestHandler = {
+        canHandle: (handlerInput: HandlerInput): boolean =>
+            Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
+            && Alexa.getIntentName(handlerInput.requestEnvelope) === 'CheckLineIntent',
+        handle: async (handlerInput: HandlerInput): Promise<Response> => {
+            const number = parseStopNumber(Alexa.getSlotValue(handlerInput.requestEnvelope, 'lineNumber'));
+            const line = number === null ? undefined : String(number);
+            const stop = this.getStopNumberFromSlot(handlerInput)
+                ?? await this.storageService.getStop(Alexa.getUserId(handlerInput.requestEnvelope));
+            if (stop) return await this.returnInfoResponse(handlerInput, String(stop), line);
+            if (!line) return await this.LaunchRequestHandler.handle(handlerInput);
+
+            const speechText = textsFor(handlerInput).askStopForLine(line, randomStop());
+            this.setPending(handlerInput, 'check', line);
+            return handlerInput.responseBuilder.speak(speechText).reprompt(speechText).getResponse();
         }
     };
 
@@ -553,18 +611,15 @@ export class Handlers {
             Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
             && Alexa.getIntentName(handlerInput.requestEnvelope) === 'AMAZON.HelpIntent',
         handle: (handlerInput: HandlerInput): Response => {
-            const speechText = 'Puedo consultar los próximos autobuses de Salamanca y ayudarte a elegir la parada. '
-                + OFFER_HELP + ' '
-                + 'Para recordarla, di "guarda la parada 199". '
-                + (mapScreen(handlerInput.requestEnvelope) ? 'En esta pantalla también puedo enseñarte el mapa con los autobuses en directo: di "muéstrame el mapa" o "mapa de la línea 4". ' : '')
-                + `Los números están en el poste y en ${WEB_URL}. ¿Qué quieres hacer?`;
+            const t = textsFor(handlerInput);
+            const speechText = t.help(t.offerHelp, mapScreen(handlerInput.requestEnvelope) ? t.helpMap : '', WEB_URL);
             this.setPending(handlerInput, 'check');
             return APLUtils.cardForText(handlerInput, {
                 title: "Bus Salamanca",
-                subtitle: "Ayuda",
+                subtitle: t.helpSubtitle,
                 mainText: speechText,
-                hint: "Prueba \"paradas de Gran Vía\".",
-                reprompt: 'Di "mis paradas favoritas", "paradas cercanas", una calle, o un número de parada.',
+                hint: t.hintStreet,
+                reprompt: t.helpReprompt,
             });
         }
     };
@@ -592,7 +647,7 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const name = Alexa.getIntentName(handlerInput.requestEnvelope);
             if (name === 'AMAZON.NoIntent') return this.CancelAndStopIntentHandler.handle(handlerInput) as Response;
-            const speechText = '¿Qué número de parada quieres consultar?';
+            const speechText = textsFor(handlerInput).askStopToCheck;
             this.setPending(handlerInput, 'check');
             return handlerInput.responseBuilder.speak(speechText).reprompt(speechText).getResponse();
         }
@@ -604,13 +659,12 @@ export class Handlers {
             Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
             && Alexa.getIntentName(handlerInput.requestEnvelope) === 'AMAZON.FallbackIntent',
         handle: (handlerInput: HandlerInput): Response => {
-            const speechText = 'Lo siento, eso no lo sé hacer. Puedo consultar los próximos autobuses de una parada de Salamanca, '
-                + 'decirte tus favoritas, las que tienes cerca, o buscar una por una calle. '
-                + 'Di, por ejemplo, "consulta la parada 199", "mis paradas favoritas" o "paradas de Gran Vía".';
+            const t = textsFor(handlerInput);
+            const speechText = t.fallback;
             this.setPending(handlerInput, 'check');
             return handlerInput.responseBuilder
                 .speak(speechText)
-                .reprompt('¿Qué número de parada quieres consultar?')
+                .reprompt(t.askStopToCheck)
                 .getResponse();
         }
     };
@@ -622,11 +676,12 @@ export class Handlers {
             return name === 'AMAZON.CancelIntent' || name === 'AMAZON.StopIntent' || name === 'AMAZON.NavigateHomeIntent';
         },
         handle: (handlerInput: HandlerInput): Response => {
+            const t = textsFor(handlerInput);
             return APLUtils.cardForText(handlerInput, {
                 title: "Bus Salamanca",
-                subtitle: "Hasta pronto",
-                mainText: "¡Adiós! Espero que llegues a tiempo al autobús.",
-                hint: "Prueba \"Alexa, abre Bus Salamanca\".",
+                subtitle: t.byeSubtitle,
+                mainText: t.bye,
+                hint: t.hintOpen,
                 endSession: true,
             });
         }
@@ -717,14 +772,15 @@ export class Handlers {
 
     /** The live map of a line, or of every bus; `backStop` adds a button back to that stop. */
     private async showMap(handlerInput: HandlerInput, line?: string, backStop?: number): Promise<Response> {
+        this.forgetLine(handlerInput);
         const screen = mapScreen(handlerInput.requestEnvelope);
+        const t = textsFor(handlerInput);
         if (!screen) {
             return APLUtils.cardForText(handlerInput, {
                 title: "Bus Salamanca",
-                subtitle: "Mapa en directo",
-                mainText: `El mapa con los autobuses en directo se ve en los Echo con pantalla, como el Echo Show, y en ${WEB_URL}. `
-                    + 'Aquí puedo decirte cuándo llega el autobús: di "parada" y el número.',
-                hint: 'Prueba "consulta la parada 199".',
+                subtitle: t.mapSubtitle,
+                mainText: t.mapNeedsScreen(WEB_URL),
+                hint: t.hintCheck(199),
                 endSession: true,
             });
         }
@@ -737,18 +793,18 @@ export class Handlers {
             if (error instanceof WebApiError && error.status === 404 && line) {
                 return APLUtils.cardForText(handlerInput, {
                     title: "Bus Salamanca",
-                    subtitle: `Línea ${line}`,
-                    mainText: `No encuentro la línea ${line} en los autobuses urbanos de Salamanca.`,
-                    hint: 'Prueba "muéstrame el mapa".',
+                    subtitle: t.lineTitle(line),
+                    mainText: t.noSuchLine(line),
+                    hint: t.hintMap,
                     endSession: true,
                 });
             }
             console.error('[map] scene failed:', error);
             return APLUtils.cardForText(handlerInput, {
-                title: "Bus Salamanca - Servicio no disponible",
-                subtitle: "Mapa en directo",
-                mainText: 'Ahora mismo no puedo cargar el mapa de los autobuses. Vuelve a intentarlo en unos minutos.',
-                hint: 'Prueba "consulta la parada 199".',
+                title: t.unavailableTitle,
+                subtitle: t.mapSubtitle,
+                mainText: t.mapUnavailable,
+                hint: t.hintCheck(199),
                 endSession: true,
             });
         }
@@ -760,24 +816,23 @@ export class Handlers {
         };
         const directive = fullMapDirective({
             screen,
-            title: line ? `Línea ${line}` : 'Autobuses en directo',
-            subtitle: line ? 'Recorrido y autobuses en directo' : 'Toda la red de Salamanca',
+            t,
+            title: line ? t.lineTitle(line) : t.liveTitle,
+            subtitle: line ? t.lineMapSubtitle : t.cityMapSubtitle,
             count,
             imageUrl: PUBLIC_WEB_URL + scene.image,
             attribution: scene.attribution,
             map,
             actions: [
-                ...(backStop !== undefined ? [{ label: `‹ Parada ${backStop}`, args: [TOUCH_OPEN_STOP, String(backStop)] }] : []),
-                ...(line ? [{ label: 'Toda la red', args: [TOUCH_OPEN_CITY, backStop !== undefined ? String(backStop) : ''] }] : []),
+                ...(backStop !== undefined ? [{ label: t.backToStop(backStop), args: [TOUCH_OPEN_STOP, String(backStop)] }] : []),
+                ...(line ? [{ label: t.wholeNetwork, args: [TOUCH_OPEN_CITY, backStop !== undefined ? String(backStop) : ''] }] : []),
             ],
         });
         mapStore.put(Alexa.getDeviceId(handlerInput.requestEnvelope), map);
 
-        const howMany = count === 0
-            ? 'Ahora mismo no hay autobuses circulando.'
-            : count === 1 ? 'Ahora hay un autobús circulando.' : `Ahora hay ${count} autobuses circulando.`;
-        const speech = line ? `Este es el recorrido de la línea ${line}. ${howMany}` : `Este es el mapa de los autobuses en directo. ${howMany}`;
-        return this.liveMapResponse(handlerInput, directive, speech, line ? `Bus Salamanca - Línea ${line}` : 'Bus Salamanca - Mapa');
+        const howMany = t.busesSpeech(count);
+        const speech = line ? t.lineMapSpeech(line, howMany) : t.cityMapSpeech(howMany);
+        return this.liveMapResponse(handlerInput, directive, speech, line ? t.lineCard(line) : t.mapCard);
     }
 
     /**
@@ -820,20 +875,21 @@ export class Handlers {
                     : Promise.resolve(null),
             ]);
 
+            const t = textsFor(handlerInput);
             const commands: any[] = [];
             // A failed refresh changes nothing on screen: the buses stay put until the next one.
             if (vehicles) {
                 const update = known ? updateSlots(map.slots, vehicles) : resetSlots(map.pool, vehicles);
                 map.slots = update.slots;
                 commands.push(...update.commands);
-                if (map.kind !== 'stop') commands.push(...countCommands(vehicles.length));
+                if (map.kind !== 'stop') commands.push(...countCommands(vehicles.length, t));
             }
-            if (arrivals) commands.push(...arrivalRowCommands(map.rows!, arrivalRows(arrivals)));
+            if (arrivals) commands.push(...arrivalRowCommands(map.rows!, arrivalRows(arrivals, t)));
 
             if (vehicles || known) {
                 if (keepGoing) mapStore.put(deviceId, map); else mapStore.drop(map.gen);
             }
-            handlerInput.responseBuilder.addDirective(tickDirective(commands, keepGoing, map) as Directive);
+            handlerInput.responseBuilder.addDirective(tickDirective(commands, keepGoing, map, t) as Directive);
             if (!keepGoing) handlerInput.responseBuilder.withShouldEndSession(true);
             return handlerInput.responseBuilder.getResponse();
         }
@@ -921,6 +977,7 @@ export class Handlers {
      * is only matched against stop names here; it is not stored, logged or sent anywhere.
      */
     private async streetStopsResponse(handlerInput: HandlerInput, address: DeviceAddress): Promise<Response> {
+        const t = textsFor(handlerInput);
         const line = String(address.addressLine1 ?? '').trim();
         const street = streetOnly(line);
         const city = normalise(String(address.city ?? ''));
@@ -928,11 +985,10 @@ export class Handlers {
             this.setPending(handlerInput, 'check');
             return APLUtils.cardForText(handlerInput, {
                 title: 'Bus Salamanca',
-                subtitle: 'Fuera de Salamanca',
-                mainText: 'La dirección de este dispositivo no está en Salamanca capital, y los autobuses urbanos no llegan ahí. '
-                    + 'Dime una calle de Salamanca, por ejemplo "paradas de Gran Vía", o el número de una parada.',
-                hint: 'Prueba "paradas de Gran Vía".',
-                reprompt: '¿Qué calle busco, o qué número de parada?',
+                subtitle: t.outOfTownSubtitle,
+                mainText: t.outOfTown,
+                hint: t.hintStreet,
+                reprompt: t.whichStreetReprompt,
             });
         }
 
@@ -952,23 +1008,24 @@ export class Handlers {
             if (place) return this.nearPlaceResponse(handlerInput, place, true);
             return APLUtils.cardForText(handlerInput, {
                 title: 'Bus Salamanca',
-                subtitle: 'Paradas cercanas',
-                mainText: `No encuentro paradas en tu calle, ${street}. Dime una calle cercana, por ejemplo "paradas de Gran Vía", o el número del poste.`,
-                hint: 'Prueba "paradas de Gran Vía".',
-                reprompt: '¿Qué calle busco, o qué número de parada?',
+                subtitle: t.nearbySubtitle,
+                mainText: t.noStopsOnYourStreet(t.place(street)),
+                hint: t.hintStreet,
+                reprompt: t.whichStreetReprompt,
             });
         }
-        const list = this.joinSpoken(onStreet.map(s => `la ${s.stop.id}, ${spokenStopName(s.stop.name)}`));
+        this.offered(handlerInput, onStreet.map(s => s.stop.id));
+        const first = onStreet[0]!.stop;
         const speechText = onStreet.length === 1
-            ? `En tu calle está la parada ${onStreet[0]!.stop.id}, ${spokenStopName(onStreet[0]!.stop.name)}. Di "parada ${onStreet[0]!.stop.id}" y te digo los autobuses.`
-            : `En tu calle están ${list}. Di el número de la que quieras y te digo los autobuses.`;
+            ? t.oneOnYourStreet(first.id, said(t, first.name))
+            : t.severalOnYourStreet(t.join(onStreet.map(s => t.stopItem(s.stop.id, said(t, s.stop.name)))));
         return APLUtils.cardForText(handlerInput, {
             title: 'Bus Salamanca',
-            subtitle: 'Paradas en tu calle',
+            subtitle: t.yourStreetSubtitle,
             mainText: speechText,
-            hint: `Prueba "parada ${onStreet[0]!.stop.id}".`,
-            reprompt: `Di el número, por ejemplo ${onStreet[0]!.stop.id}.`,
-            screenText: 'Toca una parada para ver sus autobuses, o di su número.',
+            hint: t.hintStop(first.id),
+            reprompt: t.sayNumber(first.id),
+            screenText: t.touchStop,
             choices: onStreet.map(s => ({ id: String(s.stop.id), label: expandStopName(s.stop.name) })),
         });
     }
@@ -1003,38 +1060,40 @@ export class Handlers {
     /** "Las paradas más cercanas a Calle del Pico de Jálama son la 199, Camino Miranda, 55, a 10 metros…" */
     private nearPlaceResponse(handlerInput: HandlerInput, place: NamedPlace, yourStreet = false): Response {
         const near = place.stops.slice(0, NEARBY_LIMIT);
-        const list = this.joinSpoken(near.map(n => `la ${n.id}, ${spokenStopName(n.name)}, ${distancePhrase(n.meters)}`));
-        const where = yourStreet ? `tu calle, ${place.name},` : place.name;
-        const speechText = near.length === 1
-            ? `La parada más cercana a ${where} es ${list}. Di el número y te digo los autobuses.`
-            : `Las paradas más cercanas a ${where} son ${list}. Di el número de la que quieras y te digo los autobuses.`;
+        this.offered(handlerInput, near.map(n => n.id));
+        const t = textsFor(handlerInput);
+        const list = t.join(near.map(n => t.stopItem(n.id, said(t, n.name), t.distance(n.meters))));
+        const where = yourStreet ? t.yourStreet(t.place(place.name)) : t.place(place.name);
+        const speechText = t.nearestToPlace(where, list, near.length);
         this.setPending(handlerInput, 'check');
         return APLUtils.cardForText(handlerInput, {
             title: 'Bus Salamanca',
-            subtitle: `Cerca de ${place.name}`,
+            subtitle: t.nearPlaceSubtitle(place.name),
             mainText: speechText,
-            hint: `Prueba "parada ${near[0]!.id}".`,
-            reprompt: `Di el número, por ejemplo ${near[0]!.id}.`,
-            screenText: `Paradas más cercanas a ${place.name}: toca una para ver sus autobuses.`,
-            choices: near.map(n => ({ id: String(n.id), label: expandStopName(n.name), detail: `a ${n.meters} m` })),
+            hint: t.hintStop(near[0]!.id),
+            reprompt: t.sayNumber(near[0]!.id),
+            screenText: t.nearPlaceScreen(place.name),
+            choices: near.map(n => ({ id: String(n.id), label: expandStopName(n.name), detail: t.metersAway(n.meters) })),
         });
     }
 
     /** "mayor": Plaza Mayor and Calle Mayor fit as well. The nearest stop of each, named by its place. */
     private tiedPlacesResponse(handlerInput: HandlerInput, query: string, places: NamedPlace[]): Response {
         const options = places.map(p => ({ place: p.name, stop: p.stops[0]! }));
-        const list = this.joinSpoken(options.map(o =>
-            `cerca de ${o.place}, la ${o.stop.id}, ${spokenStopName(o.stop.name)}, ${distancePhrase(o.stop.meters)}`));
-        const speechText = `Hay varios sitios que se llaman "${query}": ${list}. Di el número de la que quieras, o dime la calle completa.`;
+        this.offered(handlerInput, options.map(o => o.stop.id));
+        const t = textsFor(handlerInput);
+        const list = t.join(options.map(o =>
+            t.tiedItem(t.place(o.place), t.stopItem(o.stop.id, said(t, o.stop.name), t.distance(o.stop.meters)))));
+        const speechText = t.tied(query, list);
         this.setPending(handlerInput, 'check');
         return APLUtils.cardForText(handlerInput, {
             title: 'Bus Salamanca',
-            subtitle: `Varios sitios: ${query}`,
+            subtitle: t.tiedSubtitle(query),
             mainText: speechText,
-            hint: `Prueba "parada ${options[0]!.stop.id}".`,
-            reprompt: `Di el número, por ejemplo ${options[0]!.stop.id}, o la calle completa.`,
-            screenText: `Hay varios sitios que se llaman "${query}". Toca la parada del que buscas.`,
-            choices: options.map(o => ({ id: String(o.stop.id), label: expandStopName(o.stop.name), detail: `${o.place} · a ${o.stop.meters} m` })),
+            hint: t.hintStop(options[0]!.stop.id),
+            reprompt: t.tiedReprompt(options[0]!.stop.id),
+            screenText: t.tiedScreen(query),
+            choices: options.map(o => ({ id: String(o.stop.id), label: expandStopName(o.stop.name), detail: `${o.place} · ${t.metersAway(o.stop.meters)}` })),
         });
     }
 
@@ -1062,11 +1121,6 @@ export class Handlers {
         return named;
     }
 
-    private joinSpoken(parts: string[]): string {
-        if (parts.length <= 1) return parts[0] ?? '';
-        return `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
-    }
-
     private getStopNumberFromSlot(handlerInput: HandlerInput): number | null {
         const request = handlerInput.requestEnvelope.request;
         if (request.type !== 'IntentRequest') return null;
@@ -1091,15 +1145,23 @@ export class Handlers {
         return null;
     }
 
-    private setPending(handlerInput: HandlerInput, action: PendingAction) {
+    private forgetLine(handlerInput: HandlerInput) {
+        const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
+        if (attrs.line === undefined) return;
+        delete attrs.line;
+        handlerInput.attributesManager.setSessionAttributes(attrs);
+    }
+
+    private setPending(handlerInput: HandlerInput, action: PendingAction, line?: string) {
         const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
         attrs.pendingAction = action;
+        attrs.line = line;
         handlerInput.attributesManager.setSessionAttributes(attrs);
     }
 
     private errorResponse(handlerInput: HandlerInput): Response {
         return handlerInput.responseBuilder
-            .speak('Lo siento, ha ocurrido un problema al consultar los autobuses. Inténtalo de nuevo en unos segundos.')
+            .speak(textsFor(handlerInput).error)
             .withShouldEndSession(true)
             .getResponse();
     }
@@ -1114,50 +1176,86 @@ export class Handlers {
             await this.storageService.saveStop(userId, stopNumber);
         } catch (error) {
             console.error('Storage save error:', error);
-            return handlerInput.responseBuilder.speak('No he podido guardar la parada. Inténtalo de nuevo.').getResponse();
+            return handlerInput.responseBuilder.speak(textsFor(handlerInput).saveFromScreenError).getResponse();
         }
         return handlerInput.responseBuilder
-            .speak(`Guardada. La parada ${stopNumber} está en tus favoritas.`)
+            .speak(textsFor(handlerInput).savedFromScreen(stopNumber))
             .addDirective({
                 type: 'Alexa.Presentation.APL.ExecuteCommands',
                 token: MAP_TOKEN,
-                commands: [{ type: 'SetValue', componentId: 'saveLabel', property: 'text', value: '✓ Guardada' }],
+                commands: [{ type: 'SetValue', componentId: 'saveLabel', property: 'text', value: textsFor(handlerInput).savedButton }],
             } as Directive)
             .getResponse();
     }
 
+    private async saveThisStop(handlerInput: HandlerInput): Promise<Response> {
+        const last = this.lastStops.get(this.deviceKey(handlerInput));
+        if (last && Date.now() - last.at < LAST_STOP_TTL_MS) {
+            return await this.saveStopResponse(handlerInput, last.stop);
+        }
+        const speechText = textsFor(handlerInput).whichSave;
+        this.setPending(handlerInput, 'save');
+        return handlerInput.responseBuilder.speak(speechText).reprompt(speechText).getResponse();
+    }
+
+    private deviceKey(handlerInput: HandlerInput): string {
+        const system = handlerInput.requestEnvelope.context.System;
+        // Per person and device: the Echo in the kitchen and the phone are talking about different stops.
+        return `${system.user.userId}|${system.device?.deviceId ?? ''}`;
+    }
+
+    private rememberStop(handlerInput: HandlerInput, stop: number) {
+        const now = Date.now();
+        for (const [key, value] of this.lastStops) {
+            if (now - value.at >= LAST_STOP_TTL_MS) this.lastStops.delete(key);
+        }
+        this.lastStops.set(this.deviceKey(handlerInput), { stop, at: now });
+    }
+
+    /** Several stops have just been offered: "esta" no longer points at any single one. */
+    private offered(handlerInput: HandlerInput, stops: (number | string)[]) {
+        if (stops.length === 1) this.rememberStop(handlerInput, Number(stops[0]));
+        else this.lastStops.delete(this.deviceKey(handlerInput));
+    }
+
     private async saveStopResponse(handlerInput: HandlerInput, stopNumber: number): Promise<Response> {
         const userId = Alexa.getUserId(handlerInput.requestEnvelope);
+        const t = textsFor(handlerInput);
         try {
             await this.storageService.saveStop(userId, stopNumber);
         } catch (error) {
             console.error('Storage save error:', error);
             return handlerInput.responseBuilder
-                .speak('Ha ocurrido un error al guardar la parada. Inténtalo de nuevo.')
+                .speak(t.saveError)
                 .withShouldEndSession(true)
                 .getResponse();
         }
 
-        let addressText = '';
+        let name = '';
         try {
             const stopName = await arrivalsService.getStopName(stopNumber);
-            if (stopName) addressText = `, ${spokenStopName(stopName)}`;
+            if (stopName) name = said(t, stopName);
         } catch { /* best effort */ }
 
         return APLUtils.cardForText(handlerInput, {
             title: "Bus Salamanca",
-            subtitle: `Parada ${stopNumber} guardada`,
-            mainText: `He guardado la parada ${stopNumber}${addressText}. A partir de ahora, con decir "Alexa, abre Bus Salamanca" te diré los próximos autobuses de esa parada.`,
-            hint: "Prueba \"Alexa, abre Bus Salamanca\".",
+            subtitle: t.savedSubtitle(stopNumber),
+            mainText: t.saved(stopNumber, name),
+            hint: t.hintOpen,
             endSession: true,
         });
     }
 
-    private async returnInfoResponse(handlerInput: HandlerInput, stopInfo: string): Promise<Response> {
+    private async returnInfoResponse(handlerInput: HandlerInput, stopInfo: string, line?: string): Promise<Response> {
+        const t = textsFor(handlerInput);
         try {
             console.debug('returnInfoResponse - stopInfo', stopInfo);
+            this.forgetLine(handlerInput);
+            // Asking about another stop ends "esta" for the previous one, even if this one fails.
+            this.lastStops.delete(this.deviceKey(handlerInput));
             // On an Echo Show the map is fetched alongside the arrivals, not after them.
-            const screen = mapScreen(handlerInput.requestEnvelope);
+            // Asked about one line, the answer is short: no map beside it.
+            const screen = line ? null : mapScreen(handlerInput.requestEnvelope);
             const scenePromise = screen
                 ? within(arrivalsService.web.getMapScene({
                     stop: stopInfo, width: stopMapSize(screen).mapWidth, height: stopMapSize(screen).height,
@@ -1169,31 +1267,33 @@ export class Handlers {
             // that to someone standing at a stop would send them home on bad information.
             if (!report.available) {
                 return APLUtils.cardForText(handlerInput, {
-                    title: "Bus Salamanca - Servicio no disponible",
-                    subtitle: "No se puede consultar",
-                    mainText: SERVICE_UNAVAILABLE,
-                    hint: "Vuelve a intentarlo en unos minutos.",
+                    title: t.unavailableTitle,
+                    subtitle: t.cannotCheckSubtitle,
+                    mainText: t.serviceUnavailable,
+                    hint: t.hintRetry,
                     endSession: true,
                 });
             }
 
             if (report.arrivals.length === 0 && report.known === false) {
                 return APLUtils.cardForText(handlerInput, {
-                    title: "Bus Salamanca - Parada " + stopInfo,
-                    subtitle: "Parada desconocida",
-                    mainText: `No encuentro la parada ${stopInfo} en los autobuses urbanos de Salamanca. El número está en el poste de la parada.`,
-                    hint: "Prueba \"consulta la parada 199\".",
+                    title: t.stopCardTitle(stopInfo),
+                    subtitle: t.unknownStopSubtitle,
+                    mainText: t.unknownStop(stopInfo),
+                    hint: t.hintCheck(199),
                     endSession: true,
                 });
             }
 
-            const intro = report.stopName
-                ? `Parada ${stopInfo}, ${spokenStopName(report.stopName)}. `
-                : `Parada ${stopInfo}. `;
-            const spoken = report.arrivals.slice(0, SPOKEN_ARRIVALS);
-            const linesText = report.arrivals.length
-                ? [arrivalsSentence(spoken, SPOKEN_ARRIVALS), doubtSentence(spoken), closuresSentence(spoken)].filter(Boolean).join(' ')
-                : 'Ahora mismo no hay autobuses previstos.';
+            this.rememberStop(handlerInput, Number(stopInfo));
+
+            const name = report.stopName ? said(t, report.stopName) : '';
+            const intro = t.intro(stopInfo, name);
+            const due = line ? report.arrivals.filter(a => a.lineId === line) : report.arrivals;
+            const spoken = due.slice(0, SPOKEN_ARRIVALS);
+            const linesText = due.length
+                ? [arrivalsSentence(spoken, SPOKEN_ARRIVALS, t), doubtSentence(spoken, t), closuresSentence(spoken, t)].filter(Boolean).join(' ')
+                : line ? t.lineNotDue(line) : t.noArrivals;
 
             // Echo Show: the stop and its arrivals beside a live map of the buses coming.
             const scene = screen ? await scenePromise : null;
@@ -1201,29 +1301,29 @@ export class Handlers {
                 return this.stopMapResponse(handlerInput, screen, scene, Number(stopInfo), report.stopName, report.arrivals, intro + linesText);
             }
 
-            if (report.arrivals.length === 0) {
+            if (due.length === 0) {
                 return APLUtils.cardForText(handlerInput, {
-                    title: "Bus Salamanca - Parada " + stopInfo,
-                    subtitle: "Sin autobuses previstos",
-                    mainText: `Ahora mismo no hay autobuses previstos para la parada ${stopInfo}${report.stopName ? ', ' + spokenStopName(report.stopName) : ''}.`,
-                    hint: "Prueba \"consulta la parada 199\".",
+                    title: t.stopCardTitle(stopInfo),
+                    subtitle: t.noArrivalsSubtitle,
+                    mainText: line ? intro + linesText : t.noArrivalsAt(stopInfo, name),
+                    hint: t.hintCheck(199),
                     endSession: true,
                 });
             }
 
             if (Alexa.getSupportedInterfaces(handlerInput.requestEnvelope)['Alexa.Presentation.APL']) {
                 handlerInput.responseBuilder.addDirective(
-                    APLUtils.createDirectivePayload(stopInfo, expandStopName(report.stopName), report.arrivals.slice(0, 6).map(a => ({
+                    APLUtils.createDirectivePayload(stopInfo, expandStopName(report.stopName), due.slice(0, 6).map(a => ({
                         line: a.lineId,
                         minutesRemaining: a.minutesRemaining,
-                        ...rowTiming(a),
-                    })))
+                        ...rowTiming(a, undefined, t),
+                    })), t)
                 );
             }
 
             return handlerInput.responseBuilder
                 .speak(intro + linesText)
-                .withStandardCard("Bus Salamanca - Parada " + stopInfo, linesText, CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
+                .withStandardCard(t.stopCardTitle(stopInfo), plainText(linesText), CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
                 .withShouldEndSession(true)
                 .getResponse();
 
@@ -1250,13 +1350,14 @@ export class Handlers {
             screen,
             stopNumber,
             stopName: expandStopName(stopName || scene.stop?.name || ''),
-            arrivals: arrivalRows(arrivals),
+            arrivals: arrivalRows(arrivals, textsFor(handlerInput)),
+            t: textsFor(handlerInput),
             imageUrl: PUBLIC_WEB_URL + scene.image,
             attribution: scene.attribution,
             map,
         });
         mapStore.put(Alexa.getDeviceId(handlerInput.requestEnvelope), map);
-        return this.liveMapResponse(handlerInput, directive, speech, `Bus Salamanca - Parada ${stopNumber}`);
+        return this.liveMapResponse(handlerInput, directive, speech, textsFor(handlerInput).stopCardTitle(String(stopNumber)));
     }
 
     /**
@@ -1269,7 +1370,7 @@ export class Handlers {
         return handlerInput.responseBuilder
             .speak(speech)
             .addDirective(directive)
-            .withStandardCard(cardTitle, speech, CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
+            .withStandardCard(cardTitle, plainText(speech), CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
             .getResponse();
     }
 

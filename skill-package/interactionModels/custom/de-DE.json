@@ -1,0 +1,181 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "bus salamanca",
+      "intents": [
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        { "name": "AMAZON.RepeatIntent", "samples": [] },
+        { "name": "AMAZON.YesIntent", "samples": [] },
+        { "name": "AMAZON.NoIntent", "samples": [] },
+        {
+          "name": "CheckStopIntent",
+          "slots": [],
+          "samples": [
+            "wann kommt der bus",
+            "wann kommt mein bus",
+            "wann fährt der bus",
+            "wann kommt der nächste bus",
+            "wie lange dauert es bis der bus kommt",
+            "wie lange muss ich warten",
+            "kommt mein bus",
+            "nächster bus",
+            "mein bus",
+            "busse an meiner haltestelle",
+            "prüfe meine haltestelle",
+            "welche busse kommen",
+            "abfahrtszeiten",
+            "wann der bus kommt"
+          ]
+        },
+        {
+          "name": "CheckAnyStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "prüfe haltestelle {stopNumber}",
+            "haltestelle {stopNumber}",
+            "haltestelle nummer {stopNumber}",
+            "wann kommt der bus an haltestelle {stopNumber}",
+            "busse an haltestelle {stopNumber}",
+            "nächste busse an haltestelle {stopNumber}",
+            "wie lange dauert es an haltestelle {stopNumber}",
+            "zeiten für haltestelle {stopNumber}",
+            "ich bin an haltestelle {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckLineIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" },
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "wann kommt linie {lineNumber}",
+            "wann kommt die linie {lineNumber}",
+            "wann fährt linie {lineNumber}",
+            "wann kommt bus {lineNumber}",
+            "wann kommt der {lineNumber}",
+            "wie lange noch für linie {lineNumber}",
+            "linie {lineNumber}",
+            "bus {lineNumber}",
+            "wann kommt linie {lineNumber} an haltestelle {stopNumber}",
+            "wann fährt bus {lineNumber} an haltestelle {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckMyStopIntent",
+          "slots": [],
+          "samples": [
+            "was ist meine haltestelle",
+            "meine haltestelle",
+            "welche haltestelle habe ich gespeichert",
+            "sag mir meine haltestelle"
+          ]
+        },
+        {
+          "name": "SaveThisStopIntent",
+          "slots": [],
+          "samples": [
+            "das ist meine haltestelle",
+            "speichere diese haltestelle",
+            "speichere sie",
+            "merk dir diese haltestelle",
+            "diese haltestelle speichern",
+            "füge diese haltestelle zu meinen favoriten hinzu"
+          ]
+        },
+        {
+          "name": "AddStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "speichere haltestelle {stopNumber}",
+            "merk dir haltestelle {stopNumber}",
+            "haltestelle {stopNumber} speichern",
+            "meine haltestelle ist {stopNumber}",
+            "meine haltestelle ist nummer {stopNumber}",
+            "ändere meine haltestelle auf {stopNumber}",
+            "füge haltestelle {stopNumber} hinzu"
+          ]
+        },
+        {
+          "name": "ListFavoritesIntent",
+          "slots": [],
+          "samples": [
+            "meine lieblingshaltestellen",
+            "was sind meine lieblingshaltestellen",
+            "meine favoriten",
+            "gespeicherte haltestellen",
+            "liste meine haltestellen auf"
+          ]
+        },
+        {
+          "name": "NearbyStopsIntent",
+          "slots": [],
+          "samples": [
+            "haltestellen in der nähe",
+            "welche haltestellen sind in der nähe",
+            "haltestellen bei mir",
+            "wo ist die nächste haltestelle",
+            "nächste haltestelle",
+            "wo kann ich den bus nehmen"
+          ]
+        },
+        {
+          "name": "SearchStreetIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "haltestellen in der straße {street}",
+            "haltestellen in {street}",
+            "haltestellen bei {street}",
+            "haltestellen nahe {street}",
+            "suche haltestellen bei {street}",
+            "welche haltestellen gibt es in {street}",
+            "ich bin in der straße {street}",
+            "haltestellen am platz {street}"
+          ]
+        },
+        {
+          "name": "ShowMapIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "zeig mir die karte",
+            "zeig die karte",
+            "öffne die karte",
+            "karte",
+            "buskarte",
+            "wo sind die busse",
+            "zeig mir die busse",
+            "karte der linie {lineNumber}",
+            "zeig mir linie {lineNumber}",
+            "wo sind die busse der linie {lineNumber}"
+          ]
+        },
+        {
+          "name": "StopNumberOnlyIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "{stopNumber}",
+            "nummer {stopNumber}",
+            "die {stopNumber}",
+            "die nummer {stopNumber}",
+            "es ist die {stopNumber}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

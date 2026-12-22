@@ -24,6 +24,7 @@
  * the session attributes surviving between UserEvents: if the session was renewed, or the server
  * restarted, the next tick rebuilds the map from its arguments and places every bus afresh.
  */
+import { es, type Messages } from '../i18n/index.js';
 import type { MapFrame, MapVehicle } from '../services/WebApiClient.js';
 
 export const MAP_TOKEN = 'BusSalamancaMap';
@@ -349,23 +350,22 @@ export function arrivalRowCommands(rows: number, arrivals: ArrivalRow[]): any[] 
 }
 
 /** Commands for the counter shown on the city and line maps. */
-export function countCommands(count: number): any[] {
+export function countCommands(count: number, t: Messages = es): any[] {
     return [
-        { type: 'SetValue', componentId: 'busCount', property: 'text', value: countText(count) },
+        { type: 'SetValue', componentId: 'busCount', property: 'text', value: t.screen.count(count) },
         { type: 'SetValue', componentId: 'noBuses', property: 'opacity', value: count ? 0 : 1 },
     ];
 }
 
-export function countText(count: number): string {
-    if (count === 0) return 'Ningún autobús circulando';
-    return count === 1 ? '1 autobús circulando' : `${count} autobuses circulando`;
+export function countText(count: number, t: Messages = es): string {
+    return t.screen.count(count);
 }
 
 /** The ExecuteCommands for one tick: apply the batch, wait out the glide, ask for the next tick. */
-export function tickDirective(commands: any[], keepGoing: boolean, map: MapSession) {
+export function tickDirective(commands: any[], keepGoing: boolean, map: MapSession, t: Messages = es) {
     const batch: any[] = [{ type: 'Parallel', commands: [...commands, { type: 'Idle', delay: TICK_MS }] }];
     if (keepGoing) batch.push({ type: 'SendEvent', arguments: [MAP_TICK, map.gen, tickConfig(map)] });
-    else batch.push({ type: 'SetValue', componentId: 'liveLabel', property: 'text', value: 'Pausado · di "Alexa, muestra el mapa"' });
+    else batch.push({ type: 'SetValue', componentId: 'liveLabel', property: 'text', value: t.screen.paused });
     return {
         type: 'Alexa.Presentation.APL.ExecuteCommands',
         token: MAP_TOKEN,
@@ -524,7 +524,9 @@ export function stopMapDirective(opts: {
     attribution: string;
     /** The map being opened; its slots are drawn, and `rows` is set here. */
     map: MapSession;
+    t?: Messages;
 }) {
+    const { screen: text } = opts.t ?? es;
     const { mapWidth, panelWidth, height } = stopMapSize(opts.screen);
     const rows = panelRows(height);
     opts.map.rows = rows;
@@ -583,9 +585,9 @@ export function stopMapDirective(opts: {
         paddingTop: 8,
         paddingBottom: 6,
         items: [
-            touchButton('Mapa de la red', [TOUCH_OPEN_CITY, String(opts.stopNumber)]),
+            touchButton(text.networkMap, [TOUCH_OPEN_CITY, String(opts.stopNumber)]),
             { type: 'Container', width: 10 },
-            touchButton('★ Guardar parada', [TOUCH_SAVE_STOP, String(opts.stopNumber)], { labelId: 'saveLabel' }),
+            touchButton(text.save, [TOUCH_SAVE_STOP, String(opts.stopNumber)], { labelId: 'saveLabel' }),
         ],
     };
 
@@ -600,17 +602,17 @@ export function stopMapDirective(opts: {
         paddingTop: 20,
         paddingBottom: 14,
         items: [
-            { type: 'Text', text: `BUS SALAMANCA · PARADA ${opts.stopNumber}`, fontSize: 14, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1.5, maxLines: 1 },
-            { type: 'Text', text: opts.stopName || `Parada ${opts.stopNumber}`, fontSize: 26, fontWeight: '700', color: '#FFFFFF', maxLines: 2, paddingTop: 4 },
-            { type: 'Text', text: 'Próximos autobuses', fontSize: 14, color: '#9CA3AF', paddingTop: 14, paddingBottom: 4 },
+            { type: 'Text', text: text.panelTitle(opts.stopNumber), fontSize: 14, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1.5, maxLines: 1 },
+            { type: 'Text', text: opts.stopName || text.stop(opts.stopNumber), fontSize: 26, fontWeight: '700', color: '#FFFFFF', maxLines: 2, paddingTop: 4 },
+            { type: 'Text', text: text.nextBuses, fontSize: 14, color: '#9CA3AF', paddingTop: 14, paddingBottom: 4 },
             ...rowItems,
             {
-                type: 'Text', id: 'noArrivals', text: 'Sin autobuses previstos ahora mismo.', fontSize: 16, color: '#9CA3AF',
+                type: 'Text', id: 'noArrivals', text: text.noArrivals, fontSize: 16, color: '#9CA3AF',
                 opacity: opts.arrivals.length ? 0 : 1, position: 'absolute', top: 140, left: 22,
             },
             { type: 'Container', grow: 1 },
             buttons,
-            { type: 'Text', id: 'liveLabel', text: '● En directo · toca un autobús para ver su línea', fontSize: 13, color: '#22C55E', maxLines: 1 },
+            { type: 'Text', id: 'liveLabel', text: text.liveTap, fontSize: 13, color: '#22C55E', maxLines: 1 },
         ],
     };
     const panel = { type: 'Frame', width: panelWidth, height, background: '#0B1220', item: panelContent };
@@ -651,7 +653,9 @@ export function fullMapDirective(opts: {
     map: MapSession;
     /** Buttons under the card: back to a stop, the whole network. */
     actions?: { label: string; args: string[] }[];
+    t?: Messages;
 }) {
+    const t = opts.t ?? es;
     const { width, height } = fullMapSize(opts.screen);
     const actions = (opts.actions ?? []).map(a => touchButton(a.label, a.args));
     const card = {
@@ -667,8 +671,8 @@ export function fullMapDirective(opts: {
             items: [
                 { type: 'Text', text: opts.title, fontSize: 22, fontWeight: '700', color: '#FFFFFF', maxLines: 1 },
                 { type: 'Text', text: opts.subtitle, fontSize: 15, color: '#9CA3AF', maxLines: 1, paddingTop: 2 },
-                { type: 'Text', id: 'busCount', text: countText(opts.count), fontSize: 15, color: '#FFFFFF', paddingTop: 6, maxLines: 1 },
-                { type: 'Text', id: 'liveLabel', text: '● En directo', fontSize: 13, color: '#22C55E', paddingTop: 2, maxLines: 1 },
+                { type: 'Text', id: 'busCount', text: t.screen.count(opts.count), fontSize: 15, color: '#FFFFFF', paddingTop: 6, maxLines: 1 },
+                { type: 'Text', id: 'liveLabel', text: t.screen.live, fontSize: 13, color: '#22C55E', paddingTop: 2, maxLines: 1 },
                 ...(actions.length ? [{
                     type: 'Container', direction: 'row', paddingTop: 10,
                     items: actions.flatMap((a, i) => i ? [{ type: 'Container', width: 8 }, a] : [a]),
@@ -687,7 +691,7 @@ export function fullMapDirective(opts: {
         borderRadius: 14,
         opacity: opts.count ? 0 : 1,
         item: {
-            type: 'Text', text: 'Ahora no hay autobuses circulando. El servicio nocturno es limitado.',
+            type: 'Text', text: t.screen.noBuses,
             fontSize: 16, color: '#E5E7EB', textAlign: 'center', paddingTop: 10, paddingBottom: 10, paddingLeft: 12, paddingRight: 12,
         },
     };

@@ -1,0 +1,188 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "bus salamanca",
+      "intents": [
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        { "name": "AMAZON.RepeatIntent", "samples": [] },
+        { "name": "AMAZON.YesIntent", "samples": [] },
+        { "name": "AMAZON.NoIntent", "samples": [] },
+        {
+          "name": "CheckStopIntent",
+          "slots": [],
+          "samples": [
+            "quand arrive le bus",
+            "quand arrive mon bus",
+            "quand passe le bus",
+            "quand passe le prochain bus",
+            "dans combien de temps arrive le bus",
+            "combien de temps pour le bus",
+            "est-ce que mon bus arrive",
+            "prochain bus",
+            "mon bus",
+            "les bus de mon arrêt",
+            "consulte mon arrêt",
+            "quels bus arrivent",
+            "horaires des bus",
+            "combien de temps dois-je attendre",
+            "de me dire quand arrive le bus"
+          ]
+        },
+        {
+          "name": "CheckAnyStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "consulte l'arrêt {stopNumber}",
+            "arrêt {stopNumber}",
+            "arrêt numéro {stopNumber}",
+            "quand arrive le bus à l'arrêt {stopNumber}",
+            "quand passe le bus à l'arrêt {stopNumber}",
+            "les bus de l'arrêt {stopNumber}",
+            "les prochains bus à l'arrêt {stopNumber}",
+            "combien de temps à l'arrêt {stopNumber}",
+            "horaires de l'arrêt {stopNumber}",
+            "je suis à l'arrêt {stopNumber}",
+            "de consulter l'arrêt {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckLineIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" },
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "quand arrive la ligne {lineNumber}",
+            "quand passe la ligne {lineNumber}",
+            "quand arrive le bus {lineNumber}",
+            "quand passe le {lineNumber}",
+            "combien de temps pour la ligne {lineNumber}",
+            "ligne {lineNumber}",
+            "bus {lineNumber}",
+            "quand arrive la ligne {lineNumber} à l'arrêt {stopNumber}",
+            "quand passe le bus {lineNumber} à l'arrêt {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckMyStopIntent",
+          "slots": [],
+          "samples": [
+            "quel est mon arrêt",
+            "mon arrêt",
+            "dis-moi mon arrêt",
+            "quel arrêt ai-je enregistré"
+          ]
+        },
+        {
+          "name": "SaveThisStopIntent",
+          "slots": [],
+          "samples": [
+            "c'est mon arrêt",
+            "cet arrêt est le mien",
+            "enregistre cet arrêt",
+            "enregistre-le",
+            "garde cet arrêt",
+            "retiens cet arrêt",
+            "ajoute cet arrêt à mes favoris",
+            "d'enregistrer cet arrêt",
+            "de retenir cet arrêt"
+          ]
+        },
+        {
+          "name": "AddStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "enregistre l'arrêt {stopNumber}",
+            "retiens l'arrêt {stopNumber}",
+            "ajoute l'arrêt {stopNumber}",
+            "mon arrêt est le {stopNumber}",
+            "mon arrêt est le numéro {stopNumber}",
+            "change mon arrêt pour le {stopNumber}",
+            "d'enregistrer l'arrêt {stopNumber}"
+          ]
+        },
+        {
+          "name": "ListFavoritesIntent",
+          "slots": [],
+          "samples": [
+            "mes arrêts favoris",
+            "quels sont mes arrêts favoris",
+            "mes favoris",
+            "liste mes arrêts",
+            "arrêts enregistrés"
+          ]
+        },
+        {
+          "name": "NearbyStopsIntent",
+          "slots": [],
+          "samples": [
+            "arrêts proches",
+            "arrêts près de moi",
+            "quels arrêts sont près de moi",
+            "où est l'arrêt le plus proche",
+            "l'arrêt le plus proche",
+            "où prendre le bus"
+          ]
+        },
+        {
+          "name": "SearchStreetIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "arrêts rue {street}",
+            "arrêts dans la rue {street}",
+            "arrêts près de {street}",
+            "cherche des arrêts près de {street}",
+            "quels arrêts y a-t-il rue {street}",
+            "l'arrêt le plus proche de {street}",
+            "je suis rue {street}",
+            "arrêts place {street}",
+            "arrêts avenue {street}"
+          ]
+        },
+        {
+          "name": "ShowMapIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "montre la carte",
+            "montre-moi la carte",
+            "ouvre la carte",
+            "la carte",
+            "carte des bus",
+            "où sont les bus",
+            "montre les bus",
+            "de montrer la carte",
+            "carte de la ligne {lineNumber}",
+            "montre la ligne {lineNumber}",
+            "où sont les bus de la ligne {lineNumber}"
+          ]
+        },
+        {
+          "name": "StopNumberOnlyIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "{stopNumber}",
+            "le {stopNumber}",
+            "numéro {stopNumber}",
+            "le numéro {stopNumber}",
+            "c'est le {stopNumber}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

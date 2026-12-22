@@ -26,10 +26,123 @@
           ],
           "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
           "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+        },
+        "en-GB": {
+          "name": "Bus Salamanca",
+          "summary": "Real time arrivals of Salamanca (Spain) city buses at your stop.",
+          "description": "Bus Salamanca tells you when the next city buses of Salamanca (Spain) reach any stop, using live data. Check a stop by number or a single line, save favourite stops, find stops nearby or by street. Stop numbers are on the stop signs and at https://bussalamanca.juanman.tech. Independent open source project, not affiliated with the bus operator or the city council. Times are estimates.",
+          "examplePhrases": [
+            "Alexa, open Bus Salamanca",
+            "Alexa, ask Bus Salamanca when is line four",
+            "Alexa, ask Bus Salamanca for stops near me"
+          ],
+          "keywords": [
+            "bus",
+            "salamanca",
+            "stop",
+            "transport",
+            "real time"
+          ],
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+        },
+        "en-US": {
+          "name": "Bus Salamanca",
+          "summary": "Real time arrivals of Salamanca (Spain) city buses at your stop.",
+          "description": "Bus Salamanca tells you when the next city buses of Salamanca (Spain) reach any stop, using live data. Check a stop by number or a single line, save favourite stops, find stops nearby or by street. Stop numbers are on the stop signs and at https://bussalamanca.juanman.tech. Independent open source project, not affiliated with the bus operator or the city council. Times are estimates.",
+          "examplePhrases": [
+            "Alexa, open Bus Salamanca",
+            "Alexa, ask Bus Salamanca when is line four",
+            "Alexa, ask Bus Salamanca for stops near me"
+          ],
+          "keywords": [
+            "bus",
+            "salamanca",
+            "stop",
+            "transport",
+            "real time"
+          ],
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+        },
+        "fr-FR": {
+          "name": "Bus Salamanca",
+          "summary": "Les prochains bus urbains de Salamanque à votre arrêt, en temps réel.",
+          "description": "Bus Salamanca vous dit quand arrivent les prochains bus urbains de Salamanque (Espagne). Consultez un arrêt par son numéro ou une ligne, enregistrez vos arrêts favoris, cherchez les arrêts proches ou par rue. Les numéros sont sur les poteaux et sur https://bussalamanca.juanman.tech. Projet indépendant et open source, sans lien avec l'opérateur ni la mairie. Les horaires sont des estimations.",
+          "examplePhrases": [
+            "Alexa, ouvre Bus Salamanca",
+            "Alexa, demande à Bus Salamanca quand arrive la ligne quatre",
+            "Alexa, demande à Bus Salamanca les arrêts proches"
+          ],
+          "keywords": [
+            "bus",
+            "salamanque",
+            "arrêt",
+            "transport",
+            "temps réel"
+          ],
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+        },
+        "de-DE": {
+          "name": "Bus Salamanca",
+          "summary": "Echtzeit-Ankünfte der Stadtbusse von Salamanca an deiner Haltestelle.",
+          "description": "Bus Salamanca sagt dir, wann die nächsten Stadtbusse in Salamanca (Spanien) kommen. Frag eine Haltestelle nach Nummer oder eine Linie ab, speichere Lieblingshaltestellen, suche in der Nähe oder nach Straße. Die Nummern stehen am Haltestellenschild und auf https://bussalamanca.juanman.tech. Unabhängiges Open-Source-Projekt ohne Verbindung zum Betreiber oder zur Stadt. Zeiten sind Schätzungen.",
+          "examplePhrases": [
+            "Alexa, öffne Bus Salamanca",
+            "Alexa, frag Bus Salamanca wann kommt Linie vier",
+            "Alexa, frag Bus Salamanca nach Haltestellen in der Nähe"
+          ],
+          "keywords": [
+            "bus",
+            "salamanca",
+            "haltestelle",
+            "nahverkehr",
+            "echtzeit"
+          ],
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+        },
+        "it-IT": {
+          "name": "Bus Salamanca",
+          "summary": "Gli autobus urbani di Salamanca alla tua fermata, in tempo reale.",
+          "description": "Bus Salamanca ti dice quando arrivano i prossimi autobus urbani di Salamanca (Spagna). Controlla una fermata per numero o una linea, salva le fermate preferite, cerca quelle vicine o per via. I numeri sono sul palo e su https://bussalamanca.juanman.tech. Progetto indipendente e open source, non affiliato all'operatore né al comune. Gli orari sono stime.",
+          "examplePhrases": [
+            "Alexa, apri Bus Salamanca",
+            "Alexa, chiedi a Bus Salamanca quando arriva la linea quattro",
+            "Alexa, chiedi a Bus Salamanca le fermate vicine"
+          ],
+          "keywords": [
+            "autobus",
+            "salamanca",
+            "fermata",
+            "trasporto",
+            "tempo reale"
+          ],
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+        },
+        "pt-BR": {
+          "name": "Bus Salamanca",
+          "summary": "Os ônibus urbanos de Salamanca na sua parada, em tempo real.",
+          "description": "Bus Salamanca diz quando chegam os próximos ônibus urbanos de Salamanca (Espanha). Consulte uma parada pelo número ou uma linha, salve paradas favoritas, procure as próximas ou por rua. Os números estão no poste e em https://bussalamanca.juanman.tech. Projeto independente e de código aberto, sem vínculo com a operadora nem com a prefeitura. Os horários são estimativas.",
+          "examplePhrases": [
+            "Alexa, abrir Bus Salamanca",
+            "Alexa, pergunte ao Bus Salamanca quando chega a linha quatro",
+            "Alexa, peça ao Bus Salamanca paradas próximas"
+          ],
+          "keywords": [
+            "ônibus",
+            "salamanca",
+            "parada",
+            "transporte",
+            "tempo real"
+          ],
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
         }
       },
-      "isAvailableWorldwide": false,
-      "distributionCountries": ["ES"],
+      "isAvailableWorldwide": true,
       "testingInstructions": "1) Di 'abre bus salamanca' sin parada guardada: ofrece favoritas, paradas cercanas y búsqueda por calle, y mantiene la sesión abierta. Responde 'la 199' para escuchar los autobuses. 2) Di 'dile a bus salamanca que guarde la parada 199', luego 'guarda la parada 41', y 'cuáles son mis paradas favoritas': dice las dos y pregunta cuál consultar. 3) 'paradas cercanas' pide el permiso de ubicación la primera vez y, si se concede, dice las paradas a menos de 700 metros. 4) 'paradas de Gran Vía' encuentra varias paradas de esa calle y pregunta el número. Si la calle solo tiene una, dice sus autobuses. 5) 'ayuda' repite estas tres opciones. Las paradas 1-300 devuelven datos reales de Salamanca de Transportes; de noche puede no haber autobuses previstos y la skill lo indica.",
       "category": "PUBLIC_TRANSPORTATION",
       "distributionMode": "PUBLIC"
@@ -68,6 +181,30 @@
       "containsAds": false,
       "locales": {
         "es-ES": {
+          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
+          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+        },
+        "en-GB": {
+          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
+          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+        },
+        "en-US": {
+          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
+          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+        },
+        "fr-FR": {
+          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
+          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+        },
+        "de-DE": {
+          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
+          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+        },
+        "it-IT": {
+          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
+          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+        },
+        "pt-BR": {
           "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
           "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
         }

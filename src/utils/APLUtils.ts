@@ -1,6 +1,7 @@
 import { Directive, Response, ui } from 'ask-sdk-model';
 import { HandlerInput } from 'ask-sdk-core';
 import * as Alexa from 'ask-sdk-core';
+import { es, plainText, type Messages } from '../i18n/index.js';
 import { TOUCH_OPEN_STOP } from './MapAPL.js';
 
 const IS_DEV = process.env.IS_DEV || '';
@@ -23,7 +24,7 @@ export interface StopChoice {
 }
 
 export const APLUtils = {
-    buildCardDocument(stopNumber: string, stopAddress: string, lines: BusLineInfo[]) {
+    buildCardDocument(stopNumber: string, stopAddress: string, lines: BusLineInfo[], t: Messages = es) {
         return {
             "type": "APL",
             "version": "2024.3",
@@ -90,7 +91,7 @@ export const APLUtils = {
                                         "items": [
                                             {
                                                 "type": "AlexaHeader",
-                                                "headerTitle": IS_DEV + `BUS SALAMANCA - PARADA ${stopNumber} `,
+                                                "headerTitle": IS_DEV + t.screen.header(stopNumber),
                                                 "headerSubtitle": stopAddress,
                                                 "headerAttributionImage": "https://m.media-amazon.com/images/I/41E21ldSofL.png",
                                                 "opacity": "@opacityNonResponse",
@@ -104,7 +105,7 @@ export const APLUtils = {
                                                 "when": "${@viewportProfile == @hubRoundSmall}"
                                             },
                                             {
-                                                "text": "Próximas líneas de autobuses en llegar: ",
+                                                "text": t.screen.nextLines,
                                                 "textAlign": "center",
                                                 "type": "Text",
                                                 "when": "${@viewportProfile != @hubRoundSmall}",
@@ -124,14 +125,14 @@ export const APLUtils = {
                                                 "items": [
                                                     {
                                                         "type": "Text",
-                                                        "text": `Línea ${l.line}`,
+                                                        "text": t.screen.line(l.line),
                                                         "width": "45%",
                                                         "textAlign": "right",
                                                         "alignSelf": "center"
                                                     },
                                                     {
                                                         "type": "Text",
-                                                        "text": (l.when ?? ((l.minutesRemaining < 1) ? "llegando" : `en ${l.minutesRemaining} minutos`))
+                                                        "text": (l.when ?? t.screen.inMinutes(l.minutesRemaining))
                                                             + (l.clock ? ` · ${l.clock}` : ''),
                                                         "alignSelf": "center",
                                                         "width": "55%",
@@ -150,8 +151,8 @@ export const APLUtils = {
         };
     },
 
-    createDirectivePayload(stopNumber: string, stopAddress: string, lines: BusLineInfo[]): Directive {
-        const cardDocument = this.buildCardDocument(stopNumber, stopAddress, lines);
+    createDirectivePayload(stopNumber: string, stopAddress: string, lines: BusLineInfo[], t: Messages = es): Directive {
+        const cardDocument = this.buildCardDocument(stopNumber, stopAddress, lines, t);
         return {
             type: 'Alexa.Presentation.APL.RenderDocument',
             token: APL_TOKEN_CARD,
@@ -339,9 +340,10 @@ export const APLUtils = {
         /** Shorter text above the choices; the speech already names every stop. */
         screenText?: string,
     }): Response {
+        const text = plainText(mainText);
         const cardDocument = choices?.length
-            ? this.buildChoicesDocument(title, subtitle, screenText ?? mainText, choices, hint)
-            : this.buildCardTextDocument(title, subtitle, mainText, hint);
+            ? this.buildChoicesDocument(title, subtitle, plainText(screenText ?? mainText), choices, hint)
+            : this.buildCardTextDocument(title, subtitle, text, hint);
 
         if (Alexa.getSupportedInterfaces(handlerInput.requestEnvelope)['Alexa.Presentation.APL']) {
             handlerInput.responseBuilder.addDirective({
@@ -355,7 +357,7 @@ export const APLUtils = {
             .speak(mainText)
             .withStandardCard(
                 title + (subtitle ? " - " + subtitle : ""),
-                mainText,
+                text,
                 "https://m.media-amazon.com/images/I/41E21ldSofL.png",
                 "https://bussalamanca.s3.eu-west-1.amazonaws.com/publicimages/BusSalamancaBackground.png",
             );

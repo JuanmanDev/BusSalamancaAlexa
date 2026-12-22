@@ -39,7 +39,45 @@
             "qué autobuses llegan",
             "tiempos de llegada",
             "tiempos de espera",
-            "información de mi parada"
+            "información de mi parada",
+            "cuándo llega mi bus",
+            "cuándo viene mi bus",
+            "cuándo pasa mi bus",
+            "cuándo viene mi autobús",
+            "cuándo pasa mi autobús",
+            "cuándo viene el bus",
+            "cuándo pasa el bus",
+            "cuánto falta para mi bus",
+            "cuánto falta para mi autobús",
+            "cuánto falta para el bus",
+            "cuánto tarda mi bus",
+            "mi bus",
+            "mi autobús",
+            "próximo bus",
+            "próximo autobús",
+            "qué autobuses pasan por mi parada",
+            "qué llega a mi parada",
+            "viene ya el autobús",
+            "viene ya mi bus",
+            "ya viene el autobús",
+            "falta mucho para el autobús",
+            "falta mucho para mi bus",
+            "cuánto me queda para el bus",
+            "cuánto tengo que esperar",
+            "cuánto tiempo tengo que esperar",
+            "a qué hora pasa el autobús",
+            "a qué hora llega mi bus",
+            "a qué hora viene el bus",
+            "me da tiempo a coger el bus",
+            "tengo que salir ya",
+            "cuál es el siguiente autobús",
+            "el siguiente bus",
+            "cómo van los autobuses de mi parada",
+            "que me diga los autobuses de mi parada",
+            "que me diga cuándo llega el autobús",
+            "cuándo tengo el próximo bus",
+            "si viene el bus",
+            "si falta mucho para el autobús"
           ]
         },
         {
@@ -84,7 +122,55 @@
             "necesito los autobuses de la parada {stopNumber}",
             "cuándo llega el autobús a la {stopNumber}",
             "consulta la {stopNumber}",
-            "revisa la {stopNumber}"
+            "revisa la {stopNumber}",
+            "cuándo pasa el bus por la parada {stopNumber}",
+            "cuándo viene el bus a la parada {stopNumber}",
+            "cuánto falta para el bus en la parada {stopNumber}",
+            "qué buses pasan por la parada {stopNumber}",
+            "buses de la parada {stopNumber}",
+            "autobuses de la {stopNumber}",
+            "estoy en la parada {stopNumber}",
+            "qué viene a la parada {stopNumber}",
+            "qué hay en la parada {stopNumber}",
+            "a qué hora pasa el bus por la parada {stopNumber}",
+            "falta mucho en la parada {stopNumber}",
+            "cuánto tengo que esperar en la parada {stopNumber}",
+            "el siguiente autobús de la parada {stopNumber}",
+            "que me diga los autobuses de la parada {stopNumber}",
+            "que mire la parada {stopNumber}",
+            "que consulte la parada {stopNumber}",
+            "los buses de la {stopNumber}",
+            "dime la parada {stopNumber}",
+            "cómo está la parada {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckLineIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" },
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "cuándo llega el {lineNumber}",
+            "cuándo pasa el {lineNumber}",
+            "cuándo viene el {lineNumber}",
+            "cuánto falta para el {lineNumber}",
+            "cuánto tarda el {lineNumber}",
+            "a qué hora pasa el {lineNumber}",
+            "viene ya el {lineNumber}",
+            "cuándo llega la línea {lineNumber}",
+            "cuándo pasa la línea {lineNumber}",
+            "cuánto falta para la línea {lineNumber}",
+            "cuánto tarda la línea {lineNumber}",
+            "el autobús de la línea {lineNumber}",
+            "cuándo viene el bus de la línea {lineNumber}",
+            "la línea {lineNumber}",
+            "cuándo llega el {lineNumber} a la parada {stopNumber}",
+            "cuándo pasa el {lineNumber} por la parada {stopNumber}",
+            "cuánto falta para el {lineNumber} en la parada {stopNumber}",
+            "la línea {lineNumber} en la parada {stopNumber}",
+            "que me diga cuándo llega el {lineNumber}",
+            "que me diga cuándo llega la línea {lineNumber}"
           ]
         },
         {
@@ -105,7 +191,43 @@
             "ver mi parada",
             "muéstrame mi parada",
             "tengo alguna parada guardada",
-            "qué parada uso"
+            "qué parada uso",
+            "qué parada me has guardado",
+            "recuérdame cuál es mi parada",
+            "que me diga mi parada",
+            "qué número es mi parada"
+          ]
+        },
+        {
+          "name": "SaveThisStopIntent",
+          "slots": [],
+          "samples": [
+            "mi parada es esta",
+            "mi parada es esa",
+            "mi parada es esta parada",
+            "esta es mi parada",
+            "esa es mi parada",
+            "esta es la mía",
+            "esta parada es la mía",
+            "guarda esta",
+            "guarda esta parada",
+            "guarda esa parada",
+            "guardar esta parada",
+            "guárdala",
+            "guárdame esta parada",
+            "guárdala como mi parada",
+            "recuerda esta parada",
+            "memoriza esta parada",
+            "apunta esta parada",
+            "pon esta como mi parada",
+            "quiero guardar esta parada",
+            "quiero que esta sea mi parada",
+            "añade esta a mis favoritas",
+            "añádela a favoritas",
+            "guarde esta parada",
+            "guarde esta",
+            "recuerde esta parada",
+            "la guarde"
           ]
         },
         {
@@ -141,7 +263,20 @@
             "usa la parada {stopNumber}",
             "usa la parada {stopNumber} por defecto",
             "guarda la {stopNumber}",
-            "guarda la {stopNumber} como mi parada"
+            "guarda la {stopNumber} como mi parada",
+            "mi parada es {stopNumber}",
+            "mi parada es la parada {stopNumber}",
+            "la mía es la {stopNumber}",
+            "mi parada es la {stopNumber} guárdala",
+            "guarde la parada {stopNumber}",
+            "guarde la {stopNumber}",
+            "recuerde la parada {stopNumber}",
+            "añade la parada {stopNumber} a favoritas",
+            "añade la {stopNumber} a mis favoritas",
+            "que apunte la parada {stopNumber}",
+            "que se acuerde de la parada {stopNumber}",
+            "mi parada de siempre es la {stopNumber}",
+            "yo uso la parada {stopNumber}"
           ]
         },
         {
@@ -160,7 +295,13 @@
             "lista mis paradas favoritas",
             "lista de favoritas",
             "paradas favoritas",
-            "paradas guardadas"
+            "paradas guardadas",
+            "qué favoritas tengo",
+            "enséñame mis paradas",
+            "que me diga mis paradas favoritas",
+            "qué paradas me sé",
+            "mis paradas de siempre",
+            "léeme mis favoritas"
           ]
         },
         {
@@ -179,7 +320,17 @@
             "busca paradas cercanas",
             "busca las paradas de cerca",
             "dónde está la parada más cercana",
-            "cuál es la parada más cercana"
+            "cuál es la parada más cercana",
+            "paradas por aquí",
+            "qué paradas hay por aquí",
+            "qué parada tengo al lado",
+            "hay alguna parada cerca",
+            "dónde cojo el bus",
+            "dónde puedo coger el autobús",
+            "que busque paradas cercanas",
+            "paradas junto a mí",
+            "qué parada me pilla más cerca",
+            "la parada más próxima"
           ]
         },
         {
@@ -219,7 +370,12 @@
             "qué paradas hay cerca de {street}",
             "estoy en la calle {street}",
             "vivo en la calle {street}",
-            "paradas junto a {street}"
+            "paradas junto a {street}",
+            "que busque paradas en {street}",
+            "que busque paradas cerca de {street}",
+            "voy a {street} qué paradas hay",
+            "dónde cojo el bus en {street}",
+            "hay paradas en {street}"
           ]
         },
         {
@@ -360,7 +516,15 @@
             "por dónde va el {lineNumber}",
             "recorrido de la línea {lineNumber}",
             "muéstrame el recorrido de la línea {lineNumber}",
-            "mapa del {lineNumber}"
+            "mapa del {lineNumber}",
+            "que me enseñe el mapa",
+            "que muestre el mapa",
+            "quiero ver el mapa",
+            "ver el mapa en directo",
+            "dónde están ahora los buses",
+            "dónde viene el autobús",
+            "ponme el mapa",
+            "que me enseñe la línea {lineNumber}"
           ]
         },
         {

@@ -1,0 +1,221 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "bus salamanca",
+      "intents": [
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        { "name": "AMAZON.RepeatIntent", "samples": [] },
+        { "name": "AMAZON.YesIntent", "samples": [] },
+        { "name": "AMAZON.NoIntent", "samples": [] },
+        {
+          "name": "CheckStopIntent",
+          "slots": [],
+          "samples": [
+            "when is the bus coming",
+            "when is my bus",
+            "when is my bus coming",
+            "when does the bus arrive",
+            "when is the next bus",
+            "how long for the bus",
+            "how long until my bus",
+            "how long do I have to wait",
+            "is my bus coming",
+            "is the bus nearly here",
+            "next bus",
+            "my bus",
+            "next buses at my stop",
+            "check my stop",
+            "what buses are coming",
+            "bus times",
+            "arrival times",
+            "do I need to leave now",
+            "when the bus is coming",
+            "about my bus",
+            "for the next bus"
+          ]
+        },
+        {
+          "name": "CheckAnyStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "check stop {stopNumber}",
+            "stop {stopNumber}",
+            "stop number {stopNumber}",
+            "bus stop {stopNumber}",
+            "when is the bus at stop {stopNumber}",
+            "when is the next bus at stop {stopNumber}",
+            "how long for the bus at stop {stopNumber}",
+            "buses at stop {stopNumber}",
+            "next buses at stop {stopNumber}",
+            "what is coming to stop {stopNumber}",
+            "times for stop {stopNumber}",
+            "I am at stop {stopNumber}",
+            "about stop {stopNumber}",
+            "to check stop {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckLineIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" },
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "when is line {lineNumber}",
+            "when is line {lineNumber} coming",
+            "when does line {lineNumber} arrive",
+            "when is the number {lineNumber} bus",
+            "when is the number {lineNumber} coming",
+            "when is bus {lineNumber}",
+            "how long for line {lineNumber}",
+            "how long for bus {lineNumber}",
+            "line {lineNumber}",
+            "bus {lineNumber}",
+            "where is line {lineNumber} at stop {stopNumber}",
+            "when is line {lineNumber} at stop {stopNumber}",
+            "when is bus {lineNumber} at stop {stopNumber}",
+            "how long for line {lineNumber} at stop {stopNumber}"
+          ]
+        },
+        {
+          "name": "CheckMyStopIntent",
+          "slots": [],
+          "samples": [
+            "what is my stop",
+            "which stop do I have",
+            "which is my saved stop",
+            "tell me my stop",
+            "my stop",
+            "what stop did I save"
+          ]
+        },
+        {
+          "name": "SaveThisStopIntent",
+          "slots": [],
+          "samples": [
+            "this is my stop",
+            "that is my stop",
+            "save this stop",
+            "save that stop",
+            "save it",
+            "save this one",
+            "remember this stop",
+            "make this my stop",
+            "add this to my favourites",
+            "add it to my favorites",
+            "to save this stop",
+            "to remember this stop"
+          ]
+        },
+        {
+          "name": "AddStopIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "save stop {stopNumber}",
+            "remember stop {stopNumber}",
+            "add stop {stopNumber}",
+            "set stop {stopNumber}",
+            "my stop is {stopNumber}",
+            "my stop is number {stopNumber}",
+            "make stop {stopNumber} my stop",
+            "change my stop to {stopNumber}",
+            "add stop {stopNumber} to my favourites",
+            "to save stop {stopNumber}",
+            "to remember stop {stopNumber}"
+          ]
+        },
+        {
+          "name": "ListFavoritesIntent",
+          "slots": [],
+          "samples": [
+            "my favourite stops",
+            "my favorite stops",
+            "what are my favourite stops",
+            "what are my favorite stops",
+            "list my stops",
+            "list my favourites",
+            "saved stops",
+            "which stops have I saved"
+          ]
+        },
+        {
+          "name": "NearbyStopsIntent",
+          "slots": [],
+          "samples": [
+            "stops nearby",
+            "nearby stops",
+            "stops near me",
+            "what stops are near me",
+            "where is the nearest stop",
+            "closest stop",
+            "find stops around here",
+            "where can I catch the bus"
+          ]
+        },
+        {
+          "name": "SearchStreetIntent",
+          "slots": [
+            { "name": "street", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "stops on {street}",
+            "stops in {street}",
+            "stops near {street}",
+            "stop on {street}",
+            "bus stops on {street}",
+            "find stops on {street}",
+            "which stops are on {street}",
+            "nearest stop to {street}",
+            "I am on {street} street",
+            "to find stops on {street}",
+            "street {street}",
+            "square {street}"
+          ]
+        },
+        {
+          "name": "ShowMapIntent",
+          "slots": [
+            { "name": "lineNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "show me the map",
+            "show the map",
+            "open the map",
+            "map",
+            "live map",
+            "bus map",
+            "where are the buses",
+            "show me the buses",
+            "to show the map",
+            "map of line {lineNumber}",
+            "show me line {lineNumber}",
+            "where are the buses on line {lineNumber}",
+            "route of line {lineNumber}"
+          ]
+        },
+        {
+          "name": "StopNumberOnlyIntent",
+          "slots": [
+            { "name": "stopNumber", "type": "AMAZON.NUMBER" }
+          ],
+          "samples": [
+            "{stopNumber}",
+            "number {stopNumber}",
+            "the number {stopNumber}",
+            "it is {stopNumber}",
+            "the {stopNumber}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}
