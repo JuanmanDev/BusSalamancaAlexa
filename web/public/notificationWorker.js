@@ -4,7 +4,7 @@
 // turns that into the system notification (useArrivalNotification.ts).
 
 let intervalId = null;
-const trackedItems = new Map(); // key: alert id, value: { id, lineId, stopId, destination, targetTime, vehicleRef }
+const trackedItems = new Map(); // key: alert id, value: { id, lineId, stopId, destination, targetTime, vehicleRef, status }
 
 self.onmessage = function (e) {
     const { type, payload } = e.data;
@@ -55,9 +55,9 @@ function stopTimer() {
 
 /**
  * The tracked bus among this line's arrivals: by vehicle when the feed names vehicles, else the
- * nearest SIRI time. A named vehicle that is no longer listed has arrived: falling back to time
- * would latch onto the next bus of the line (10–15 min behind, inside the drift window), and the
- * alert would start counting down again instead of saying it is here.
+ * nearest SIRI time. A named vehicle that is no longer listed is gone (arrived, unless it was
+ * unconfirmed): falling back to time would latch onto the next bus of the line (10–15 min behind,
+ * inside the drift window), and the alert would start counting down again.
  */
 function findBus(item, lineArrivals) {
     if (item.vehicleRef && lineArrivals.some(a => a.vehicleRef)) {
@@ -78,12 +78,17 @@ function findBus(item, lineArrivals) {
     return bestMatch && minDiff < 1200000 ? bestMatch : null;
 }
 
-function arrived(id, item) {
+// A bus last listed as doubtful or lost was never seen arriving: its alert ends without saying so.
+function gone(id, item) {
     self.postMessage({
-        type: 'NOTIFICATION_ARRIVED',
+        type: isUnconfirmed(item.status) ? 'NOTIFICATION_ENDED' : 'NOTIFICATION_ARRIVED',
         payload: { id, lineId: item.lineId, stopId: item.stopId }
     });
     trackedItems.delete(id);
+}
+
+function isUnconfirmed(status) {
+    return status === 'doubtful' || status === 'lost';
 }
 
 async function checkArrivals() {
@@ -113,8 +118,8 @@ async function checkArrivals() {
                 const bus = lineArrivals.length > 0 ? findBus(item, lineArrivals) : null;
 
                 if (!bus) {
-                    // Bus disappeared or is too far -> arrived
-                    arrived(id, item);
+                    // Bus disappeared or is too far
+                    gone(id, item);
                     continue;
                 }
 
@@ -125,7 +130,10 @@ async function checkArrivals() {
                     ? new Date(bus.prediction.arrivalTime).getTime()
                     : NaN;
                 const arrivalAt = Number.isFinite(predicted) ? predicted : siriAt;
-                const mins = Math.max(0, Math.round((arrivalAt - Date.now()) / 60000));
+                item.status = isUnconfirmed(bus.status) ? bus.status : 'ok';
+                const unconfirmed = item.status !== 'ok';
+                // Never "now" for a bus we cannot confirm.
+                const mins = Math.max(unconfirmed ? 1 : 0, Math.round((arrivalAt - Date.now()) / 60000));
 
                 // Keep target time fresh in case the bus delays incrementally
                 item.targetTime = siriAt;
@@ -139,7 +147,8 @@ async function checkArrivals() {
                         stopId: item.stopId,
                         destination: bus.destination || item.destination,
                         minutesRemaining: mins,
-                        isEstimate: bus.isEstimate || false,
+                        isEstimate: unconfirmed || bus.isEstimate || false,
+                        status: item.status,
                         approximate: !!bus.approximate,
                         active: true,
                         expected: bus.expectedArrivalTime,

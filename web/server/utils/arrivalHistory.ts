@@ -136,6 +136,7 @@ export function recordArrival(
     // Start cleanup timer if not running
     if (!cleanupTimer) {
         cleanupTimer = setInterval(cleanup, CLEANUP_INTERVAL_MS)
+        cleanupTimer.unref?.()
     }
 }
 

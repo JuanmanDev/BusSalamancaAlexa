@@ -8,7 +8,7 @@ Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduct
 
 | Variable | Default | What it does |
 |---|---|---|
-| `NUXT_DATA_DIR` | `/data` | Writable folder for the last good stop/line catalogues and the arrival model (`arrival-model.json`, written every 2 min and on shutdown). Mount a volume here, or the learnt history is lost on every deploy. |
+| `NUXT_DATA_DIR` | `/data` | Writable folder for the last good stop/line catalogues and the arrival model (`arrival-model.json`, written every 2 min and on shutdown), plus the log of buses the feed announced or dropped wrongly (`ghost-buses.jsonl`). Mount a volume here, or the learnt history is lost on every deploy. |
 | `ARRIVAL_FOLLOW_UP` | on | `0` stops the extra SIRI read the server makes right after a bus is due at a stop someone asked about in the last 10 min (at most 40 pending). That read is how the model learns when nobody is looking. |
 | `TRAFFIC_CLOSURES` | on | `0` stops reading the city's street closures (Ayuntamiento de Salamanca open data, hourly). Arrivals on lines whose route runs along a closed street are then no longer marked "approx." with the closure. |
 | `TRAFFIC_CLOSURES_URL` | city's GeoJSON | Another copy of the closures GeoJSON, if the portal moves it. |

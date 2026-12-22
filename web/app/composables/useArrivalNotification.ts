@@ -5,6 +5,7 @@ import {
     advanceNotice, noticeAlertOptions, noticeTag, progressBar, progressFraction, startNotice,
     NOTICE_TAG_PREFIX, type NoticeState,
 } from '~/utils/arrivalNotice'
+import type { ArrivalStatus } from '~/utils/liveArrivals'
 
 export interface TrackedNotification {
     id: string
@@ -23,7 +24,12 @@ export interface TrackedNotification {
     /** The time the minutes count down to (the server's prediction), as on the arrivals list. */
     arrivalAt?: string
     isEstimate?: boolean
+    /** Not 'ok': the feed's time is not to be trusted and the minutes are our own estimate. */
+    status?: ArrivalStatus
 }
+
+/** What the list shows of an unconfirmed bus, for the notice sent before the worker answers. */
+export type UnconfirmedSeed = Required<Pick<TrackedNotification, 'status' | 'minutesRemaining' | 'arrivalAt'>>
 
 /** Same channel name as public/notification-sw.js. */
 const BUS_ALERT_CHANNEL = 'bus-notifications'
@@ -59,6 +65,9 @@ function initWorker() {
                 updateNotificationContent(payload)
             } else if (type === 'NOTIFICATION_ARRIVED') {
                 handleBusArrived(payload)
+            } else if (type === 'NOTIFICATION_ENDED') {
+                // An unconfirmed bus left the list: closed without saying it arrived.
+                removeTracked(payload.id)
             }
         }
     }
@@ -218,6 +227,7 @@ function updateNotificationContent(payload: any) {
 
     item.minutesRemaining = payload.minutesRemaining
     item.isEstimate = payload.isEstimate
+    item.status = payload.status
     item.expectedArrival = payload.expected
     item.arrivalAt = payload.arrivalAt ?? payload.expected
     item.targetTime = payload.targetTime || item.targetTime
@@ -323,16 +333,16 @@ export function useArrivalNotification() {
         return findTracked(lineId, stopId, targetTime, vehicleRef) !== undefined
     }
 
-    async function toggleTracking(lineId: string, stopId: string, destination: string, targetTime: number, expectedArrivalStr: string, vehicleRef?: string) {
+    async function toggleTracking(lineId: string, stopId: string, destination: string, targetTime: number, expectedArrivalStr: string, vehicleRef?: string, seed?: UnconfirmedSeed) {
         const tracked = findTracked(lineId, stopId, targetTime, vehicleRef)
         if (tracked) {
             removeTracked(tracked.id)
         } else {
-            await startTracking(lineId, stopId, destination, targetTime, expectedArrivalStr, vehicleRef)
+            await startTracking(lineId, stopId, destination, targetTime, expectedArrivalStr, vehicleRef, seed)
         }
     }
 
-    async function startTracking(lineId: string, stopId: string, destination: string, targetTime: number, expectedArrivalStr: string, vehicleRef?: string) {
+    async function startTracking(lineId: string, stopId: string, destination: string, targetTime: number, expectedArrivalStr: string, vehicleRef?: string, seed?: UnconfirmedSeed) {
         if (typeof window === 'undefined') return
 
         // Asked on the tap itself: nothing may be awaited before this, or the browser no
@@ -357,6 +367,7 @@ export function useArrivalNotification() {
         const item: TrackedNotification = {
             id, lineId, stopId, stopName, url: localePath(`/stop/${stopId}`),
             destination, targetTime, expectedArrival: expectedArrivalStr, vehicleRef,
+            ...(seed ? { ...seed, isEstimate: true } : {}),
         }
         activeNotifications.value.push(item)
         // The bar's length (noticeStates) is set by the worker's first answer: its minutes come
@@ -365,7 +376,7 @@ export function useArrivalNotification() {
         initWorker()
         worker?.postMessage({
             type: 'ADD_TRACKING',
-            payload: { id, lineId, stopId, destination, targetTime, vehicleRef }
+            payload: { id, lineId, stopId, destination, targetTime, vehicleRef, status: seed?.status }
         })
 
         if (permission === 'granted') {

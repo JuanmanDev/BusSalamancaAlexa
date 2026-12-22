@@ -53,7 +53,12 @@
     "how_calculated": "Comment est-ce calculé ?",
     "no_recent_data": "Aucune donnée récente pour cet arrêt.",
     "road_closure": "{street} fermée à la circulation jusqu’au {date} : déviations possibles.",
-    "end_of_line": "Terminus"
+    "end_of_line": "Terminus",
+    "status_doubtful": "Non confirmé",
+    "status_lost": "Sans signal",
+    "distance_away": "à environ {m} m",
+    "note_doubtful": "Ligne {line} : l'horaire officiel ne correspond pas à la position du bus. Nous affichons notre propre estimation selon la distance.",
+    "note_lost": "Ligne {line} : le bus a disparu de la liste officielle et nous ne l'avons pas vu arriver. Il peut avoir plus de retard qu'indiqué ou ne pas passer."
   },
   "search_modal": {
     "lines": "Lignes",
@@ -302,6 +307,8 @@
     "approx_far": "Il n'y a pas encore d'historique pour ce bus et il est à 10 minutes ou plus : plus il est loin, moins c'est fiable.",
     "approx_closure": "Une rue est fermée aujourd'hui sur le trajet de la ligne (icône de travaux, avec la rue et la date de fin). Le bus peut être dévié. Nous ne changeons pas les minutes car nous ignorons le retard causé par la fermeture ; nous prévenons seulement.",
     "approx_estimate": "« Estimation » : le bus a disparu de la liste officielle un instant avant d'arriver, et nous le gardons quelques minutes avec sa dernière heure connue pour qu'il ne s'évanouisse pas avant de passer.",
+    "approx_doubtful": "« Non confirmé » : l'horaire officiel indique que le bus arrive, mais sa position montre qu'il est encore loin. Dans ce cas, nous calculons l'heure à partir de la distance restante et de la vitesse habituelle de la ligne. S'il est en avance, nous supposons qu'il attendra son heure.",
+    "approx_lost": "« Sans signal » : le bus a disparu de la liste officielle avant d'arriver. Nous le conservons quelques minutes avec une heure estimée d'après sa dernière position connue, puis nous le retirons s'il réapparaît, s'il passe à l'arrêt ou si nous n'avons plus de nouvelles.",
     "jumps_title": "Pourquoi les horaires sautent",
     "jumps_text": "Le système officiel recalcule l'heure à chaque nouvelle position du bus, et un feu, un arrêt prolongé ou un embouteillage peuvent la déplacer de plusieurs minutes d'un coup. Quand le bus approche, la correction et la marge sont aussi recalculées à partir de prédictions faites à cette distance, si bien que la fourchette change souvent. Et parfois un bus disparaît de la liste un peu avant d'arriver.",
     "fresh_title": "Fraîcheur des données",

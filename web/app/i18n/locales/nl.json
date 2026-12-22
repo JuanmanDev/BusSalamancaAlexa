@@ -53,7 +53,12 @@
     "how_calculated": "Hoe wordt het berekend?",
     "no_recent_data": "Geen recente gegevens voor deze halte.",
     "road_closure": "{street} is tot {date} afgesloten: omleidingen zijn mogelijk.",
-    "end_of_line": "Eindhalte"
+    "end_of_line": "Eindhalte",
+    "status_doubtful": "Onbevestigd",
+    "status_lost": "Geen signaal",
+    "distance_away": "ongeveer {m} m verderop",
+    "note_doubtful": "Lijn {line}: de officiële tijd komt niet overeen met de positie van de bus. We tonen een eigen schatting op basis van de afstand.",
+    "note_lost": "Lijn {line}: de bus is uit de officiële lijst verdwenen en we hebben hem niet zien aankomen. Hij kan later komen dan aangegeven of helemaal niet."
   },
   "search_modal": {
     "lines": "Lijnen",
@@ -302,6 +307,8 @@
     "approx_far": "Er is nog geen historie voor die bus en hij is 10 minuten of meer weg: hoe verder weg, hoe minder betrouwbaar.",
     "approx_closure": "Vandaag is er een straat afgesloten op de route van de lijn (bouwwerkzaamheden-icoon, met straat en einddatum). De bus kan omgeleid zijn. We passen de minuten niet aan, omdat we niet weten hoeveel vertraging de afsluiting geeft; we waarschuwen alleen.",
     "approx_estimate": "„Schatting”: de bus verdween net voor aankomst van de officiële lijst en we houden hem enkele minuten aan met de laatst bekende tijd, zodat hij niet verdwijnt voordat hij voorbijkomt.",
+    "approx_doubtful": "“Onbevestigd”: volgens de officiële tijd komt de bus eraan, maar zijn positie laat zien dat hij nog ver weg is. In dat geval berekenen we de tijd met de resterende afstand en de gebruikelijke snelheid van de lijn. Rijdt hij bovendien voor op schema, dan gaan we ervan uit dat hij op zijn tijd wacht.",
+    "approx_lost": "“Geen signaal”: de bus is vóór aankomst uit de officiële lijst verdwenen. We houden hem enkele minuten zichtbaar met een geschatte tijd vanaf zijn laatst bekende positie, en verwijderen hem als hij weer verschijnt, de halte passeert of als we niets meer van hem vernemen.",
     "jumps_title": "Waarom tijden verspringen",
     "jumps_text": "Het officiële systeem herberekent de tijd bij elke nieuwe buspositie, en een stoplicht, een lange halte of een file kan hem in één keer enkele minuten verschuiven. Naarmate de bus dichterbij komt, worden correctie en marge ook herberekend met voorspellingen van die afstand, dus het bereik verandert vaak. En soms verdwijnt een bus kort voor aankomst van de lijst.",
     "fresh_title": "Hoe actueel de gegevens zijn",

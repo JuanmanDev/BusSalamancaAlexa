@@ -53,7 +53,12 @@
     "how_calculated": "Jak to obliczamy?",
     "no_recent_data": "Brak aktualnych danych dla tego przystanku.",
     "road_closure": "{street} zamknięta dla ruchu do {date}: możliwe objazdy.",
-    "end_of_line": "Koniec trasy"
+    "end_of_line": "Koniec trasy",
+    "status_doubtful": "Niepotwierdzone",
+    "status_lost": "Brak sygnału",
+    "distance_away": "około {m} m stąd",
+    "note_doubtful": "Linia {line}: oficjalny czas nie zgadza się z położeniem autobusu. Pokazujemy własne wyliczenie na podstawie odległości.",
+    "note_lost": "Linia {line}: autobus zniknął z oficjalnej listy i nie widzieliśmy jego przyjazdu. Może przyjechać później niż podano albo wcale."
   },
   "search_modal": {
     "lines": "Linie",
@@ -302,6 +307,8 @@
     "approx_far": "Nie ma jeszcze historii dla tego autobusu, a do przyjazdu jest 10 minut lub więcej: im dalej, tym mniej pewnie.",
     "approx_closure": "Dziś na trasie linii jest zamknięta ulica (ikona robót, z nazwą ulicy i datą końca). Autobus może jechać objazdem. Nie zmieniamy minut, bo nie wiemy, jak bardzo zamknięcie opóźnia; tylko ostrzegamy.",
     "approx_estimate": "„Szacunek”: autobus zniknął z oficjalnej listy tuż przed przyjazdem, a my zatrzymujemy go na kilka minut z ostatnim znanym czasem, by nie zniknął, zanim przejedzie.",
+    "approx_doubtful": "„Niepotwierdzone”: oficjalny czas wskazuje, że autobus już podjeżdża, ale jego położenie pokazuje, że jest jeszcze daleko. W takim przypadku obliczamy czas na podstawie pozostałej odległości i zwykłej prędkości na tej linii. Jeśli autobus jedzie przed czasem, zakładamy, że poczeka na swoją godzinę.",
+    "approx_lost": "„Brak sygnału”: autobus zniknął z oficjalnej listy przed przyjazdem. Zostawiamy go jeszcze przez kilka minut z czasem wyliczonym z ostatniej znanej pozycji i usuwamy, jeśli znowu się pojawi, minie przystanek albo nie będzie już o nim żadnych informacji.",
     "jumps_title": "Dlaczego czasy skaczą",
     "jumps_text": "Oficjalny system przelicza czas przy każdej nowej pozycji autobusu, a światła, długi postój czy korek mogą przesunąć go od razu o kilka minut. Gdy autobus się zbliża, korekta i margines są też przeliczane na podstawie prognoz robionych z tej odległości, więc przedział często się zmienia. Czasem autobus znika z listy tuż przed przyjazdem.",
     "fresh_title": "Jak świeże są dane",

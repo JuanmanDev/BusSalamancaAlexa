@@ -53,7 +53,12 @@
     "how_calculated": "Como é calculado?",
     "no_recent_data": "Não há dados recentes desta parada.",
     "road_closure": "Interdição de trânsito em {street} até {date}: pode haver desvios.",
-    "end_of_line": "Fim de percurso"
+    "end_of_line": "Fim de percurso",
+    "status_doubtful": "Por confirmar",
+    "status_lost": "Sem sinal",
+    "distance_away": "a cerca de {m} m",
+    "note_doubtful": "Linha {line}: a hora oficial não coincide com a posição do autocarro. Mostramos um cálculo próprio consoante a distância a que se encontra.",
+    "note_lost": "Linha {line}: o autocarro desapareceu da lista oficial e não o vimos chegar. Pode demorar mais do que o indicado ou não passar."
   },
   "search_modal": {
     "lines": "Linhas",
@@ -302,6 +307,8 @@
     "approx_far": "Ainda não há histórico para esse autocarro e faltam 10 minutos ou mais: quanto mais longe, menos fiável.",
     "approx_closure": "Hoje há uma rua cortada no percurso da linha (ícone de obras, com a rua e a data de fim). O autocarro pode ir desviado. Não alteramos os minutos porque não sabemos quanto atrasa o corte; apenas avisamos.",
     "approx_estimate": "«Estimativa»: o autocarro desapareceu da lista oficial um instante antes de chegar e mantemo-lo uns minutos com a última hora conhecida, para não se esfumar antes de passar.",
+    "approx_doubtful": "«Por confirmar»: a hora oficial indica que o autocarro está a chegar, mas a sua posição mostra que ainda está longe. Nesse caso calculamos a hora com a distância que falta e a velocidade habitual da linha. Se além disso for adiantado, contamos que espere pela sua hora.",
+    "approx_lost": "«Sem sinal»: o autocarro desapareceu da lista oficial antes de chegar. Mantemo-lo durante alguns minutos com uma hora calculada a partir da sua última posição conhecida e retiramo-lo se voltar a aparecer, se passar pela paragem ou se não tivermos mais informações sobre ele.",
     "jumps_title": "Porque é que os tempos saltam",
     "jumps_text": "O sistema oficial recalcula a hora a cada nova posição do autocarro, e um semáforo, uma paragem longa ou um engarrafamento podem movê-la vários minutos de uma vez. À medida que o autocarro se aproxima, a correção e a margem também são recalculadas com previsões feitas a essa distância, pelo que o intervalo costuma mudar. E por vezes um autocarro desaparece da lista pouco antes de chegar.",
     "fresh_title": "Quão atuais são os dados",

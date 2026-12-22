@@ -6,6 +6,8 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { widgetContent } from '../src/services/WidgetRefresher.ts';
+import { WebApiClient } from '../src/services/WebApiClient.ts';
+import { startFakes } from './fakes.ts';
 
 // 14:00 in Salamanca (winter, UTC+1).
 const NOW = Date.parse('2026-12-22T13:00:00Z');
@@ -54,5 +56,29 @@ describe('widget content', () => {
         assert.doesNotMatch(raw, /"when":/);
         assert.doesNotMatch(raw, /"data":/);
         assert.match(raw, /w\.stops\[1\]\.arrivals\[1\]\.clock/);
+    });
+});
+
+describe('ghost buses on the widget', () => {
+    test('no "<1 min" and no clock time for an unconfirmed bus', () => {
+        const ghosts = new Map([[300, { address: 'C/ Toro, 1', arrivals: [
+            { line: '14', minutes: 0, status: 'doubtful' as const },
+            { line: '3', minutes: 4, minutesLow: 3, minutesHigh: 6, status: 'lost' as const },
+        ] }]]);
+        const c = widgetContent([300], ghosts, NOW);
+        assert.deepEqual(c.arrivals.map(a => [a.label, a.clock]), [['sin confirmar', ''], ['3 a 6 min', 'sin confirmar']]);
+    });
+});
+
+describe('ghost buses from the web API to the widget', () => {
+    test('the snapshot keeps the status', async () => {
+        const world = await startFakes();
+        try {
+            const snapshot = await new WebApiClient(world.webUrl).getSnapshot(300);
+            const c = widgetContent([300], new Map([[300, { ...snapshot, address: 'C/ Toro, 1' }]]), NOW);
+            assert.deepEqual(c.arrivals.map(a => a.label), ['sin confirmar', '3 a 6 min', '8 min']);
+        } finally {
+            await world.close();
+        }
     });
 });

@@ -17,6 +17,12 @@ const GONE_AFTER_MS = 60_000
 
 export type ArrivalsFreshness = 'live' | 'aging' | 'stale'
 
+/**
+ * 'doubtful': the feed's time cannot be true given where the bus is. 'lost': the feed dropped the
+ * bus and nobody saw it arrive. In both the predicted times are the server's own, from the position.
+ */
+export type ArrivalStatus = 'ok' | 'doubtful' | 'lost'
+
 export interface ArrivalPredictionDTO {
     arrivalTime: string
     earliest?: string
@@ -42,6 +48,10 @@ export interface ArrivalDTO {
     closures?: RoadClosure[]
     /** The stop is where this line ends: the bus is finishing its trip (and SIRI gave no destination). */
     terminus?: boolean
+    /** Missing means 'ok'. */
+    status?: ArrivalStatus | null
+    /** How far the bus is, rounded; only for doubtful and lost. */
+    distanceMeters?: number | null
 }
 
 export interface RoadClosure {
@@ -68,6 +78,8 @@ export interface LiveArrival {
     location: { latitude: number, longitude: number } | null
     closures: RoadClosure[]
     terminus: boolean
+    status: ArrivalStatus
+    distanceMeters: number | null
 }
 
 export interface ArrivalView extends LiveArrival {
@@ -88,6 +100,8 @@ export function parseLiveArrival(dto: ArrivalDTO): LiveArrival | null {
     if (siriAt === null) return null
     const at = ms(dto.prediction?.arrivalTime) ?? siriAt
     const vehicleRef = dto.vehicleRef ? String(dto.vehicleRef) : null
+    const status: ArrivalStatus = dto.status === 'doubtful' || dto.status === 'lost' ? dto.status : 'ok'
+    const distance = dto.distanceMeters
     return {
         key: vehicleRef ? `${dto.lineId}:${vehicleRef}` : `${dto.lineId}:${siriAt}`,
         lineId: String(dto.lineId),
@@ -98,12 +112,14 @@ export function parseLiveArrival(dto: ArrivalDTO): LiveArrival | null {
         earliestAt: ms(dto.prediction?.earliest),
         latestAt: ms(dto.prediction?.latest),
         aimedAt: ms(dto.aimedArrivalTime),
-        approximate: !!dto.prediction?.approximate,
+        approximate: status !== 'ok' || !!dto.prediction?.approximate,
         isEstimate: !!dto.isEstimate,
         vehicleRef,
         location: dto.location && Number.isFinite(dto.location.latitude) ? dto.location : null,
         closures: Array.isArray(dto.closures) ? dto.closures.filter(c => c && typeof c.street === 'string' && c.street) : [],
         terminus: !!dto.terminus,
+        status,
+        distanceMeters: status !== 'ok' && typeof distance === 'number' && Number.isFinite(distance) && distance >= 0 ? distance : null,
     }
 }
 
@@ -123,10 +139,13 @@ export function viewArrivals(arrivals: LiveArrival[], now: number): ArrivalView[
     return arrivals
         .filter(a => a.at > now - GONE_AFTER_MS)
         .map(a => {
-            const minutes = minutesUntil(a.at, now)
+            // A bus we cannot confirm never reads as "here": 1 is the least it shows.
+            const least = a.status === 'ok' ? 0 : 1
+            const until = (at: number) => Math.max(least, minutesUntil(at, now))
+            const minutes = until(a.at)
             const ranged = a.approximate && a.earliestAt !== null && a.latestAt !== null
-            const minutesLow = ranged ? minutesUntil(a.earliestAt!, now) : null
-            const minutesHigh = ranged ? minutesUntil(a.latestAt!, now) : null
+            const minutesLow = ranged ? until(a.earliestAt!) : null
+            const minutesHigh = ranged ? until(a.latestAt!) : null
             return {
                 ...a,
                 minutes,

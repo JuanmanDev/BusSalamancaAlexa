@@ -154,3 +154,15 @@ describe('other tools', () => {
         assert.equal(r.isError, true);
     });
 });
+
+describe('ghost buses', () => {
+    test('a doubtful or lost bus is said as unconfirmed, with its status in the data', async () => {
+        const r = await call('get_stop_arrivals', { stopNumber: 300 });
+        assert.equal(r.isError, undefined, textOf(r));
+        const s = r.structuredContent;
+        assert.deepEqual(s.arrivals.map((a: any) => [a.status, a.distanceMeters]), [['doubtful', 900], ['lost', null], ['ok', null]]);
+        assert.doesNotMatch(textOf(r), /llegando|según horario/);
+        assert.match(s.summary, /la línea 14 podría llegar en unos minutos; la línea 3 podría llegar en 3 a 6 minutos/);
+        assert.match(s.summary, /Ojo con la línea 14: .* La línea 3 ha desaparecido/);
+    });
+});

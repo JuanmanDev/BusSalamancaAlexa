@@ -53,7 +53,12 @@
     "how_calculated": "Wie wird das berechnet?",
     "no_recent_data": "Keine aktuellen Daten für diese Haltestelle.",
     "road_closure": "{street} ist bis {date} gesperrt: Umleitungen sind möglich.",
-    "end_of_line": "Endhaltestelle"
+    "end_of_line": "Endhaltestelle",
+    "status_doubtful": "Unbestätigt",
+    "status_lost": "Kein Signal",
+    "distance_away": "etwa {m} m entfernt",
+    "note_doubtful": "Linie {line}: Die offizielle Ankunftszeit passt nicht zur Position des Busses. Wir zeigen eine eigene Berechnung anhand der Entfernung.",
+    "note_lost": "Linie {line}: Der Bus ist aus der offiziellen Liste verschwunden und wir haben ihn nicht ankommen sehen. Er könnte später kommen als angegeben oder gar nicht."
   },
   "search_modal": {
     "lines": "Linien",
@@ -302,6 +307,8 @@
     "approx_far": "Für diesen Bus gibt es noch keinen Verlauf und er ist 10 Minuten oder mehr entfernt: Je weiter weg, desto unsicherer.",
     "approx_closure": "Heute ist eine Straße auf der Strecke der Linie gesperrt (Baustellensymbol, mit Straße und Enddatum). Der Bus könnte umgeleitet sein. Wir ändern die Minuten nicht, weil wir nicht wissen, wie stark die Sperrung verzögert; wir weisen nur darauf hin.",
     "approx_estimate": "„Schätzung“: Der Bus ist kurz vor der Ankunft aus der offiziellen Liste verschwunden; wir behalten ihn einige Minuten mit der letzten bekannten Zeit, damit er nicht vor der Vorbeifahrt verschwindet.",
+    "approx_doubtful": "„Unbestätigt“: Laut offizieller Zeit kommt der Bus gleich an, aber seine Position zeigt, dass er noch weit entfernt ist. In diesem Fall berechnen wir die Zeit aus der verbleibenden Strecke und der üblichen Geschwindigkeit der Linie. Ist er außerdem zu früh dran, gehen wir davon aus, dass er seine Abfahrtszeit abwartet.",
+    "approx_lost": "„Kein Signal“: Der Bus ist vor der Ankunft aus der offiziellen Liste verschwunden. Wir zeigen ihn noch einige Minuten mit einer aus seiner letzten bekannten Position berechneten Zeit an und entfernen ihn, sobald er wieder auftaucht, die Haltestelle passiert oder nichts mehr von ihm zu hören ist.",
     "jumps_title": "Warum die Zeiten springen",
     "jumps_text": "Das offizielle System berechnet die Zeit mit jeder neuen Busposition neu, und eine Ampel, ein langer Halt oder ein Stau können sie um mehrere Minuten auf einmal verschieben. Nähert sich der Bus, werden Korrektur und Spanne außerdem mit Prognosen aus dieser Entfernung neu berechnet, daher ändert sich die Spanne oft. Und manchmal verschwindet ein Bus kurz vor der Ankunft aus der Liste.",
     "fresh_title": "Wie aktuell die Daten sind",

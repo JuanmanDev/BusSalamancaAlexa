@@ -1,4 +1,5 @@
 import { dayTypeOf, madridTime } from './serviceCalendar.ts'
+import { AT_STOP_M, cannotHaveArrived, DEFAULT_PACE, type Pace, STILL_TOLERANCE_M, usableDistance } from './arrivalTrust.ts'
 
 /**
  * Corrects SIRI's arrival times with what this app has seen them get wrong.
@@ -41,8 +42,9 @@ export interface ArrivalPrediction {
     latest: string | null
     /** Say "approx.": the history shows this kind of prediction is not good to the minute. */
     approximate: boolean
-    /** siri: no history to correct with; history: corrected; estimate: the bus dropped out of the feed. */
-    basis: 'siri' | 'history' | 'estimate'
+    /** siri: no history to correct with; history: corrected; estimate: the bus dropped out of the feed;
+     *  position: worked out from how far the bus is (set by presentArrivals, see arrivalTrust.ts). */
+    basis: 'siri' | 'history' | 'estimate' | 'position'
     /** Past arrivals behind the correction (most specific group used). */
     samples: number
     /** Seconds added to SIRI's time. */
@@ -96,8 +98,6 @@ export const DEFAULT_CONFIG: ModelConfig = {
 
 // --- Arrival detection -------------------------------------------------------------------
 
-/** Reported this close (or past it: the feed's distance turns negative), the bus is at the stop. */
-const AT_STOP_M = 30
 /** Speed used to date an arrival from how far past the stop the bus already is (m/s). */
 const PASSING_SPEED_MS = 5
 /** A bus that drops off the stop's list counts as arrived only if it was due this soon... */
@@ -131,6 +131,20 @@ const LIVE_SHRINK = 3
 const LIVE_MAX_RATE = 30
 const LIVE_MAX_ADJUSTMENT_S = 300
 
+// --- Pace --------------------------------------------------------------------------------
+//
+// How long buses really take per metre on the last stretch before a stop, measured on arrivals
+// seen at the stop. Used only when the announced time is impossible (see arrivalTrust.ts).
+
+const PACE_MIN_M = 150
+const PACE_MAX_M = 1500
+const PACE_CAP = 200
+/** Longer than a stop or a red light: a wait. */
+const PACE_HALT_MS = 75_000
+const PUT_BACK_MS = 4 * 60_000
+const PACE_MIN_SAMPLES = 12
+const ALL_LINES = '*'
+
 /** Horizon buckets, upper bounds in minutes. */
 const HORIZONS = [2, 5, 10, 20, Infinity]
 export function horizonBucket(minutes: number): number {
@@ -156,6 +170,13 @@ interface Track {
     direction: string
     /** One prediction per horizon bucket: when it was made and what it said. */
     predictions: Map<number, { madeAt: number, predicted: number }>
+    /**
+     * What its pace is measured from: the first look at the bus within PACE_MAX_M, or the last one
+     * where it stood for long (waiting at the end of the line is not pace).
+     */
+    approach: { at: number, distance: number } | null
+    /** Where it last moved to, and when. */
+    halt: { at: number, distance: number } | null
     lastSeenAt: number
     lastPredicted: number
     lastDistance: number | null
@@ -196,6 +217,8 @@ export class ArrivalModel {
     private readonly groups = new Map<string, Reservoir>()
     private readonly tracks = new Map<string, Track>()
     private readonly rearm = new Map<string, number>()
+    /** Seconds per metre, newest last, per line and for all of them. */
+    private readonly paces = new Map<string, number[]>()
     /** Prequential evaluation: each arrival is predicted before the model learns from it. */
     private readonly evaluation = { n: 0, siriAbsS: 0, modelAbsS: 0, inRange: 0, ranged: 0, since: 0 }
     /** Today's conditions: per sample, the drift beyond the history, in seconds per minute of horizon. */
@@ -236,9 +259,14 @@ export class ArrivalModel {
             if (!track) {
                 track = {
                     stopId, lineId: a.lineId, vehicleRef: a.vehicleRef, direction: normaliseDirection(a.destination),
-                    predictions: new Map(), lastSeenAt: observedAt, lastPredicted: predicted, lastDistance: null,
+                    predictions: new Map(), approach: null, halt: null, lastSeenAt: observedAt, lastPredicted: predicted, lastDistance: null,
                 }
                 this.tracks.set(key, track)
+            }
+            // Parked, and its time put back by minutes: the feed has remembered that the bus waits
+            // there. What it said meanwhile is not how the line usually runs.
+            if (track.halt && observedAt - track.halt.at >= PACE_HALT_MS && predicted - track.lastPredicted >= PUT_BACK_MS) {
+                track.predictions.clear()
             }
             const horizonMin = (predicted - observedAt) / 60_000
             if (horizonMin >= 0 && horizonMin <= MAX_HORIZON_MIN) {
@@ -248,12 +276,24 @@ export class ArrivalModel {
             const previousLook = track.lastSeenAt
             track.lastSeenAt = observedAt
             track.lastPredicted = predicted
-            track.lastDistance = typeof a.distance === 'number' && Number.isFinite(a.distance) ? a.distance : null
+            track.lastDistance = usableDistance(a.distance)
+            if (!track.approach && track.lastDistance !== null && track.lastDistance >= PACE_MIN_M && track.lastDistance <= PACE_MAX_M) {
+                track.approach = { at: observedAt, distance: track.lastDistance }
+            }
+            if (track.lastDistance === null || !track.halt || Math.abs(track.lastDistance - track.halt.distance) >= STILL_TOLERANCE_M) {
+                track.halt = track.lastDistance === null ? null : { at: observedAt, distance: track.lastDistance }
+            } else if (track.approach && observedAt - track.halt.at >= PACE_HALT_MS) {
+                track.approach = track.lastDistance >= PACE_MIN_M ? { at: observedAt, distance: track.lastDistance } : null
+            }
 
             if (atStop) {
                 // Past the stop already: it got there a little earlier, but not before the last look.
                 const passedM = Math.min(300, Math.max(0, -(a.distance as number)))
                 const arrivedAt = Math.max(previousLook, observedAt - (passedM / PASSING_SPEED_MS) * 1000)
+                // Dated to the gap between two looks: only a short one says how fast it came.
+                if (track.approach && observedAt - previousLook <= VANISH_MAX_GAP_MS) {
+                    this.recordPace(track.lineId, (arrivedAt - track.approach.at) / 1000 / track.approach.distance)
+                }
                 detections.push(this.close(key, track, arrivedAt, 'at-stop'))
             }
         }
@@ -263,7 +303,11 @@ export class ArrivalModel {
             const gap = observedAt - track.lastSeenAt
             const wasDue = track.lastPredicted - track.lastSeenAt <= VANISH_DUE_WITHIN_MS
             const wasClose = track.lastDistance === null || track.lastDistance <= VANISH_MAX_DISTANCE_M
-            if (gap <= VANISH_MAX_GAP_MS && wasDue && wasClose) {
+            if (track.lastDistance !== null && cannotHaveArrived(track.lastDistance, track.lastSeenAt, observedAt)) {
+                // Dropped while still on its way: not an arrival. What the feed said before is a
+                // ghost's time (see arrivalTrust.ts); learning from it would spoil the good ones.
+                this.tracks.delete(key)
+            } else if (gap <= VANISH_MAX_GAP_MS && wasDue && wasClose) {
                 // It arrived somewhere between the two looks: at the predicted time if that falls
                 // in between, else halfway (the error of that guess is at most half the gap).
                 const arrivedAt = track.lastPredicted >= track.lastSeenAt && track.lastPredicted <= observedAt
@@ -288,6 +332,32 @@ export class ArrivalModel {
             if (at === null || t < at) at = t
         }
         return at
+    }
+
+    /** Whether this bus was seen to reach this stop a moment ago. */
+    hasArrived(stopId: string, lineId: string, vehicleRef: string, now: number): boolean {
+        const until = this.rearm.get(`${stopId}|${lineId}|${vehicleRef}`)
+        return until !== undefined && now < until
+    }
+
+    recordPace(lineId: string, secondsPerMetre: number): void {
+        if (!(secondsPerMetre > 0.05 && secondsPerMetre < 3)) return
+        for (const key of [ALL_LINES, lineId]) {
+            const list = this.paces.get(key) ?? []
+            list.push(Math.round(secondsPerMetre * 1000) / 1000)
+            this.paces.set(key, list.slice(-PACE_CAP))
+        }
+    }
+
+    /** The pace of a line near its stops: its own, else every line's, else a usual one. */
+    paceOf(lineId: string): Pace {
+        for (const key of [lineId, ALL_LINES]) {
+            const list = this.paces.get(key)
+            if (!list || list.length < PACE_MIN_SAMPLES) continue
+            const sorted = [...list].sort((a, b) => a - b)
+            return { fast: quantile(sorted, 0.1), typical: quantile(sorted, 0.5), slow: quantile(sorted, 0.9) }
+        }
+        return DEFAULT_PACE
     }
 
     private close(key: string, track: Track, arrivedAt: number, how: Detection['how']): Detection {
@@ -494,7 +564,7 @@ export class ArrivalModel {
     toJSON() {
         const groups: Record<string, [number[], number[]]> = {}
         for (const [key, r] of this.groups) groups[key] = [r.t.map(t => Math.round(t / 1000)), r.e]
-        return { version: 1, savedAt: new Date().toISOString(), evaluation: this.evaluation, groups }
+        return { version: 1, savedAt: new Date().toISOString(), evaluation: this.evaluation, groups, paces: Object.fromEntries(this.paces) }
     }
 
     static fromJSON(data: any, config: ModelConfig = DEFAULT_CONFIG): ArrivalModel {
@@ -504,6 +574,9 @@ export class ArrivalModel {
             const [t, e] = value as [number[], number[]]
             if (!Array.isArray(t) || !Array.isArray(e) || t.length !== e.length) continue
             model.groups.set(key, { t: t.map(s => s * 1000), e: [...e] })
+        }
+        for (const [key, list] of Object.entries<any>(data.paces ?? {})) {
+            if (Array.isArray(list)) model.paces.set(key, list.filter(p => typeof p === 'number' && Number.isFinite(p)).slice(-PACE_CAP))
         }
         if (data.evaluation && typeof data.evaluation.n === 'number') Object.assign(model.evaluation, data.evaluation)
         return model

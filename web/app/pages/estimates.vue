@@ -56,7 +56,7 @@ const afterApprox = [
   { key: 'fresh', icon: 'i-lucide-refresh-cw' },
   { key: 'limits', icon: 'i-lucide-shield-alert' },
 ] as const
-const approxReasons = ['spread', 'far', 'closure', 'estimate'] as const
+const approxReasons = ['spread', 'far', 'closure', 'estimate', 'doubtful', 'lost'] as const
 </script>
 
 <template>

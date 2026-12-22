@@ -3,7 +3,13 @@ import { recordArrival } from './arrivalHistory'
 import { isServiceAvailable } from './serviceStatus'
 import { arrivalModel, learnFromStop, predictArrival } from './arrivalPredictor'
 import { closuresOnLine } from './trafficClosures'
-import { loadLines } from './catalogues'
+import { loadLines, loadStops } from './catalogues'
+import { fetchPositions } from './positions'
+import {
+    type ArrivalStatus, type GeoPoint, type LostBus, type PositionEstimate,
+    AT_STOP_M, assessArrival, estimateFromDistance, followLostBus, loseBus, replaces, STILL_TOLERANCE_M, usableDistance, waitForTimetable,
+} from './arrivalTrust'
+import { logGhost } from './ghostLog'
 import { type CatalogueDirection, fallbackDestination } from './destinationFallback'
 
 // The line catalogue's directions, indexed for presentArrivals() (which is synchronous). Filled
@@ -131,12 +137,19 @@ async function refresh(stopId: string): Promise<StopArrivalsSnapshot> {
         }
     }
 
-    const arrivals = [...fresh]
     const previous = cache.get(stopId)
+    if (previous) noteStandingStill(previous, fresh, observedAt)
+    const arrivals = [...fresh]
     if (previous) {
+        const lost = await keepLostBuses(stopId, previous, fresh, observedAt)
+        arrivals.push(...lost)
+        // A lost bus does not stand for its line: the one that was about to arrive is kept as well.
         const present = new Set(fresh.map(a => a.lineId))
+        const keptAsLost = new Set(lost.map(busKey))
         for (const old of previous.arrivals) {
-            if (present.has(old.lineId)) continue
+            if (present.has(old.lineId) || old.lost || keptAsLost.has(busKey(old))) continue
+            // Last seen at the stop: it came and left.
+            if ((usableDistance(old.distance) ?? Infinity) <= AT_STOP_M) continue
             const minutesLeft = (new Date(old.expectedArrivalTime).getTime() - observedAt) / 60000
             if (minutesLeft >= -KEEP_MISSING_WINDOW_MIN && minutesLeft <= KEEP_MISSING_WINDOW_MIN) {
                 arrivals.push({ ...old, isEstimate: true })
@@ -146,9 +159,135 @@ async function refresh(stopId: string): Promise<StopArrivalsSnapshot> {
     }
 
     const snapshot = { stopId, arrivals, observedAt }
+    logDoubts(snapshot)
     cache.set(stopId, snapshot)
     scheduleFollowUp(stopId)
     return snapshot
+}
+
+const busKey = (a: any) => `${a.lineId}|${a.vehicleRef}`
+
+/** Since when each bus has not moved: a bus "due now" that stands still is not arriving. */
+function noteStandingStill(previous: StopArrivalsSnapshot, fresh: any[], observedAt: number) {
+    const before = new Map(previous.arrivals.filter(a => a.vehicleRef && !a.lost).map(a => [busKey(a), a]))
+    for (const a of fresh) {
+        const old = before.get(busKey(a))
+        const was = usableDistance(old?.distance)
+        const is = usableDistance(a.distance)
+        const from = old?.stillFrom ?? was
+        if (is !== null && from !== null && Math.abs(is - from) < STILL_TOLERANCE_M) {
+            a.stillSince = old.stillSince ?? previous.observedAt
+            a.stillFrom = from
+        } else {
+            a.stillSince = observedAt
+            a.stillFrom = is
+        }
+    }
+}
+
+/** Where the lost buses are now, by vehicle. Asked only when there are some, and never for long. */
+const POSITIONS_WAIT_MS = 1500
+async function positionsById(): Promise<Map<string, { lineId: string } & GeoPoint>> {
+    try {
+        const list = await Promise.race([
+            fetchPositions(),
+            new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('timeout')), POSITIONS_WAIT_MS).unref?.() }),
+        ])
+        return new Map(list.filter(v => Number.isFinite(v.latitude) && Number.isFinite(v.longitude)).map(v => [v.id, v]))
+    } catch {
+        return new Map() // without positions, the last known distance does
+    }
+}
+
+async function stopPoint(stopId: string): Promise<GeoPoint | null> {
+    try {
+        const stop = (await loadStops() as any[]).find(s => String(s.id) === stopId)
+        return Number.isFinite(stop?.latitude) && Number.isFinite(stop?.longitude) ? stop : null
+    } catch {
+        return null
+    }
+}
+
+/**
+ * Buses the previous answer had and this one does not, that cannot have arrived (see
+ * arrivalTrust.ts), each kept beside the other buses of its line until it is listed again, gets
+ * here, or nothing more is known of it.
+ */
+async function keepLostBuses(stopId: string, previous: StopArrivalsSnapshot, fresh: any[], now: number): Promise<any[]> {
+    // The fallback source gives no distances and may name buses its own way: what it does not list
+    // is no news of the bus. Buses already lost are still followed.
+    const comparable = !fresh.length || fresh.some(a => usableDistance(a.distance) !== null)
+    const listed = new Set(fresh.map(busKey))
+    const missing = previous.arrivals.filter(a => a.vehicleRef && usableDistance(a.distance) !== null && !a.isEstimate)
+        .filter(a => {
+            if (listed.has(busKey(a))) {
+                if (a.lost) logGhost('back', stopId, a, { afterS: Math.round((now - a.lost.since) / 1000) })
+                return false
+            }
+            return a.lost || (comparable && !arrivalModel().hasArrived(stopId, a.lineId, a.vehicleRef, now))
+        })
+    if (!missing.length) return []
+
+    const before = new Set(previous.arrivals.map(busKey))
+    const newcomers = fresh.filter(a => !before.has(busKey(a)))
+    const stop = await stopPoint(stopId)
+    const candidates = missing
+        .map(a => ({ a, bus: (a.lost as LostBus | undefined) ?? loseBus({
+            expectedMs: Date.parse(a.expectedArrivalTime), lastSeenAt: previous.observedAt, now, distance: a.distance, location: a.location, stop,
+        }) }))
+        .filter((c): c is { a: any, bus: LostBus } => c.bus !== null)
+    if (!candidates.length) return []
+
+    const positions = await positionsById()
+    const kept: any[] = []
+    for (const { a, bus } of candidates) {
+        if (!a.lost) logGhost('lost', stopId, a, { distance: Math.round(bus.distance) })
+        const position = positions.get(String(a.vehicleRef))
+        const followed = followLostBus(bus, {
+            now, stop, pace: arrivalModel().paceOf(a.lineId), aimedMs: aimedOf(a),
+            position: position?.lineId === String(a.lineId) ? position : null,
+        })
+        if (!followed || newcomers.some(n => n.lineId === a.lineId
+            && (!n.destination || !a.destination || n.destination === a.destination) && replaces(n.distance, followed, now))) {
+            logGhost('gone', stopId, a, { afterS: Math.round((now - bus.since) / 1000) })
+            continue
+        }
+        kept.push({ ...a, lost: followed, location: followed.at === now && position
+            ? { latitude: position.latitude, longitude: position.longitude }
+            : a.location })
+    }
+    return kept
+}
+
+const aimedOf = (arrival: any): number | null => Date.parse(arrival.aimedArrivalTime ?? '') || null
+
+function trustOf(arrival: any, observedAt: number) {
+    const pace = arrivalModel().paceOf(arrival.lineId)
+    if (arrival.lost) {
+        const bus = arrival.lost as LostBus
+        return { status: 'lost' as const, estimate: waitForTimetable(estimateFromDistance(bus.distance, bus.at, pace), bus.at, aimedOf(arrival)), distance: bus.distance }
+    }
+    // Kept from an earlier answer: its distance is from then, and says nothing about now.
+    if (arrival.isEstimate) return { status: 'ok' as const, estimate: null, distance: null }
+    return {
+        ...assessArrival({
+            expectedMs: Date.parse(arrival.expectedArrivalTime), observedAt, distance: arrival.distance, pace,
+            stillSince: arrival.stillSince, aimedMs: aimedOf(arrival),
+        }),
+        distance: usableDistance(arrival.distance),
+    }
+}
+
+/** One line when a bus becomes doubtful, not one per look: this is what explains the next ghost. */
+const doubted = new Map<string, number>()
+function logDoubts(snapshot: StopArrivalsSnapshot) {
+    for (const [key, at] of doubted) if (snapshot.observedAt - at > 15 * 60_000) doubted.delete(key)
+    for (const a of snapshot.arrivals) {
+        if (a.lost || !a.vehicleRef || trustOf(a, snapshot.observedAt).status !== 'doubtful') continue
+        const key = `${snapshot.stopId}|${busKey(a)}`
+        if (!doubted.has(key)) logGhost('doubtful', snapshot.stopId, a, { distance: a.distance })
+        doubted.set(key, snapshot.observedAt)
+    }
 }
 
 function usableFallback(stopId: string): StopArrivalsSnapshot | null {
@@ -166,9 +305,13 @@ function usableFallback(stopId: string): StopArrivalsSnapshot | null {
 export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()) {
     const minutesTo = (iso: string) => Math.max(0, Math.round((Date.parse(iso) - now) / 60000))
     return snapshot.arrivals
-        .filter(arrival => new Date(arrival.expectedArrivalTime).getTime() > now - 60_000)
-        .map(arrival => {
-            const prediction = predictArrival({
+        .map(arrival => ({ arrival, trust: trustOf(arrival, snapshot.observedAt) }))
+        // Gone by the time we say, not by the feed's: a bus it counts as past may still be far.
+        .filter(({ arrival, trust }) => trust.status !== 'ok'
+            || Math.max(Date.parse(arrival.expectedArrivalTime), trust.estimate?.at ?? 0) > now - 60_000)
+        .map(({ arrival, trust }) => {
+            const status: ArrivalStatus = trust.status
+            const model = predictArrival({
                 stopId: snapshot.stopId,
                 lineId: arrival.lineId,
                 destination: arrival.destination,
@@ -176,6 +319,7 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
                 now,
                 isEstimate: !!arrival.isEstimate,
             })
+            const prediction = trust.estimate ? withPosition(model, trust.estimate, status, now) : model
             const low = prediction.earliest ? minutesTo(prediction.earliest) : null
             const high = prediction.latest ? minutesTo(prediction.latest) : null
             const ranged = low !== null && high !== null && high > low
@@ -183,7 +327,7 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
             // and named; the minutes are not moved, nobody has measured by how much.
             const closures = closuresOnLine(arrival.lineId, now).map(c => ({ street: c.street, until: c.to }))
             const approximate = prediction.approximate || closures.length > 0
-            const { distance: _distance, ...rest } = arrival
+            const { distance: _distance, lost: _lost, stillSince: _since, stillFrom: _from, ...rest } = arrival
             // SIRI sometimes leaves the destination empty. Fill it from the line's catalogue for
             // what is shown only: the prediction above keeps keying on what SIRI said, so the
             // history already recorded stays reachable.
@@ -192,6 +336,10 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
                 : fallbackDestination(directionsByLine.get(String(arrival.lineId)), snapshot.stopId)
             return {
                 ...rest,
+                isEstimate: !!arrival.isEstimate || status === 'lost',
+                /** 'doubtful': the feed's time contradicts the bus's position; 'lost': the feed dropped it. */
+                status,
+                distanceMeters: status === 'ok' || trust.distance === null ? null : Math.round(trust.distance / 50) * 50,
                 destination: filled.destination,
                 terminus: filled.terminus,
                 minutesRemaining: minutesTo(prediction.arrivalTime),
@@ -204,4 +352,25 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
             }
         })
         .sort((a, b) => Date.parse(a.prediction.arrivalTime) - Date.parse(b.prediction.arrivalTime))
+}
+
+/**
+ * The model's answer when the announced time is impossible: never sooner than the bus can be here.
+ * A doubtful or lost bus is never "arriving": at least a minute away, and always with a range.
+ */
+function withPosition(model: ReturnType<typeof predictArrival>, estimate: PositionEstimate, status: ArrivalStatus, now: number) {
+    if (status === 'ok') {
+        if (estimate.at <= Date.parse(model.arrivalTime)) return model
+        return { ...model, arrivalTime: new Date(estimate.at).toISOString(), earliest: null, latest: null, approximate: true, basis: 'position' as const }
+    }
+    // Past the time we gave and still not here: halfway to the latest it should come, not "1 min" on end.
+    const at = Math.max(estimate.at, now + 60_000, estimate.at < now + 60_000 ? (now + estimate.latest) / 2 : 0)
+    return {
+        ...model,
+        arrivalTime: new Date(at).toISOString(),
+        earliest: new Date(Math.min(at, Math.max(estimate.earliest, now + 60_000))).toISOString(),
+        latest: new Date(Math.max(estimate.latest, at + 120_000)).toISOString(),
+        approximate: true,
+        basis: 'position' as const,
+    }
 }

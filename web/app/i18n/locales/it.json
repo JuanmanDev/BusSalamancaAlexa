@@ -53,7 +53,12 @@
     "how_calculated": "Come viene calcolato?",
     "no_recent_data": "Nessun dato recente per questa fermata.",
     "road_closure": "{street} chiusa al traffico fino al {date}: possibili deviazioni.",
-    "end_of_line": "Capolinea"
+    "end_of_line": "Capolinea",
+    "status_doubtful": "Non confermato",
+    "status_lost": "Senza segnale",
+    "distance_away": "a circa {m} m",
+    "note_doubtful": "Linea {line}: l'orario ufficiale non coincide con la posizione dell'autobus. Mostriamo una nostra stima in base a quanto è lontano.",
+    "note_lost": "Linea {line}: l'autobus è scomparso dall'elenco ufficiale e non lo abbiamo visto arrivare. Potrebbe impiegare più tempo del previsto o non passare."
   },
   "search_modal": {
     "lines": "Linee",
@@ -302,6 +307,8 @@
     "approx_far": "Non c'è ancora uno storico per quell'autobus e mancano 10 minuti o più: più è lontano, meno è affidabile.",
     "approx_closure": "Oggi una strada è chiusa lungo il percorso della linea (icona di lavori, con la strada e la data di fine). L'autobus potrebbe essere deviato. Non modifichiamo i minuti perché non sappiamo quanto ritardo causi la chiusura; avvisiamo soltanto.",
     "approx_estimate": "«Stima»: l'autobus è sparito dall'elenco ufficiale poco prima di arrivare e lo teniamo per qualche minuto con l'ultimo orario noto, perché non svanisca prima di passare.",
+    "approx_doubtful": "«Non confermato»: l'orario ufficiale indica che l'autobus sta arrivando, ma la sua posizione mostra che è ancora lontano. In questo caso calcoliamo l'orario in base alla distanza rimanente e alla velocità abituale della linea. Se è anche in anticipo, supponiamo che aspetti il suo orario.",
+    "approx_lost": "«Senza segnale»: l'autobus è scomparso dall'elenco ufficiale prima di arrivare. Lo manteniamo per alcuni minuti con un orario stimato dalla sua ultima posizione nota e lo rimuoviamo se ricompare, se passa dalla fermata o se non ne abbiamo più notizie.",
     "jumps_title": "Perché gli orari saltano",
     "jumps_text": "Il sistema ufficiale ricalcola l'orario a ogni nuova posizione dell'autobus, e un semaforo, una sosta lunga o un ingorgo possono spostarlo di vari minuti in un colpo. Quando l'autobus si avvicina, anche la correzione e il margine vengono ricalcolati con previsioni fatte a quella distanza, perciò l'intervallo spesso cambia. E a volte un autobus sparisce dall'elenco poco prima di arrivare.",
     "fresh_title": "Quanto sono freschi i dati",

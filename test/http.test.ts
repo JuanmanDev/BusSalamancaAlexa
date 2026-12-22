@@ -116,3 +116,11 @@ describe('MCP over Streamable HTTP', () => {
         assert.equal((await fetch(base + '/mcp')).status, 405);
     });
 });
+
+describe('Alexa+ Action API: ghost buses', () => {
+    test('arrivals carry their status and the warning', async () => {
+        const body = await (await fetch(base + '/api/action/stop/300')).json();
+        assert.deepEqual(body.arrivalData.map((a: any) => [a.status, a.distanceMeters]), [['doubtful', 900], ['lost', null], ['ok', null]]);
+        assert.match(body.linesText, /Ojo con la línea 14: /);
+    });
+});

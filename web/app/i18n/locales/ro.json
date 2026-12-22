@@ -53,7 +53,12 @@
     "how_calculated": "Cum se calculează?",
     "no_recent_data": "Nu există date recente pentru această stație.",
     "road_closure": "{street} este închisă circulației până pe {date}: pot exista devieri.",
-    "end_of_line": "Capăt de linie"
+    "end_of_line": "Capăt de linie",
+    "status_doubtful": "Neconfirmat",
+    "status_lost": "Fără semnal",
+    "distance_away": "la aproximativ {m} m",
+    "note_doubtful": "Linia {line}: ora oficială nu se potrivește cu poziția autobuzului. Afișăm un calcul propriu în funcție de cât de departe se află.",
+    "note_lost": "Linia {line}: autobuzul a dispărut din lista oficială și nu l-am văzut sosind. Poate întârzia mai mult decât este indicat sau poate să nu mai treacă."
   },
   "search_modal": {
     "lines": "Linii",
@@ -302,6 +307,8 @@
     "approx_far": "Nu există încă istoric pentru acel autobuz și mai are 10 minute sau mai mult: cu cât e mai departe, cu atât e mai puțin sigur.",
     "approx_closure": "Azi este închisă o stradă pe traseul liniei (pictogramă de lucrări, cu strada și data de final). Autobuzul poate fi deviat. Nu schimbăm minutele pentru că nu știm cât întârzie din cauza închiderii; doar avertizăm.",
     "approx_estimate": "„Estimare”: autobuzul a dispărut din lista oficială chiar înainte să ajungă și îl păstrăm câteva minute cu ultima oră cunoscută, ca să nu dispară înainte să treacă.",
+    "approx_doubtful": "„Neconfirmat”: ora oficială arată că autobuzul sosește, dar poziția lui indică faptul că este încă departe. În acest caz calculăm ora din distanța rămasă și viteza obișnuită a liniei. Dacă este și în avans, presupunem că își așteaptă ora.",
+    "approx_lost": "„Fără semnal”: autobuzul a dispărut din lista oficială înainte să ajungă. Îl păstrăm câteva minute cu o oră calculată din ultima poziție cunoscută și îl eliminăm dacă reapare, dacă trece prin stație sau dacă nu mai primim nicio informație despre el.",
     "jumps_title": "De ce sar timpii",
     "jumps_text": "Sistemul oficial recalculează ora la fiecare poziție nouă a autobuzului, iar un semafor, o oprire lungă sau un ambuteiaj o pot muta cu câteva minute dintr-odată. Pe măsură ce autobuzul se apropie, corecția și marja sunt recalculate și cu predicții făcute de la acea distanță, așa că intervalul se schimbă adesea. Iar uneori un autobuz dispare din listă puțin înainte să ajungă.",
     "fresh_title": "Cât de proaspete sunt datele",

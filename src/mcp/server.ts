@@ -172,7 +172,7 @@ export function createMcpServer(api: WebApiClient): McpServer {
                     approximate: z.boolean().describe('Decirlo como aproximado ("unos 7 minutos")'),
                     closures: z.array(z.string()).describe('Calles cortadas hoy en su recorrido (datos abiertos del Ayuntamiento): puede haber desvíos'),
                     expectedArrivalTime: z.string(),
-                    isEstimate: z.boolean().describe('Minutos estimados por esta app, no dados por la fuente oficial'),
+                    isEstimate: z.boolean().describe('El autobús ha dejado de salir en la lista oficial; los minutos son una estimación nuestra'),
                     status: z.enum(['ok', 'doubtful', 'lost']).describe('doubtful: la hora oficial no cuadra con la posición del autobús; lost: la lista oficial lo ha quitado sin verlo llegar y puede no pasar. En ambos los minutos son un cálculo propio'),
                     distanceMeters: z.number().nullable().describe('Metros aproximados a los que está el autobús; solo si status es doubtful o lost'),
                 })),

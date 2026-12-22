@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrivalsSentence, closuresSentence, whenPhrase, whenShort } from '../src/utils/ArrivalSpeech.ts';
+import { arrivalsSentence, closuresSentence, doubtSentence, rowTiming, whenPhrase, whenShort } from '../src/utils/ArrivalSpeech.ts';
 
 test('exact minutes', () => {
     assert.equal(whenPhrase({ minutesRemaining: 7 }), 'llega en 7 minutos');
@@ -39,4 +39,42 @@ test('street closures along the route: named once, at most two', () => {
     assert.equal(closuresSentence([{ closures: [] }, {}]), '');
     assert.equal(closuresSentence([{ closures: ['C/ Toro'] }, { closures: ['C/ Toro'] }]), 'Hay un corte de tráfico en Calle Toro: puede haber desvíos.');
     assert.equal(closuresSentence([{ closures: ['A', 'B'] }, { closures: ['C'] }]), 'Hay cortes de tráfico en A y B y 1 más: puede haber desvíos.');
+});
+
+test('a doubtful or lost bus is never said to be arriving', () => {
+    for (const status of ['doubtful', 'lost'] as const) {
+        for (const a of [
+            { minutesRemaining: 0, status },
+            { minutesRemaining: 1, status },
+            { minutesRemaining: 2, minutesLow: 0, minutesHigh: 5, status },
+        ]) {
+            assert.match(whenPhrase(a), /^podría llegar/);
+            assert.match(whenShort(a), /sin confirmar$/);
+            assert.doesNotMatch(whenPhrase(a) + whenShort(a), /llegando/);
+        }
+    }
+    const range = { minutesRemaining: 4, minutesLow: 3, minutesHigh: 6, status: 'doubtful' as const };
+    assert.equal(whenPhrase(range), 'podría llegar en 3 a 6 minutos');
+    assert.equal(whenShort(range), '3 a 6 min, sin confirmar');
+    assert.equal(whenPhrase({ minutesRemaining: 0, status: 'lost' }), 'podría llegar en unos minutos');
+    assert.equal(whenShort({ minutesRemaining: 0, status: 'lost' }), 'sin confirmar');
+});
+
+test('screen rows: no clock time beside a doubtful or lost bus', () => {
+    assert.deepEqual(rowTiming({ minutesRemaining: 4, status: 'lost' }), { when: 'unos 4 min', clock: 'sin confirmar' });
+    assert.deepEqual(rowTiming({ minutesRemaining: 0, status: 'doubtful' }), { when: 'sin confirmar', clock: '' });
+    assert.match(rowTiming({ minutesRemaining: 4, status: 'ok' }).clock, /^\d{2}:\d{2}$/);
+});
+
+test('the warning for doubtful and lost buses', () => {
+    assert.equal(doubtSentence([{ lineId: '2' }, { lineId: '4', status: 'ok' }]), '');
+    assert.equal(doubtSentence([{ lineId: '14', status: 'doubtful' }]),
+        'Ojo con la línea 14: la hora oficial no cuadra con la posición del autobús, así que es un cálculo aproximado.');
+    assert.equal(doubtSentence([{ lineId: '14', status: 'lost' }]),
+        'La línea 14 ha desaparecido de la lista oficial sin que la hayamos visto llegar: puede tardar más o no pasar.');
+    assert.equal(doubtSentence([
+        { lineId: '1', status: 'doubtful' }, { lineId: '2', status: 'doubtful' }, { lineId: '3', status: 'doubtful' },
+        { lineId: '3', status: 'lost' }, { lineId: '4', status: 'lost' },
+    ]), 'Ojo con las líneas 1 y 2: la hora oficial no cuadra con la posición de los autobuses, así que es un cálculo aproximado. '
+        + 'Las líneas 3 y 4 han desaparecido de la lista oficial sin que las hayamos visto llegar: pueden tardar más o no pasar.');
 });

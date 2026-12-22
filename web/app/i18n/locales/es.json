@@ -53,7 +53,12 @@
     "how_calculated": "¿Cómo se calcula?",
     "no_recent_data": "No hay datos recientes de esta parada.",
     "road_closure": "Corte de tráfico en {street} hasta el {date}: puede haber desvíos.",
-    "end_of_line": "Fin de trayecto"
+    "end_of_line": "Fin de trayecto",
+    "status_doubtful": "Sin confirmar",
+    "status_lost": "Sin señal",
+    "distance_away": "a unos {m} m",
+    "note_doubtful": "Línea {line}: la hora oficial no cuadra con la posición del autobús. Mostramos un cálculo propio según lo lejos que está.",
+    "note_lost": "Línea {line}: el autobús ha desaparecido de la lista oficial y no lo hemos visto llegar. Puede tardar más de lo indicado o no pasar."
   },
   "search_modal": {
     "lines": "Líneas",
@@ -302,6 +307,8 @@
     "approx_far": "Todavía no hay historial para ese autobús y falta 10 minutos o más: cuanto más lejos, menos fiable.",
     "approx_closure": "Hay una calle cortada hoy en el recorrido de la línea (icono de obras, con la calle y la fecha de fin). El autobús puede ir desviado. No cambiamos los minutos porque no sabemos cuánto retrasa el corte; solo avisamos.",
     "approx_estimate": "«Estimación»: el autobús ha desaparecido de la lista oficial un momento antes de llegar y lo mantenemos unos minutos con su última hora conocida, para que no se esfume antes de que pase.",
+    "approx_doubtful": "«Sin confirmar»: la hora oficial dice que el autobús está llegando, pero su posición indica que aún está lejos. En ese caso calculamos la hora con la distancia que le queda y la velocidad habitual de la línea. Si además va adelantado, contamos con que espere a su hora.",
+    "approx_lost": "«Sin señal»: el autobús ha desaparecido de la lista oficial antes de llegar. Lo mantenemos unos minutos con una hora calculada a partir de su última posición conocida, y lo quitamos si vuelve a aparecer, si pasa por la parada o si no sabemos nada más de él.",
     "jumps_title": "Por qué los tiempos saltan",
     "jumps_text": "El sistema oficial recalcula la hora con cada nueva posición del autobús, y un semáforo, una parada larga o un atasco pueden moverla varios minutos de golpe. Al acercarse el autobús, además, la corrección y el margen se recalculan con predicciones hechas a esa distancia, así que el rango suele cambiar. Y a veces un autobús desaparece de la lista un poco antes de llegar.",
     "fresh_title": "Qué tan fresco es el dato",

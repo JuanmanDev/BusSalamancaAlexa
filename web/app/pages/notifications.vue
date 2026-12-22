@@ -25,7 +25,10 @@ function formatExpectedTime(dateString?: string): string {
     return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
-function getTimeColor(minutes?: number): string {
+function getTimeColor({ minutesRemaining: minutes, status }: TrackedNotification): string {
+    // Unconfirmed buses are never urgent: amber or grey, as on the arrivals list.
+    if (status === 'doubtful') return 'text-amber-700 dark:text-amber-400'
+    if (status === 'lost') return 'text-gray-500 dark:text-gray-400'
     if (minutes === undefined) return 'text-gray-500'
     if (minutes <= 2) return 'text-red-500 dark:text-red-400'
     if (minutes <= 5) return 'text-orange-500 dark:text-orange-400'
@@ -133,7 +136,7 @@ function getTimeColor(minutes?: number): string {
               <div class="text-right">
                 <div v-if="item.minutesRemaining !== undefined">
                   <div class="flex items-baseline justify-end gap-1">
-                    <span class="text-3xl font-bold tabular-nums tracking-tight" :class="getTimeColor(item.minutesRemaining)">
+                    <span class="text-3xl font-bold tabular-nums tracking-tight" :class="getTimeColor(item)">
                       {{ item.minutesRemaining }}
                     </span>
                     <span class="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-widest">{{ $t('arrivals.minutes_short') || 'min' }}</span>

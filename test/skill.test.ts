@@ -365,6 +365,18 @@ describe('CanFulfill never calls the bus services', () => {
     });
 });
 
+describe('ghost buses', () => {
+    test('never said to be arriving, warned about, and no clock time on screen', async () => {
+        const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '300' }), { apl: true }));
+        const speech = speechOf(out);
+        assert.match(speech, /Línea 14 podría llegar en unos minutos\./);
+        assert.match(speech, /Ojo con la línea 14: .* La línea 3 ha desaparecido/);
+        assert.doesNotMatch(speech, /llegando/);
+        const apl = JSON.stringify(out.response.directives[0].document);
+        assert.ok(apl.includes('sin confirmar') && !apl.includes('llegando'));
+    });
+});
+
 describe('"mi parada es esta"', () => {
     const say = async (userId: string, name: string, slots: Record<string, string> = {}) =>
         await invoke(envelope(intent(name, slots), { userId }));

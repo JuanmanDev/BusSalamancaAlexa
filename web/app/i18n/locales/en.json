@@ -53,7 +53,12 @@
     "how_calculated": "How is it calculated?",
     "no_recent_data": "No recent data for this stop.",
     "road_closure": "{street} is closed to traffic until {date}: buses may be diverted.",
-    "end_of_line": "End of the line"
+    "end_of_line": "End of the line",
+    "status_doubtful": "Unconfirmed",
+    "status_lost": "No signal",
+    "distance_away": "about {m} m away",
+    "note_doubtful": "Line {line}: the official time does not match the bus's position. We are showing our own estimate based on how far away it is.",
+    "note_lost": "Line {line}: the bus has disappeared from the official feed and we have not seen it arrive. It may take longer than shown or not come at all."
   },
   "search_modal": {
     "lines": "Lines",
@@ -302,6 +307,8 @@
     "approx_far": "There is no history yet for that bus and it is 10 minutes or more away: the further away, the less reliable.",
     "approx_closure": "A street is closed today along the line's route (construction icon, with the street and the end date). The bus may be diverted. We do not change the minutes because we do not know how much the closure delays it; we only warn you.",
     "approx_estimate": "\"Estimate\": the bus dropped off the official list a moment before arriving, and we keep it for a few minutes with its last known time so it does not vanish before it passes.",
+    "approx_doubtful": "“Unconfirmed”: the official time says the bus is arriving, but its position shows it is still far away. In that case we calculate the time from the remaining distance and the line's usual speed. If it is also running early, we expect it to wait for its scheduled time.",
+    "approx_lost": "“No signal”: the bus disappeared from the official feed before arriving. We keep it for a few minutes with a time estimated from its last known position, and remove it if it reappears, passes the stop, or we hear nothing more from it.",
     "jumps_title": "Why times jump",
     "jumps_text": "The official system recalculates the time with every new bus position, and a traffic light, a long stop or a jam can move it by several minutes at once. As the bus gets closer, the correction and margin are also recalculated from predictions made at that distance, so the range often changes. And sometimes a bus disappears from the list a little before arriving.",
     "fresh_title": "How fresh the data is",

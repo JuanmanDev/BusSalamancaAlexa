@@ -46,7 +46,7 @@ export interface WidgetArrival {
     line: string;
     minutes: number;
     label: string;
-    /** Clock time it is due, "14:32" (24 h, Salamanca time). */
+    /** Clock time it is due, "14:32" (24 h, Salamanca time); "sin confirmar" or empty for a doubtful or lost bus. */
     clock: string;
 }
 
