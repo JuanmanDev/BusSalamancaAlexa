@@ -47,3 +47,12 @@ test('a line the catalogue does not know says nothing', () => {
     assert.deepEqual(fallbackDestination(undefined, '39'), { destination: '', terminus: false })
     assert.deepEqual(fallbackDestination([], '39'), { destination: '', terminus: false })
 })
+
+test('trips that stop short on the same way: every end, nearest first', () => {
+    const line = [
+        { name: 'Ciudad Jardín (129) &gt; Los Alcaldes (206)', stops: stops(129, 35, 36, 298, 206) },
+        { name: 'Ciudad Jardín (129) &gt; Hospitales (36)', stops: stops(129, 35, 36) },
+    ]
+    assert.deepEqual(fallbackDestination(line, '35'), { destination: 'Hospitales - Los Alcaldes', terminus: false })
+    assert.deepEqual(fallbackDestination(line, '36'), { destination: 'Los Alcaldes', terminus: false })
+})
