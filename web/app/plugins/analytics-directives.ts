@@ -7,8 +7,9 @@ export default defineNuxtPlugin((nuxtApp) => {
   // Directive to track clicks
   nuxtApp.vueApp.directive('track-click', {
     mounted(el, binding) {
+      el._trackClickValue = binding.value;
       el._trackClickHandler = () => {
-        const value = binding.value;
+        const value = el._trackClickValue;
         if (typeof value === 'string') {
           analytics.trackClick(value);
         } else if (typeof value === 'object' && value !== null) {
@@ -16,6 +17,10 @@ export default defineNuxtPlugin((nuxtApp) => {
         }
       };
       el.addEventListener('click', el._trackClickHandler);
+    },
+    // What is sent follows what is shown (a favourite just added, another bus in the same row).
+    updated(el, binding) {
+      el._trackClickValue = binding.value;
     },
     unmounted(el) {
       if (el._trackClickHandler) {
@@ -31,7 +36,9 @@ export default defineNuxtPlugin((nuxtApp) => {
 
       const observer = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
+          // Half of it, or half of the screen: a list longer than two screens never shows half of itself.
+          const screen = entry.rootBounds?.height ?? window.innerHeight;
+          if (entry.isIntersecting && (entry.intersectionRatio >= 0.5 || entry.intersectionRect.height >= screen / 2)) {
             const value = binding.value;
             if (typeof value === 'string') {
               analytics.trackView(value);
@@ -42,7 +49,7 @@ export default defineNuxtPlugin((nuxtApp) => {
             observer.disconnect();
           }
         });
-      }, { threshold: 0.5 }); // Trigger when at least 50% visible
+      }, { threshold: Array.from({ length: 51 }, (_, i) => i / 100) });
 
       observer.observe(el);
       el._trackViewObserver = observer;

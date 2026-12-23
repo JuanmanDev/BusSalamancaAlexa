@@ -1,17 +1,9 @@
-declare global {
-  interface Window {
-    umami?: {
-      track: (eventName: string, eventData?: Record<string, any>) => void;
-    };
-  }
-}
-
 export const useAnalytics = () => {
   const track = (eventName: string, eventData?: Record<string, any>) => {
     try {
-      if (import.meta.client && window.umami && typeof window.umami.track === 'function') {
-        window.umami.track(eventName, eventData);
-      }
+      // The module sends events itself. It never loads Umami's own script, so there is no
+      // `window.umami`: events sent through that were silently lost.
+      if (import.meta.client) void umTrackEvent(eventName, eventData);
     } catch (e) {
       console.warn('Analytics tracking failed', e);
     }
