@@ -80,6 +80,7 @@ test('a ghost is said as such, kept while missing, and never listed twice', asyn
 
     const back = await look('16:42:16', [row('144', '16:43:10', 280), next()])
     assert.deepEqual(back.map(a => [a.vehicleRef, a.status, a.minutesRemaining]), [['144', 'ok', 1], ['177', 'ok', 21]])
+    assert.deepEqual(back.map(a => [a.distanceMeters, a.metersAway]), [[null, 300], [null, 7000]], 'any bus says how far it is, in its own field')
 
     await look('16:43:15', [row('144', '16:43:15', 5), next()])
     const gone = await look('16:43:40', [next()])

@@ -53,6 +53,7 @@ export class ArrivalsUnavailableError extends Error {
     }
 }
 
+const DISTANCE_TTL = 45_000
 const FRESH_TTL = Number(process.env.ARRIVALS_FRESH_TTL_MS) || 8000
 // How long a snapshot may stand in for SIRI when SIRI fails. Past a few minutes it says more
 // about the past than about the next bus; the client shows its age and drops it before this.
@@ -303,6 +304,8 @@ function usableFallback(stopId: string): StopArrivalsSnapshot | null {
  * MCP server all answer through this one function.
  */
 export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()) {
+    // A bus moves some 300 m a minute: past that age the distance is no longer where it is.
+    const placed = now - snapshot.observedAt <= DISTANCE_TTL
     const minutesTo = (iso: string) => Math.max(0, Math.round((Date.parse(iso) - now) / 60000))
     return snapshot.arrivals
         .map(arrival => ({ arrival, trust: trustOf(arrival, snapshot.observedAt) }))
@@ -340,6 +343,8 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
                 /** 'doubtful': the feed's time contradicts the bus's position; 'lost': the feed dropped it. */
                 status,
                 distanceMeters: status === 'ok' || trust.distance === null ? null : Math.round(trust.distance / 50) * 50,
+                /** The same for any bus, while it is recent: the Alexa skill says whether it is near. */
+                metersAway: !placed || trust.distance === null || trust.distance < 0 ? null : Math.round(trust.distance / 50) * 50,
                 destination: filled.destination,
                 terminus: filled.terminus,
                 minutesRemaining: minutesTo(prediction.arrivalTime),
