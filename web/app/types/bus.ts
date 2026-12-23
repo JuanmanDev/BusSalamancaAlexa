@@ -49,6 +49,8 @@ export interface BusVehicle {
     delay?: number
     destination?: string
     timestamp?: number
+    /** Worked out from the timetable, not a GPS position. */
+    isEstimate?: boolean
 }
 
 export interface FavoriteItem {
@@ -65,6 +67,15 @@ export interface RecentItem {
     visitedAt: number
 }
 
+/** A line that covers a bus leg on its own. */
+export interface RouteLine {
+    id: string
+    /** Stops from boarding to getting off. */
+    stops: number
+    /** When its next bus is due at the boarding stop (ms), when that is known. */
+    nextAt?: number
+}
+
 export interface RouteSegment {
     type: 'walk' | 'bus' | 'wait'
     from: { id: string; name: string; location: { lat: number; lng: number } }
@@ -72,6 +83,10 @@ export interface RouteSegment {
     duration: number // Minutes
     distance: number // Meters
     lineId?: string
+    /** Bus legs: every line that does this leg, the one planned (`lineId`) first. */
+    lines?: RouteLine[]
+    /** Minutes waiting for the bus before this leg. */
+    wait?: number
     instructions: string
     geometry?: { lat: number; lng: number }[]
 }
@@ -87,4 +102,18 @@ export interface RouteOption {
     tags: string[]
     confidence?: RouteConfidence
     historicalBasis?: number
+}
+
+/** A street closed to traffic today, as /api/bus/closures gives it. */
+export interface RoadClosureArea {
+  id: string
+  street: string
+  /** First and last day, YYYY-MM-DD. */
+  from: string
+  until: string
+  /** The bus lines that run along it. */
+  lines: string[]
+  stopIds: string[]
+  /** Its pieces, as [lng, lat]. */
+  parts: [number, number][][]
 }

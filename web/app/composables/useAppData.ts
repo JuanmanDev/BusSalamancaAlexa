@@ -10,9 +10,7 @@ export const useBusStops = (options?: AsyncDataOptions<BusStop[]>) => {
     } as any)
 
     if (import.meta.client) {
-        onNuxtReady(() => {
-            refreshNuxtData('all-stops')
-        })
+        keepCatalogue('stops', 'all-stops', asyncData.data)
     }
 
     return asyncData
@@ -27,11 +25,17 @@ export const useBusLines = (options?: AsyncDataOptions<BusLine[]>) => {
     } as any)
 
     if (import.meta.client) {
-        onNuxtReady(() => {
-            refreshNuxtData('all-lines-v3')
-        })
+        keepCatalogue('lines', 'all-lines-v3', asyncData.data)
     }
 
     return asyncData
 }
 
+/**
+ * The page arrives with the catalogue in it: share it with the map and the planner instead of
+ * downloading it again, and only ask when it came empty.
+ */
+function keepCatalogue(name: 'stops' | 'lines', key: string, data: Ref<unknown>) {
+    if (Array.isArray(data.value) && data.value.length) seedCatalogue(name, data.value)
+    else onNuxtReady(() => { if (!(data.value as unknown[] | null)?.length) void refreshNuxtData(key) })
+}

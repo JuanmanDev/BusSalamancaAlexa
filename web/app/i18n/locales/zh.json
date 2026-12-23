@@ -16,6 +16,7 @@
     "change_theme": "换肤"
   },
   "index": {
+    "latest_changes": "最近更新",
     "title": "Bus Salamanca",
     "subtitle": "查看实时到达时间",
     "favorites": "收藏",
@@ -37,7 +38,11 @@
     "ask_assistant": "向您的语音助手询问公交车信息",
     "favorites_hint": "点亮站点的星标，它的到站时间就会显示在这里。",
     "add_favorite": "加入收藏",
-    "remove_favorite": "取消收藏"
+    "remove_favorite": "取消收藏",
+    "fares": "票价",
+    "fares_desc": "车票和乘车卡价格",
+    "recharge": "在线充值",
+    "recharge_desc": "为公交卡充值"
   },
   "arrivals": {
     "unknown_destination": "未知目的地",
@@ -56,6 +61,8 @@
     "end_of_line": "终点站",
     "status_doubtful": "未确认",
     "status_lost": "无信号",
+    "see_bus": "查看公交车位置",
+    "bus_not_located": "目前无法确定这辆公交车的位置",
     "distance_away": "距此约 {m} 米",
     "note_doubtful": "{line}路：官方到站时间与公交车当前位置不符。我们根据剩余距离显示自行估算的时间。",
     "note_lost": "{line}路：公交车已从官方列表中消失，且未监测到它到站。可能会比显示时间更晚，或不再经过。"
@@ -65,11 +72,12 @@
     "stops": "公交站",
     "stop": "公交站",
     "no_results": "未找到相关结果",
-    "type_to_search": "请键入以搜索公交站或线路",
     "line": "线路",
     "places": "附近的街道和地点",
     "near_place": "最近的站点",
-    "meters_away": "{m} 米"
+    "meters_away": "{m} 米",
+    "pages": "页面",
+    "placeholder": "站点、线路、街道、页面…"
   },
   "settings": {
     "title": "设置",
@@ -100,7 +108,15 @@
     "footer_created_by": "开发和设计者",
     "legal_notice": "法律声明：",
     "legal_text_1": "这是一个开源项目，与萨拉曼卡公共交通公司、市议会或任何其他官方实体的合法关联公司概无关系且也未参与官方的合作审批程序与背书支持。",
-    "legal_text_2": "显示的数据源均从公共 API 接口获得，因此可能也会存在误差。该资料仅用以作参考说明之用。"
+    "legal_text_2": "显示的数据源均从公共 API 接口获得，因此可能也会存在误差。该资料仅用以作参考说明之用。",
+    "map_style": "地图样式",
+    "map_style_desc": "选择地图的外观。自动模式下随主题显示为白色或黑色。",
+    "map_style_auto": "自动",
+    "map_style_white": "白色",
+    "map_style_positron": "灰色",
+    "map_style_bright": "经典",
+    "map_style_liberty": "详细",
+    "map_style_fiord": "夜蓝"
   },
   "route_results": {
     "options": "选项",
@@ -116,17 +132,20 @@
     "arrival": "终点",
     "from_to": "{from} 到 {to}",
     "transfers": "换乘",
-    "calculating": "计算..."
+    "calculating": "计算...",
+    "any_line": "以下任一线路均可：",
+    "wait": "等候 {min} 分钟",
+    "walk_only": "全程步行"
   },
   "line_detail": {
     "loading": "加载...",
     "stops_count": "站点",
+    "stops_n": "{n} 站",
     "active_bus": "巴士",
     "active_buses": "巴士在运营",
     "stops_list": "所有站点",
     "no_stops": "无法获取",
     "closures_title": "本线路的道路封闭",
-    "closure_item": "{street}，至{date}",
     "closures_note": "由于绕行，本线路的时间可能不准确。",
     "near_closure": "靠近封闭路段"
   },
@@ -142,7 +161,6 @@
     "error_retry": "重试"
   },
   "map": {
-    "all_lines": "所有线路",
     "line_single": "这{id}巴士",
     "lines_count": "{count}线路数",
     "all": "全",
@@ -158,7 +176,12 @@
     "location": "我的位置",
     "no_lines_available": "不工作",
     "no_stops_available": "没站点在这",
-    "description": "所有公交线路和站点的实时交互式地图。"
+    "description": "所有公交线路和站点的实时交互式地图。",
+    "choose": "选择显示内容",
+    "search_items": "线路、站点、公交车、街道…",
+    "show": "显示",
+    "picked": "已选",
+    "picked_count": "已选 {count} 项"
   },
   "help": {
     "title": "你的疑问这里帮你",
@@ -174,6 +197,7 @@
       "p2": "跳跃现象"
     },
     "data": {
+      "map": "地图：",
       "title": "谁的公开数据",
       "p1": "官方发布的这通过各种途径在这.",
       "p2": "我们不保证如果因为这有问题."
@@ -206,6 +230,7 @@
     "try_disabling": "移除靠近筛选"
   },
   "map_preview": {
+    "recenter": "重新居中",
     "permission_denied": "它被拒绝",
     "permission_desc": "无法获取位置权限或者没给它从设备去找到你在地图在这.",
     "location_far": "距离太远",
@@ -277,7 +302,10 @@
     "view_arrival_times": "查看到达时间",
     "en_route": "在途中",
     "following_vehicle": "正在追踪车辆",
-    "view_line_route": "查看线路路线"
+    "view_line_route": "查看线路路线",
+    "bus_number": "公交车 {id}",
+    "heading_to": "开往 {name}",
+    "follow": "跟随公交车"
   },
   "support": {
     "title": "支持本项目",
@@ -287,8 +315,21 @@
     "paypal": "通过 PayPal 捐赠"
   },
   "seo": {
+    "stop_title": "{id} 号站 {name}：萨拉曼卡公交到站时间",
+    "stop_description": "萨拉曼卡 {id} 号站（{name}）的下一班公交。线路 {lines}。实时到站、地图、路线与提醒。",
+    "line_title": "{id} 路 {name}：萨拉曼卡公交站点与路线",
+    "line_description": "萨拉曼卡公交 {id} 路（{name}）：按顺序列出 {count} 个站点，地图路线与实时车辆。",
+    "stops_title": "萨拉曼卡公交站点：下一班到站时间",
+    "lines_title": "萨拉曼卡公交线路：站点与路线",
+    "map_title": "萨拉曼卡公交实时地图",
+    "route_title": "萨拉曼卡公交出行：路线规划",
+    "route_description": "选择萨拉曼卡的起点和终点，查看可乘线路、上下车站点、换乘和所需时间。",
+    "not_found_title": "找不到该页面",
+    "not_found_text": "该站点或线路可能已不存在，或者网址有误。",
     "title": "Bus Salamanca – 萨拉曼卡市公交实时到站",
-    "description": "西班牙萨拉曼卡所有公交站点的实时到站时间：线路、实时地图、路线规划和到站提醒。免费、无广告、无需安装。"
+    "description": "西班牙萨拉曼卡所有公交站点的实时到站时间：线路、实时地图、路线规划和到站提醒。免费、无广告、无需安装。",
+    "closures_title": "萨拉曼卡今日道路施工与封闭",
+    "closures_description": "萨拉曼卡今天封闭的街道、封闭截止日期以及受影响的公交线路，并附每处封路的地图。"
   },
   "estimates": {
     "title": "到站时间是如何计算的？",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "目前无法查询公交状态。Salamanca de Transportes 服务没有响应。",
     "load_failed": "无法加载到站信息，请重试。"
+  },
+  "closures": {
+    "title": "道路施工与封闭",
+    "short": "封路",
+    "until": "至{date}",
+    "on_lines": "{count} 处位于公交线路上",
+    "affected_lines": "受影响线路",
+    "no_lines": "不在任何公交线路上",
+    "show_on_map": "在地图上查看",
+    "none": "今天没有封闭的街道。",
+    "with_lines": "位于公交线路上",
+    "without_lines": "其他街道",
+    "at_stop": "影响本站的封路",
+    "detours": "公交车可能绕行，到站时间可能为近似值。",
+    "unavailable": "暂时无法查询封路信息，请几分钟后再试。"
   }
 }

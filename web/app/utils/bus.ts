@@ -1,14 +1,17 @@
 /**
- * Color palette for bus lines
+ * Colour of a line's badge: the hue of the line on the map, dark enough for its white number to
+ * be read (4.5:1).
  */
 const LINE_COLORS = [
-    'bg-blue-500',
-    'bg-purple-500',
-    'bg-green-500',
-    'bg-orange-500',
-    'bg-pink-500',
-    'bg-teal-500',
+    'bg-blue-600',
+    'bg-purple-600',
+    'bg-green-700',
+    'bg-orange-700',
+    'bg-pink-700',
+    'bg-teal-700',
 ]
+
+/** Colour of a line on the map. The Alexa skill keeps the same list (src/utils/MapAPL.ts). */
 
 const LINE_COLORS_HEX = [
     '#3B82F6', // blue-500

@@ -16,6 +16,7 @@
     "change_theme": "テーマの変更"
   },
   "index": {
+    "latest_changes": "最近の更新",
     "title": "Bus Salamanca",
     "subtitle": "リアルタイムの到着時間を確認",
     "favorites": "お気に入り",
@@ -37,7 +38,11 @@
     "ask_assistant": "音声アシスタントにバスの時間を聞く",
     "favorites_hint": "停留所に星を付けると、到着予定がここに表示されます。",
     "add_favorite": "お気に入りに追加",
-    "remove_favorite": "お気に入りから削除"
+    "remove_favorite": "お気に入りから削除",
+    "fares": "運賃",
+    "fares_desc": "乗車券と回数券の料金",
+    "recharge": "オンラインチャージ",
+    "recharge_desc": "バスカードにチャージ"
   },
   "arrivals": {
     "unknown_destination": "不明な行先",
@@ -56,6 +61,8 @@
     "end_of_line": "終点",
     "status_doubtful": "未確認",
     "status_lost": "信号なし",
+    "see_bus": "バスの現在地を見る",
+    "bus_not_located": "このバスの現在地は今わかりません",
     "distance_away": "約{m} m先",
     "note_doubtful": "{line}番系統：公式の到着時刻とバスの現在地が一致していません。距離をもとに独自に計算した時刻を表示しています。",
     "note_lost": "{line}番系統：バスが公式リストから消え、到着も確認できていません。表示より遅れるか、来ない可能性があります。"
@@ -65,11 +72,12 @@
     "stops": "バス停",
     "stop": "バス停",
     "no_results": "結果が見つかりません",
-    "type_to_search": "入力してバス停や路線を検索",
     "line": "路線",
     "places": "近くの通りと場所",
     "near_place": "最寄りの停留所",
-    "meters_away": "{m} m"
+    "meters_away": "{m} m",
+    "pages": "ページ",
+    "placeholder": "バス停、路線、通り、ページ…"
   },
   "settings": {
     "title": "設定",
@@ -100,7 +108,15 @@
     "footer_created_by": "作成者",
     "legal_notice": "免責事項：",
     "legal_text_1": "このプロジェクトはオープンソースであり、サラマンカの公共交通機関、市議会、またはいかなる公式団体とも法的に提携、承認、関連付けられているものではありません。",
-    "legal_text_2": "表示されるデータは公開APIを通じて取得したものであり、不正確な内容が含まれる場合があります。情報提供のみを目的としています。"
+    "legal_text_2": "表示されるデータは公開APIを通じて取得したものであり、不正確な内容が含まれる場合があります。情報提供のみを目的としています。",
+    "map_style": "地図のスタイル",
+    "map_style_desc": "地図の見た目を選択します。自動ではテーマに合わせて白または黒になります。",
+    "map_style_auto": "自動",
+    "map_style_white": "ホワイト",
+    "map_style_positron": "グレー",
+    "map_style_bright": "クラシック",
+    "map_style_liberty": "詳細",
+    "map_style_fiord": "ナイトブルー"
   },
   "route_results": {
     "options": "オプション",
@@ -116,17 +132,20 @@
     "arrival": "つく",
     "from_to": "{from} から {to}",
     "transfers": "乗り換え",
-    "calculating": "待つ..."
+    "calculating": "待つ...",
+    "any_line": "次のどの路線でも行けます：",
+    "wait": "待ち時間 {min} 分",
+    "walk_only": "徒歩のみ"
   },
   "line_detail": {
     "loading": "情報...",
     "stops_count": "停留所",
+    "stops_n": "{n} 停留所",
     "active_bus": "バス",
     "active_buses": "バス",
     "stops_list": "一覧",
     "no_stops": "無いです。",
     "closures_title": "この路線の通行止め",
-    "closure_item": "{street}、{date}まで",
     "closures_note": "迂回のため、この路線の時刻は目安です。",
     "near_closure": "通行止めの近く"
   },
@@ -142,7 +161,6 @@
     "error_retry": "もう一度"
   },
   "map": {
-    "all_lines": "全部バス",
     "line_single": "線{id}",
     "lines_count": "{count}路線数",
     "all": "すべて。",
@@ -158,7 +176,12 @@
     "location": "この場所",
     "no_lines_available": "路線無い。",
     "no_stops_available": "停留所無し",
-    "description": "すべてのバス路線と停留所のリアルタイムなインタラクティブマップ。"
+    "description": "すべてのバス路線と停留所のリアルタイムなインタラクティブマップ。",
+    "choose": "表示する内容を選ぶ",
+    "search_items": "路線、バス停、バス、通り…",
+    "show": "表示",
+    "picked": "選択中",
+    "picked_count": "{count}件を選択中"
   },
   "help": {
     "title": "わからない時は",
@@ -174,6 +197,7 @@
       "p2": "ワープ"
     },
     "data": {
+      "map": "地図：",
       "title": "データ",
       "p1": "公表。",
       "p2": "完璧な動作がない。"
@@ -206,6 +230,7 @@
     "try_disabling": "フィルタを解除"
   },
   "map_preview": {
+    "recenter": "中央に戻す",
     "permission_denied": "位置がない",
     "permission_desc": "ブラウザとかのGPSなどを使うように設定されていない",
     "location_far": "距離がかなり遠い",
@@ -277,7 +302,10 @@
     "view_arrival_times": "到着時間を見る",
     "en_route": "ルート上",
     "following_vehicle": "車両を追跡中",
-    "view_line_route": "路線のルートを見る"
+    "view_line_route": "路線のルートを見る",
+    "bus_number": "バス {id}",
+    "heading_to": "{name} 方面",
+    "follow": "バスを追跡"
   },
   "support": {
     "title": "プロジェクトを支援する",
@@ -287,8 +315,21 @@
     "paypal": "PayPal で寄付する"
   },
   "seo": {
+    "stop_title": "停留所 {id} {name}：サラマンカのバス到着予定",
+    "stop_description": "サラマンカの停留所 {id}（{name}）の次のバス。路線 {lines}。リアルタイム到着、地図、経路、通知。",
+    "line_title": "路線 {id} {name}：停留所と経路、サラマンカのバス",
+    "line_description": "サラマンカのバス路線 {id}（{name}）：{count} か所の停留所を順に、地図上の経路と走行中のバス。",
+    "stops_title": "サラマンカのバス停：次の到着",
+    "lines_title": "サラマンカのバス路線：停留所と経路",
+    "map_title": "サラマンカのバス ライブマップ",
+    "route_title": "サラマンカをバスで移動：経路検索",
+    "route_description": "サラマンカの出発地と目的地を選ぶと、乗る路線、乗降する停留所、乗り換え、所要時間がわかります。",
+    "not_found_title": "ページが見つかりません",
+    "not_found_text": "停留所や路線がなくなったか、アドレスが間違っている可能性があります。",
     "title": "Bus Salamanca – サラマンカ市バスのリアルタイム到着情報",
-    "description": "スペイン・サラマンカの全バス停のリアルタイム到着時刻：路線、ライブ地図、経路検索、通知。無料・広告なし・インストール不要。"
+    "description": "スペイン・サラマンカの全バス停のリアルタイム到着時刻：路線、ライブ地図、経路検索、通知。無料・広告なし・インストール不要。",
+    "closures_title": "サラマンカの本日の道路工事・通行止め",
+    "closures_description": "サラマンカで本日通行止めの道路、終了日、影響のあるバス路線を地図付きで確認できます。"
   },
   "estimates": {
     "title": "到着時刻はどのように計算されていますか？",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "現在バスの運行状況を取得できません。Salamanca de Transportes のサービスが応答していません。",
     "load_failed": "到着情報を読み込めませんでした。もう一度お試しください。"
+  },
+  "closures": {
+    "title": "道路工事・通行止め",
+    "short": "通行止め",
+    "until": "{date}まで",
+    "on_lines": "バス路線上: {count}件",
+    "affected_lines": "影響のある路線",
+    "no_lines": "バス路線上にはありません",
+    "show_on_map": "地図で見る",
+    "none": "本日、通行止めの道路はありません。",
+    "with_lines": "バス路線上",
+    "without_lines": "その他の通り",
+    "at_stop": "このバス停に影響する通行止め",
+    "detours": "迂回運行の可能性があり、到着時刻は目安です。",
+    "unavailable": "現在、通行止め情報を取得できません。数分後にもう一度お試しください。"
   }
 }

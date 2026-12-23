@@ -16,6 +16,7 @@
     "change_theme": "Thema wijzigen"
   },
   "index": {
+    "latest_changes": "Laatste wijzigingen",
     "title": "Bus Salamanca",
     "subtitle": "Bekijk realtime aankomsttijden",
     "favorites": "Favorieten",
@@ -37,7 +38,11 @@
     "ask_assistant": "Vraag je assistent om de bus",
     "favorites_hint": "Geef een halte een ster en de aankomsttijden verschijnen hier.",
     "add_favorite": "Toevoegen aan favorieten",
-    "remove_favorite": "Verwijderen uit favorieten"
+    "remove_favorite": "Verwijderen uit favorieten",
+    "fares": "Tarieven",
+    "fares_desc": "Prijzen van kaartjes en passen",
+    "recharge": "Online opladen",
+    "recharge_desc": "Laad je buskaart op"
   },
   "arrivals": {
     "unknown_destination": "Onbekende bestemming",
@@ -56,6 +61,8 @@
     "end_of_line": "Eindhalte",
     "status_doubtful": "Onbevestigd",
     "status_lost": "Geen signaal",
+    "see_bus": "Bekijk waar de bus is",
+    "bus_not_located": "We weten nu niet waar deze bus is",
     "distance_away": "ongeveer {m} m verderop",
     "note_doubtful": "Lijn {line}: de officiële tijd komt niet overeen met de positie van de bus. We tonen een eigen schatting op basis van de afstand.",
     "note_lost": "Lijn {line}: de bus is uit de officiële lijst verdwenen en we hebben hem niet zien aankomen. Hij kan later komen dan aangegeven of helemaal niet."
@@ -65,11 +72,12 @@
     "stops": "Haltes",
     "stop": "Halte",
     "no_results": "Geen resultaten gevonden",
-    "type_to_search": "Typ om haltes of lijnen te zoeken",
     "line": "Lijn",
     "places": "Straten en plekken in de buurt",
     "near_place": "Dichtstbijzijnde haltes",
-    "meters_away": "op {m} m"
+    "meters_away": "op {m} m",
+    "pages": "Pagina's",
+    "placeholder": "Halte, lijn, straat, pagina…"
   },
   "settings": {
     "title": "Instellingen",
@@ -100,7 +108,15 @@
     "footer_created_by": "Gemaakt door",
     "legal_notice": "Juridische kennisgeving:",
     "legal_text_1": "Dit project is open-source en is wettelijk niet gelieerd, onderschreven of op enigerlei wijze verbonden met het openbaarvervoerbedrijf van Salamanca, de gemeente of enige officiële entiteit.",
-    "legal_text_2": "De weergegeven gegevens zijn verkregen via openbare API's en kunnen onjuistheden bevatten. Uitsluitend voor informatieve doeleinden."
+    "legal_text_2": "De weergegeven gegevens zijn verkregen via openbare API's en kunnen onjuistheden bevatten. Uitsluitend voor informatieve doeleinden.",
+    "map_style": "Kaartstijl",
+    "map_style_desc": "Kies hoe de kaart eruitziet. Automatisch is wit of zwart, afhankelijk van het thema.",
+    "map_style_auto": "Automatisch",
+    "map_style_white": "Wit",
+    "map_style_positron": "Grijs",
+    "map_style_bright": "Klassiek",
+    "map_style_liberty": "Gedetailleerd",
+    "map_style_fiord": "Nachtblauw"
   },
   "route_results": {
     "options": "Opties",
@@ -116,17 +132,20 @@
     "arrival": "Aankomst",
     "from_to": "Van {from} naar {to}",
     "transfers": "overstap",
-    "calculating": "Breken..."
+    "calculating": "Breken...",
+    "any_line": "Elk van deze lijnen is goed:",
+    "wait": "{min} min wachten",
+    "walk_only": "Alleen lopen"
   },
   "line_detail": {
     "loading": "Laadt...",
     "stops_count": "haltes",
+    "stops_n": "{n} halte | {n} haltes",
     "active_bus": "bus",
     "active_buses": "bussen",
     "stops_list": "Haltes",
     "no_stops": "Geen halte",
     "closures_title": "Wegafsluitingen op deze lijn",
-    "closure_item": "{street}, tot {date}",
     "closures_note": "Door omleidingen kunnen de tijden van deze lijn bij benadering zijn.",
     "near_closure": "Bij een wegafsluiting"
   },
@@ -142,7 +161,6 @@
     "error_retry": "Weer"
   },
   "map": {
-    "all_lines": "Alles",
     "line_single": "Lijn {id}",
     "lines_count": "{count} lijn",
     "all": "Alles",
@@ -158,7 +176,12 @@
     "location": "Plek",
     "no_lines_available": "Niemand",
     "no_stops_available": "Niemand",
-    "description": "Interactieve kaart van alle buslijnen en haltes in real-time."
+    "description": "Interactieve kaart van alle buslijnen en haltes in real-time.",
+    "choose": "Kies wat je ziet",
+    "search_items": "Lijn, halte, bus, straat…",
+    "show": "Tonen",
+    "picked": "Gekozen",
+    "picked_count": "{count} gekozen"
   },
   "help": {
     "title": "Hulp",
@@ -174,6 +197,7 @@
       "p2": "Slecht"
     },
     "data": {
+      "map": "Kaart:",
       "title": "De Data",
       "p1": "Pub",
       "p2": "Geen"
@@ -206,6 +230,7 @@
     "try_disabling": "Zoek zonder filters"
   },
   "map_preview": {
+    "recenter": "Opnieuw centreren",
     "permission_denied": "Kan niet",
     "permission_desc": "Geen toestemming.",
     "location_far": "Ver",
@@ -277,7 +302,10 @@
     "view_arrival_times": "Aankomsttijden bekijken",
     "en_route": "Onderweg",
     "following_vehicle": "Voertuig volgen",
-    "view_line_route": "Lijnroute bekijken"
+    "view_line_route": "Lijnroute bekijken",
+    "bus_number": "Bus {id}",
+    "heading_to": "Richting {name}",
+    "follow": "Bus volgen"
   },
   "support": {
     "title": "Steun het project",
@@ -287,8 +315,21 @@
     "paypal": "Doneer met PayPal"
   },
   "seo": {
+    "stop_title": "Halte {id} {name}: volgende bussen in Salamanca",
+    "stop_description": "Volgende bussen bij halte {id}, {name} (Salamanca). Lijnen {lines}. Live aankomsten, kaart, routes en meldingen.",
+    "line_title": "Lijn {id} {name}: haltes en route, bus Salamanca",
+    "line_description": "Buslijn {id} in Salamanca, {name}: de {count} haltes op volgorde, de route op de kaart en live bussen.",
+    "stops_title": "Bushaltes in Salamanca: volgende aankomsten",
+    "lines_title": "Buslijnen in Salamanca: haltes en routes",
+    "map_title": "Live kaart van de bussen in Salamanca",
+    "route_title": "Met de bus door Salamanca: routeplanner",
+    "route_description": "Kies een begin- en eindpunt in Salamanca en zie welke buslijnen je brengen, waar je in- en uitstapt, overstappen en reistijd.",
+    "not_found_title": "Pagina niet gevonden",
+    "not_found_text": "De halte of lijn bestaat misschien niet meer, of het adres is verkeerd getypt.",
     "title": "Bus Salamanca – Stadsbussen in Salamanca in realtime",
-    "description": "Realtime aankomsttijden voor elke halte in Salamanca (Spanje): lijnen, live kaart met bussen, routeplanner en meldingen. Gratis en zonder reclame."
+    "description": "Realtime aankomsttijden voor elke halte in Salamanca (Spanje): lijnen, live kaart met bussen, routeplanner en meldingen. Gratis en zonder reclame.",
+    "closures_title": "Wegwerkzaamheden en afsluitingen in Salamanca vandaag",
+    "closures_description": "Straten die vandaag in Salamanca zijn afgesloten, tot wanneer en welke buslijnen er rijden, met een kaart van elke afsluiting."
   },
   "estimates": {
     "title": "Hoe worden de aankomsttijden berekend?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "De busstatus kan op dit moment niet worden opgevraagd. De dienst van Salamanca de Transportes reageert niet.",
     "load_failed": "Kan aankomsten niet laden. Probeer het opnieuw."
+  },
+  "closures": {
+    "title": "Wegwerkzaamheden en afsluitingen",
+    "short": "Afsluitingen",
+    "until": "Tot en met {date}",
+    "on_lines": "{count} op een busroute",
+    "affected_lines": "Getroffen lijnen",
+    "no_lines": "Ligt niet op een busroute",
+    "show_on_map": "Op de kaart tonen",
+    "none": "Vandaag zijn er geen straten afgesloten.",
+    "with_lines": "Op busroutes",
+    "without_lines": "In andere straten",
+    "at_stop": "Afsluitingen bij deze halte",
+    "detours": "Bussen kunnen omrijden en aankomsttijden kunnen bij benadering zijn.",
+    "unavailable": "De afsluitingen zijn nu niet op te vragen. Probeer het over een paar minuten."
   }
 }

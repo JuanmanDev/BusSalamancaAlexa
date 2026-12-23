@@ -16,6 +16,7 @@
     "change_theme": "Cambia tema"
   },
   "index": {
+    "latest_changes": "Ultime novità",
     "title": "Bus Salamanca",
     "subtitle": "Controlla gli orari di arrivo in tempo reale",
     "favorites": "Preferiti",
@@ -37,7 +38,11 @@
     "ask_assistant": "Chiedi al tuo assistente dell'autobus",
     "favorites_hint": "Aggiungi una fermata ai preferiti con la stella e i suoi arrivi compariranno qui.",
     "add_favorite": "Aggiungi ai preferiti",
-    "remove_favorite": "Rimuovi dai preferiti"
+    "remove_favorite": "Rimuovi dai preferiti",
+    "fares": "Tariffe",
+    "fares_desc": "Prezzi di biglietti e abbonamenti",
+    "recharge": "Ricarica online",
+    "recharge_desc": "Ricarica la tua tessera del bus"
   },
   "arrivals": {
     "unknown_destination": "Destinazione sconosciuta",
@@ -56,6 +61,8 @@
     "end_of_line": "Capolinea",
     "status_doubtful": "Non confermato",
     "status_lost": "Senza segnale",
+    "see_bus": "Vedi dov'è l'autobus",
+    "bus_not_located": "Al momento non sappiamo dove sia questo autobus",
     "distance_away": "a circa {m} m",
     "note_doubtful": "Linea {line}: l'orario ufficiale non coincide con la posizione dell'autobus. Mostriamo una nostra stima in base a quanto è lontano.",
     "note_lost": "Linea {line}: l'autobus è scomparso dall'elenco ufficiale e non lo abbiamo visto arrivare. Potrebbe impiegare più tempo del previsto o non passare."
@@ -65,11 +72,12 @@
     "stops": "Fermate",
     "stop": "Fermata",
     "no_results": "Nessun risultato trovato",
-    "type_to_search": "Scrivi per cercare fermate o linee",
     "line": "Linea",
     "places": "Vie e luoghi vicini",
     "near_place": "Fermate più vicine",
-    "meters_away": "a {m} m"
+    "meters_away": "a {m} m",
+    "pages": "Pagine",
+    "placeholder": "Fermata, linea, via, pagina…"
   },
   "settings": {
     "title": "Impostazioni",
@@ -100,7 +108,15 @@
     "footer_created_by": "Creato da",
     "legal_notice": "Avviso Legale:",
     "legal_text_1": "Questo progetto è open source e non è legalmente affiliato, approvato o correlato in alcun modo con l'azienda di trasporto pubblico di Salamanca, il Comune, o qualsiasi altro ente ufficiale.",
-    "legal_text_2": "I dati visualizzati sono ottenuti tramite API pubbliche e potrebbero contenere inesattezze. Uso esclusivo a scopo informativo."
+    "legal_text_2": "I dati visualizzati sono ottenuti tramite API pubbliche e potrebbero contenere inesattezze. Uso esclusivo a scopo informativo.",
+    "map_style": "Stile della mappa",
+    "map_style_desc": "Scegli l'aspetto della mappa. In automatico è bianca o nera secondo il tema.",
+    "map_style_auto": "Automatico",
+    "map_style_white": "Bianco",
+    "map_style_positron": "Grigio",
+    "map_style_bright": "Classico",
+    "map_style_liberty": "Dettagliato",
+    "map_style_fiord": "Blu notte"
   },
   "route_results": {
     "options": "Opzioni",
@@ -116,17 +132,20 @@
     "arrival": "Arrivo",
     "from_to": "Da {from} a {to}",
     "transfers": "cambi",
-    "calculating": "Calcolo..."
+    "calculating": "Calcolo...",
+    "any_line": "Va bene una qualsiasi di queste linee:",
+    "wait": "attesa {min} min",
+    "walk_only": "Solo a piedi"
   },
   "line_detail": {
     "loading": "Caricamento...",
     "stops_count": "fermate",
+    "stops_n": "{n} fermata | {n} fermate",
     "active_bus": "autobus",
     "active_buses": "bus attivi",
     "stops_list": "Fermate",
     "no_stops": "Nessuna fermata",
     "closures_title": "Chiusure stradali su questa linea",
-    "closure_item": "{street}, fino al {date}",
     "closures_note": "A causa delle deviazioni, gli orari di questa linea possono essere approssimativi.",
     "near_closure": "Vicino a una chiusura stradale"
   },
@@ -142,7 +161,6 @@
     "error_retry": "Riprova"
   },
   "map": {
-    "all_lines": "Tutte le linee",
     "line_single": "Linea {id}",
     "lines_count": "{count} linee",
     "all": "Tutte",
@@ -158,7 +176,12 @@
     "location": "Luogo",
     "no_lines_available": "Nessuna linea",
     "no_stops_available": "Nessuna fermata",
-    "description": "Mappa interattiva di tutte le linee e fermate degli autobus in tempo reale."
+    "description": "Mappa interattiva di tutte le linee e fermate degli autobus in tempo reale.",
+    "choose": "Scegli cosa mostrare",
+    "search_items": "Linea, fermata, autobus, via…",
+    "show": "Mostra",
+    "picked": "Scelti",
+    "picked_count": "Scelti: {count}"
   },
   "help": {
     "title": "Aiuto",
@@ -174,6 +197,7 @@
       "p2": "Bus spariti."
     },
     "data": {
+      "map": "Mappa:",
       "title": "Dati",
       "p1": "Ufficiali.",
       "p2": "Senza."
@@ -206,6 +230,7 @@
     "try_disabling": "Disattiva filtri"
   },
   "map_preview": {
+    "recenter": "Centra di nuovo",
     "permission_denied": "Negato",
     "permission_desc": "Permesso negato",
     "location_far": "Lontano",
@@ -277,7 +302,10 @@
     "view_arrival_times": "Vedi tempi di arrivo",
     "en_route": "In viaggio",
     "following_vehicle": "Veicolo in rotta",
-    "view_line_route": "Vedi percorso della linea"
+    "view_line_route": "Vedi percorso della linea",
+    "bus_number": "Autobus {id}",
+    "heading_to": "Verso {name}",
+    "follow": "Segui l'autobus"
   },
   "support": {
     "title": "Sostieni il progetto",
@@ -287,8 +315,21 @@
     "paypal": "Dona con PayPal"
   },
   "seo": {
+    "stop_title": "Fermata {id} {name}: prossimi autobus a Salamanca",
+    "stop_description": "Prossimi autobus alla fermata {id}, {name} (Salamanca). Linee {lines}. Arrivi in tempo reale, mappa, percorsi e avvisi.",
+    "line_title": "Linea {id} {name}: fermate e percorso, bus Salamanca",
+    "line_description": "Linea {id} degli autobus di Salamanca, {name}: le sue {count} fermate in ordine, il percorso sulla mappa e gli autobus in diretta.",
+    "stops_title": "Fermate degli autobus di Salamanca: prossimi arrivi",
+    "lines_title": "Linee degli autobus di Salamanca: fermate e percorsi",
+    "map_title": "Mappa in diretta degli autobus di Salamanca",
+    "route_title": "Muoversi in autobus a Salamanca: pianifica il percorso",
+    "route_description": "Scegli partenza e destinazione a Salamanca e scopri quali linee prendere, dove salire e scendere, i cambi e la durata.",
+    "not_found_title": "Pagina non trovata",
+    "not_found_text": "La fermata o la linea potrebbe non esistere più, oppure l’indirizzo è sbagliato.",
     "title": "Bus Salamanca – Autobus urbani di Salamanca in tempo reale",
-    "description": "Orari di arrivo in tempo reale per ogni fermata di Salamanca (Spagna): linee, mappa con i bus in diretta, percorsi e avvisi. Gratis e senza pubblicità."
+    "description": "Orari di arrivo in tempo reale per ogni fermata di Salamanca (Spagna): linee, mappa con i bus in diretta, percorsi e avvisi. Gratis e senza pubblicità.",
+    "closures_title": "Lavori e strade chiuse a Salamanca oggi",
+    "closures_description": "Le strade chiuse oggi a Salamanca, fino a quando e quali linee di autobus vi passano, con la mappa di ogni chiusura."
   },
   "estimates": {
     "title": "Come si calcolano gli orari?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "Al momento non è possibile consultare lo stato degli autobus. Il servizio di Salamanca de Transportes non risponde.",
     "load_failed": "Impossibile caricare gli arrivi. Riprova."
+  },
+  "closures": {
+    "title": "Lavori e strade chiuse",
+    "short": "Chiusure",
+    "until": "Fino al {date}",
+    "on_lines": "{count} sul percorso di un autobus",
+    "affected_lines": "Linee interessate",
+    "no_lines": "Non è sul percorso di nessun autobus",
+    "show_on_map": "Mostra sulla mappa",
+    "none": "Oggi non ci sono strade chiuse.",
+    "with_lines": "Sul percorso degli autobus",
+    "without_lines": "In altre vie",
+    "at_stop": "Chiusure che interessano questa fermata",
+    "detours": "Sono possibili deviazioni e i tempi di arrivo possono essere approssimativi.",
+    "unavailable": "Ora non è possibile consultare le chiusure. Riprova tra qualche minuto."
   }
 }

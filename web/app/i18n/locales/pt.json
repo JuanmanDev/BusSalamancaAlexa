@@ -16,6 +16,7 @@
     "change_theme": "Mudar tema"
   },
   "index": {
+    "latest_changes": "Últimas alterações",
     "title": "Bus Salamanca",
     "subtitle": "Verifique os tempos de chegada em tempo real",
     "favorites": "Favoritos",
@@ -37,7 +38,11 @@
     "ask_assistant": "Pergunte à sua assistente pelo autocarro",
     "favorites_hint": "Marque uma parada com a estrela e as chegadas dela vão aparecer aqui.",
     "add_favorite": "Adicionar aos favoritos",
-    "remove_favorite": "Remover dos favoritos"
+    "remove_favorite": "Remover dos favoritos",
+    "fares": "Tarifas",
+    "fares_desc": "Preços de bilhetes e passes",
+    "recharge": "Carregamento online",
+    "recharge_desc": "Carregue o seu cartão do autocarro"
   },
   "arrivals": {
     "unknown_destination": "Destino desconhecido",
@@ -56,6 +61,8 @@
     "end_of_line": "Fim de percurso",
     "status_doubtful": "Por confirmar",
     "status_lost": "Sem sinal",
+    "see_bus": "Ver onde está o autocarro",
+    "bus_not_located": "Neste momento não sabemos onde está este autocarro",
     "distance_away": "a cerca de {m} m",
     "note_doubtful": "Linha {line}: a hora oficial não coincide com a posição do autocarro. Mostramos um cálculo próprio consoante a distância a que se encontra.",
     "note_lost": "Linha {line}: o autocarro desapareceu da lista oficial e não o vimos chegar. Pode demorar mais do que o indicado ou não passar."
@@ -65,11 +72,12 @@
     "stops": "Paragens",
     "stop": "Paragem",
     "no_results": "Nenhum resultado encontrado",
-    "type_to_search": "Escreva para procurar paragens ou linhas",
     "line": "Linha",
     "places": "Ruas e locais próximos",
     "near_place": "Paragens mais próximas",
-    "meters_away": "a {m} m"
+    "meters_away": "a {m} m",
+    "pages": "Páginas",
+    "placeholder": "Paragem, linha, rua, página…"
   },
   "settings": {
     "title": "Definições",
@@ -100,7 +108,15 @@
     "footer_created_by": "Criado por",
     "legal_notice": "Aviso Legal:",
     "legal_text_1": "Este projeto é de código aberto e não é afiliado legalmente, aprovado ou relacionado de qualquer forma com a empresa de transportes públicos de Salamanca, com o Município, ou com qualquer outra entidade oficial.",
-    "legal_text_2": "Os dados apresentados são obtidos através de APIs públicas e podem conter imprecisões. Apenas para fins informativos."
+    "legal_text_2": "Os dados apresentados são obtidos através de APIs públicas e podem conter imprecisões. Apenas para fins informativos.",
+    "map_style": "Estilo do mapa",
+    "map_style_desc": "Escolha o aspeto do mapa. Em automático é branco ou preto conforme o tema.",
+    "map_style_auto": "Automático",
+    "map_style_white": "Branco",
+    "map_style_positron": "Cinzento",
+    "map_style_bright": "Clássico",
+    "map_style_liberty": "Detalhado",
+    "map_style_fiord": "Azul noite"
   },
   "route_results": {
     "options": "Opções",
@@ -116,17 +132,20 @@
     "arrival": "Fim",
     "from_to": "De {from} para {to}",
     "transfers": "troca",
-    "calculating": "Calculando..."
+    "calculating": "Calculando...",
+    "any_line": "Serve qualquer uma destas linhas:",
+    "wait": "espera de {min} min",
+    "walk_only": "Só a pé"
   },
   "line_detail": {
     "loading": "Lendo...",
     "stops_count": "paradas",
+    "stops_n": "{n} parada | {n} paradas",
     "active_bus": "ônibus",
     "active_buses": "buses",
     "stops_list": "Paradas",
     "no_stops": "Nenhuma",
     "closures_title": "Cortes de trânsito nesta linha",
-    "closure_item": "{street}, até {date}",
     "closures_note": "Devido aos desvios, os horários desta linha podem ser aproximados.",
     "near_closure": "Perto de um corte de trânsito"
   },
@@ -142,7 +161,6 @@
     "error_retry": "Tentar"
   },
   "map": {
-    "all_lines": "Todas",
     "line_single": "Linha {id}",
     "lines_count": "{count} linhas",
     "all": "Tudo",
@@ -158,7 +176,12 @@
     "location": "Lugar",
     "no_lines_available": "Nenhuma",
     "no_stops_available": "Nenhuma",
-    "description": "Mapa interativo de todas as linhas e paradas de ônibus em tempo real."
+    "description": "Mapa interativo de todas as linhas e paradas de ônibus em tempo real.",
+    "choose": "Escolher o que mostrar",
+    "search_items": "Linha, paragem, autocarro, rua…",
+    "show": "Mostrar",
+    "picked": "Escolhidos",
+    "picked_count": "Escolhidos: {count}"
   },
   "help": {
     "title": "Ajuda",
@@ -174,6 +197,7 @@
       "p2": "Falha"
     },
     "data": {
+      "map": "Mapa:",
       "title": "Dados",
       "p1": "Publicos",
       "p2": "Sem gar."
@@ -206,6 +230,7 @@
     "try_disabling": "Buscar nomes"
   },
   "map_preview": {
+    "recenter": "Centrar novamente",
     "permission_denied": "Negado",
     "permission_desc": "Negado",
     "location_far": "Longe",
@@ -277,7 +302,10 @@
     "view_arrival_times": "Ver tempos de chegada",
     "en_route": "Em rota",
     "following_vehicle": "A seguir veículo",
-    "view_line_route": "Ver percurso da linha"
+    "view_line_route": "Ver percurso da linha",
+    "bus_number": "Autocarro {id}",
+    "heading_to": "Para {name}",
+    "follow": "Seguir autocarro"
   },
   "support": {
     "title": "Apoie o projeto",
@@ -287,8 +315,21 @@
     "paypal": "Doar com PayPal"
   },
   "seo": {
+    "stop_title": "Paragem {id} {name}: próximos autocarros em Salamanca",
+    "stop_description": "Próximos autocarros na paragem {id}, {name} (Salamanca). Linhas {lines}. Chegadas em tempo real, mapa, percursos e avisos.",
+    "line_title": "Linha {id} {name}: paragens e percurso, Salamanca",
+    "line_description": "Linha {id} dos autocarros de Salamanca, {name}: as suas {count} paragens por ordem, o percurso no mapa e os autocarros em direto.",
+    "stops_title": "Paragens de autocarro de Salamanca: próximas chegadas",
+    "lines_title": "Linhas de autocarro de Salamanca: paragens e percursos",
+    "map_title": "Mapa dos autocarros de Salamanca em direto",
+    "route_title": "Andar de autocarro em Salamanca: planear percurso",
+    "route_description": "Escolha a origem e o destino em Salamanca e veja que linhas apanhar, onde entrar e sair, os transbordos e a duração.",
+    "not_found_title": "Página não encontrada",
+    "not_found_text": "A paragem ou a linha pode já não existir, ou o endereço está mal escrito.",
     "title": "Bus Salamanca – Autocarros urbanos de Salamanca em tempo real",
-    "description": "Horários de chegada em tempo real para todas as paragens de Salamanca (Espanha): linhas, mapa com autocarros ao vivo, rotas e alertas. Grátis e sem anúncios."
+    "description": "Horários de chegada em tempo real para todas as paragens de Salamanca (Espanha): linhas, mapa com autocarros ao vivo, rotas e alertas. Grátis e sem anúncios.",
+    "closures_title": "Obras e cortes de trânsito em Salamanca hoje",
+    "closures_description": "Ruas cortadas hoje em Salamanca, até quando e que linhas de autocarro passam por elas, com o mapa de cada corte."
   },
   "estimates": {
     "title": "Como se calculam os tempos?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "Não é possível consultar o estado dos autocarros neste momento. O serviço da Salamanca de Transportes não responde.",
     "load_failed": "Não foi possível carregar as chegadas. Tenta novamente."
+  },
+  "closures": {
+    "title": "Obras e cortes de trânsito",
+    "short": "Cortes",
+    "until": "Até {date}",
+    "on_lines": "{count} no percurso de algum autocarro",
+    "affected_lines": "Linhas afetadas",
+    "no_lines": "Não está no percurso de nenhum autocarro",
+    "show_on_map": "Ver no mapa",
+    "none": "Hoje não há ruas cortadas.",
+    "with_lines": "No percurso dos autocarros",
+    "without_lines": "Noutras ruas",
+    "at_stop": "Cortes que afetam esta paragem",
+    "detours": "Pode haver desvios e os tempos de chegada podem ser aproximados.",
+    "unavailable": "De momento não é possível consultar os cortes. Tente daqui a uns minutos."
   }
 }

@@ -74,6 +74,37 @@ export const useArrivalsStore = defineStore('arrivals', () => {
         return clientNow + clockOffset.value
     }
 
+    function apply(e: StopEntry, result: BatchAnswer['stops'][string]) {
+        if ('error' in result) {
+            e.error = result.error
+            return
+        }
+        e.arrivals = result.arrivals
+            .map(parseLiveArrival)
+            .filter((a): a is LiveArrival => a !== null)
+        e.observedAt = Date.parse(result.observedAt)
+        e.error = null
+    }
+
+    /**
+     * On the server: send the page with its arrivals already in it, if they are quick to get. If
+     * not, the page goes without them, and the answer, which the server keeps for a few seconds,
+     * is ready when the browser asks.
+     */
+    async function preload(stopId: string, patience = 450) {
+        try {
+            const answer = await $fetch<BatchAnswer>('/api/bus/arrivals', { query: { stops: stopId }, retry: 0, timeout: patience })
+            const result = answer.stops[stopId]
+            if (result && !('error' in result)) apply(entry(stopId), result)
+        } catch { /* the browser will ask, and say so if it fails */ }
+    }
+
+    /** Someone is on their way to this stop: ask now, not once its page is there. */
+    function prefetch(stopId: string) {
+        const e = entry(stopId)
+        if (!e.inFlight && (e.observedAt === null || serverNow() - e.observedAt > POLL_MS / 2)) queueFetch(stopId)
+    }
+
     async function fetchBatch(stopIds: string[]) {
         if (!stopIds.length) return
         const mySeq = ++seq
@@ -101,15 +132,7 @@ export const useArrivalsStore = defineStore('arrivals', () => {
                 const result = answer.stops[id]
                 if (!result) continue
                 e.appliedSeq = mySeq
-                if ('error' in result) {
-                    e.error = result.error
-                } else {
-                    e.arrivals = result.arrivals
-                        .map(parseLiveArrival)
-                        .filter((a): a is LiveArrival => a !== null)
-                    e.observedAt = Date.parse(result.observedAt)
-                    e.error = null
-                }
+                apply(e, result)
             }
         } catch (error) {
             if (controller.signal.aborted) return
@@ -191,8 +214,7 @@ export const useArrivalsStore = defineStore('arrivals', () => {
         if (!import.meta.client) return () => {}
         bindLifecycle()
         subscribers.set(stopId, (subscribers.get(stopId) ?? 0) + 1)
-        const e = entry(stopId)
-        if (e.observedAt === null || serverNow() - e.observedAt > POLL_MS / 2) queueFetch(stopId)
+        prefetch(stopId)
         if (!pollTimer) schedulePoll()
 
         let active = true
@@ -236,5 +258,5 @@ export const useArrivalsStore = defineStore('arrivals', () => {
         return (entries[stopId]?.arrivals ?? []).map(a => a.vehicleRef).filter((v): v is string => !!v)
     }
 
-    return { entries, clockOffset, subscribe, refresh, view, vehicleRefsAt, serverNow }
+    return { entries, clockOffset, preload, prefetch, subscribe, refresh, view, vehicleRefsAt, serverNow }
 })

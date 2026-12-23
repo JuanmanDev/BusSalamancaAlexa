@@ -16,6 +16,7 @@
     "change_theme": "Design ändern"
   },
   "index": {
+    "latest_changes": "Letzte Änderungen",
     "title": "Bus Salamanca",
     "subtitle": "Echtzeit-Ankunftszeiten prüfen",
     "favorites": "Favoriten",
@@ -35,9 +36,13 @@
     "stops_and_buses": "Haltestellen und Busse",
     "alexa_skill": "Alexa Skill",
     "ask_assistant": "Fragen Sie Ihren Assistenten nach dem Bus",
-    "favorites_hint": "Markiere eine Haltestelle mit dem Stern, dann erscheinen ihre Ankünfte hier oben.",
+    "favorites_hint": "Markiere eine Haltestelle mit dem Stern, dann erscheinen ihre Ankünfte hier.",
     "add_favorite": "Zu Favoriten hinzufügen",
-    "remove_favorite": "Aus Favoriten entfernen"
+    "remove_favorite": "Aus Favoriten entfernen",
+    "fares": "Tarife",
+    "fares_desc": "Preise für Tickets und Karten",
+    "recharge": "Online aufladen",
+    "recharge_desc": "Buskarte aufladen"
   },
   "arrivals": {
     "unknown_destination": "Unbekanntes Ziel",
@@ -56,6 +61,8 @@
     "end_of_line": "Endhaltestelle",
     "status_doubtful": "Unbestätigt",
     "status_lost": "Kein Signal",
+    "see_bus": "Zeigen, wo der Bus ist",
+    "bus_not_located": "Wir wissen gerade nicht, wo dieser Bus ist",
     "distance_away": "etwa {m} m entfernt",
     "note_doubtful": "Linie {line}: Die offizielle Ankunftszeit passt nicht zur Position des Busses. Wir zeigen eine eigene Berechnung anhand der Entfernung.",
     "note_lost": "Linie {line}: Der Bus ist aus der offiziellen Liste verschwunden und wir haben ihn nicht ankommen sehen. Er könnte später kommen als angegeben oder gar nicht."
@@ -65,11 +72,12 @@
     "stops": "Haltestellen",
     "stop": "Haltestelle",
     "no_results": "Keine Ergebnisse gefunden",
-    "type_to_search": "Tippen, um nach Haltestellen oder Linien zu suchen",
     "line": "Linie",
     "places": "Straßen und Orte in der Nähe",
     "near_place": "Nächste Haltestellen",
-    "meters_away": "{m} m entfernt"
+    "meters_away": "{m} m entfernt",
+    "pages": "Seiten",
+    "placeholder": "Haltestelle, Linie, Straße, Seite…"
   },
   "settings": {
     "title": "Einstellungen",
@@ -100,7 +108,15 @@
     "footer_created_by": "Erstellt von",
     "legal_notice": "Rechtlicher Hinweis:",
     "legal_text_1": "Dieses Projekt ist Open Source und rechtlich nicht mit dem öffentlichen Verkehrsunternehmen von Salamanca, dem Stadtrat oder einer offiziellen Einrichtung verbunden oder unterstützt.",
-    "legal_text_2": "Die angezeigten Daten werden über öffentliche APIs abgerufen und können Ungenauigkeiten enthalten. Nur zu Informationszwecken."
+    "legal_text_2": "Die angezeigten Daten werden über öffentliche APIs abgerufen und können Ungenauigkeiten enthalten. Nur zu Informationszwecken.",
+    "map_style": "Kartenstil",
+    "map_style_desc": "Wählen Sie das Aussehen der Karte. Automatisch ist sie je nach Design weiß oder schwarz.",
+    "map_style_auto": "Automatisch",
+    "map_style_white": "Weiß",
+    "map_style_positron": "Grau",
+    "map_style_bright": "Klassisch",
+    "map_style_liberty": "Detailliert",
+    "map_style_fiord": "Nachtblau"
   },
   "route_results": {
     "options": "Routenoptionen",
@@ -116,17 +132,20 @@
     "arrival": "Ziel",
     "from_to": "Von {from} nach {to}",
     "transfers": "Umstiege",
-    "calculating": "Berechne..."
+    "calculating": "Berechne...",
+    "any_line": "Jede dieser Linien passt:",
+    "wait": "{min} Min. Wartezeit",
+    "walk_only": "Nur zu Fuß"
   },
   "line_detail": {
     "loading": "Lädt...",
     "stops_count": "Halt",
+    "stops_n": "{n} Halt | {n} Halte",
     "active_bus": "Bus",
     "active_buses": "Busse",
     "stops_list": "Haltestellen",
     "no_stops": "Keine Halt",
     "closures_title": "Straßensperrungen auf dieser Linie",
-    "closure_item": "{street}, bis {date}",
     "closures_note": "Wegen der Umleitungen können die Zeiten dieser Linie ungenau sein.",
     "near_closure": "In der Nähe einer Straßensperrung"
   },
@@ -142,7 +161,6 @@
     "error_retry": "Neu"
   },
   "map": {
-    "all_lines": "Alle Linien",
     "line_single": "Linie {id}",
     "lines_count": "{count} Linien",
     "all": "Alle",
@@ -158,7 +176,12 @@
     "location": "Ort",
     "no_lines_available": "Keine",
     "no_stops_available": "Keine",
-    "description": "Interaktive Karte aller Buslinien und Haltestellen in Echtzeit."
+    "description": "Interaktive Karte aller Buslinien und Haltestellen in Echtzeit.",
+    "choose": "Anzeige auswählen",
+    "search_items": "Linie, Haltestelle, Bus, Straße…",
+    "show": "Anzeigen",
+    "picked": "Ausgewählt",
+    "picked_count": "{count} ausgewählt"
   },
   "help": {
     "title": "Hilfe",
@@ -174,6 +197,7 @@
       "p2": "Verlust"
     },
     "data": {
+      "map": "Karte:",
       "title": "Daten",
       "p1": "S-T",
       "p2": "Keine Gewähr"
@@ -206,6 +230,7 @@
     "try_disabling": "Keine Filter"
   },
   "map_preview": {
+    "recenter": "Wieder zentrieren",
     "permission_denied": "Nein",
     "permission_desc": "Kein Zugriff",
     "location_far": "Weit",
@@ -277,7 +302,10 @@
     "view_arrival_times": "Ankunftszeiten anzeigen",
     "en_route": "Unterwegs",
     "following_vehicle": "Fahrzeug folgen",
-    "view_line_route": "Linienroute anzeigen"
+    "view_line_route": "Linienroute anzeigen",
+    "bus_number": "Bus {id}",
+    "heading_to": "Richtung {name}",
+    "follow": "Bus folgen"
   },
   "support": {
     "title": "Projekt unterstützen",
@@ -287,8 +315,21 @@
     "paypal": "Mit PayPal spenden"
   },
   "seo": {
+    "stop_title": "Haltestelle {id} {name}: nächste Busse in Salamanca",
+    "stop_description": "Nächste Busse an der Haltestelle {id}, {name} (Salamanca). Linien {lines}. Ankünfte in Echtzeit, Karte, Routen und Hinweise.",
+    "line_title": "Linie {id} {name}: Haltestellen und Verlauf, Salamanca",
+    "line_description": "Buslinie {id} in Salamanca, {name}: alle {count} Haltestellen der Reihe nach, der Verlauf auf der Karte und Busse live.",
+    "stops_title": "Bushaltestellen in Salamanca: nächste Ankünfte",
+    "lines_title": "Buslinien in Salamanca: Haltestellen und Verlauf",
+    "map_title": "Live-Karte der Busse in Salamanca",
+    "route_title": "Mit dem Bus durch Salamanca: Routenplaner",
+    "route_description": "Start und Ziel in Salamanca wählen und sehen, welche Buslinien fahren, wo man ein- und aussteigt, Umstiege und Dauer.",
+    "not_found_title": "Seite nicht gefunden",
+    "not_found_text": "Die Haltestelle oder Linie gibt es vielleicht nicht mehr, oder die Adresse ist falsch geschrieben.",
     "title": "Bus Salamanca – Stadtbusse in Salamanca in Echtzeit",
-    "description": "Ankunftszeiten in Echtzeit für jede Haltestelle in Salamanca (Spanien): Linien, Live-Karte mit Bussen, Routenplaner und Benachrichtigungen. Kostenlos und werbefrei."
+    "description": "Ankunftszeiten in Echtzeit für jede Haltestelle in Salamanca (Spanien): Linien, Live-Karte mit Bussen, Routenplaner und Benachrichtigungen. Kostenlos und werbefrei.",
+    "closures_title": "Baustellen und Straßensperrungen in Salamanca heute",
+    "closures_description": "Heute gesperrte Straßen in Salamanca, bis wann und welche Buslinien dort fahren, mit Karte zu jeder Sperrung."
   },
   "estimates": {
     "title": "Wie werden die Ankunftszeiten berechnet?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "Der Busstatus kann derzeit nicht abgefragt werden. Der Dienst von Salamanca de Transportes antwortet nicht.",
     "load_failed": "Ankünfte konnten nicht geladen werden. Bitte erneut versuchen."
+  },
+  "closures": {
+    "title": "Baustellen und Sperrungen",
+    "short": "Sperrungen",
+    "until": "Bis {date}",
+    "on_lines": "{count} auf einer Buslinie",
+    "affected_lines": "Betroffene Linien",
+    "no_lines": "Liegt an keiner Buslinie",
+    "show_on_map": "Auf der Karte zeigen",
+    "none": "Heute sind keine Straßen gesperrt.",
+    "with_lines": "Auf Buslinien",
+    "without_lines": "In anderen Straßen",
+    "at_stop": "Sperrungen, die diese Haltestelle betreffen",
+    "detours": "Umleitungen sind möglich, Ankunftszeiten können ungenau sein.",
+    "unavailable": "Die Sperrungen sind gerade nicht abrufbar. Versuche es in ein paar Minuten."
   }
 }

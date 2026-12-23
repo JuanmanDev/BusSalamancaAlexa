@@ -16,6 +16,7 @@
     "change_theme": "Changer le thème"
   },
   "index": {
+    "latest_changes": "Dernières nouveautés",
     "title": "Bus Salamanque",
     "subtitle": "Consultez les temps d'arrivée en temps réel",
     "favorites": "Favoris",
@@ -37,7 +38,11 @@
     "ask_assistant": "Demandez à votre assistant pour le bus",
     "favorites_hint": "Ajoutez un arrêt aux favoris avec l'étoile et ses passages s'afficheront ici.",
     "add_favorite": "Ajouter aux favoris",
-    "remove_favorite": "Retirer des favoris"
+    "remove_favorite": "Retirer des favoris",
+    "fares": "Tarifs",
+    "fares_desc": "Prix des billets et abonnements",
+    "recharge": "Recharge en ligne",
+    "recharge_desc": "Rechargez votre carte de bus"
   },
   "arrivals": {
     "unknown_destination": "Destination inconnue",
@@ -56,6 +61,8 @@
     "end_of_line": "Terminus",
     "status_doubtful": "Non confirmé",
     "status_lost": "Sans signal",
+    "see_bus": "Voir où est le bus",
+    "bus_not_located": "Nous ne savons pas où est ce bus pour le moment",
     "distance_away": "à environ {m} m",
     "note_doubtful": "Ligne {line} : l'horaire officiel ne correspond pas à la position du bus. Nous affichons notre propre estimation selon la distance.",
     "note_lost": "Ligne {line} : le bus a disparu de la liste officielle et nous ne l'avons pas vu arriver. Il peut avoir plus de retard qu'indiqué ou ne pas passer."
@@ -65,11 +72,12 @@
     "stops": "Arrêts",
     "stop": "Arrêt",
     "no_results": "Aucun résultat trouvé",
-    "type_to_search": "Tapez pour rechercher des arrêts ou des lignes",
     "line": "Ligne",
     "places": "Rues et lieux à proximité",
     "near_place": "Arrêts les plus proches",
-    "meters_away": "à {m} m"
+    "meters_away": "à {m} m",
+    "pages": "Pages",
+    "placeholder": "Arrêt, ligne, rue, page…"
   },
   "settings": {
     "title": "Paramètres",
@@ -100,7 +108,15 @@
     "footer_created_by": "Créé par",
     "legal_notice": "Mentions légales :",
     "legal_text_1": "Ce projet est open source et n'est pas affilié, soutenu ou lié légalement de quelque manière que ce soit à la compagnie de transport public de Salamanque, à la Mairie ou à toute entité officielle.",
-    "legal_text_2": "Les données affichées sont obtenues via des API publiques et peuvent contenir des inexactitudes. À des fins d'information uniquement."
+    "legal_text_2": "Les données affichées sont obtenues via des API publiques et peuvent contenir des inexactitudes. À des fins d'information uniquement.",
+    "map_style": "Style de la carte",
+    "map_style_desc": "Choisissez l'apparence de la carte. En automatique, elle est blanche ou noire selon le thème.",
+    "map_style_auto": "Automatique",
+    "map_style_white": "Blanc",
+    "map_style_positron": "Gris",
+    "map_style_bright": "Classique",
+    "map_style_liberty": "Détaillé",
+    "map_style_fiord": "Bleu nuit"
   },
   "route_results": {
     "options": "Options d'itinéraire",
@@ -116,17 +132,20 @@
     "arrival": "Arrivée",
     "from_to": "De {from} à {to}",
     "transfers": "correspondances",
-    "calculating": "Calcul..."
+    "calculating": "Calcul...",
+    "any_line": "N’importe laquelle de ces lignes convient :",
+    "wait": "{min} min d’attente",
+    "walk_only": "À pied uniquement"
   },
   "line_detail": {
     "loading": "Chargement...",
     "stops_count": "arrêts",
+    "stops_n": "{n} arrêt | {n} arrêts",
     "active_bus": "bus",
     "active_buses": "bus actifs",
     "stops_list": "Arrêts",
     "no_stops": "Aucun arrêt",
     "closures_title": "Coupures de circulation sur cette ligne",
-    "closure_item": "{street}, jusqu'au {date}",
     "closures_note": "En raison des déviations, les horaires de cette ligne peuvent être approximatifs.",
     "near_closure": "Près d'une coupure de circulation"
   },
@@ -142,7 +161,6 @@
     "error_retry": "Réessayer"
   },
   "map": {
-    "all_lines": "Toutes",
     "line_single": "Ligne {id}",
     "lines_count": "{count} lignes",
     "all": "Toutes",
@@ -158,7 +176,12 @@
     "location": "Emplacement",
     "no_lines_available": "Aucune ligne",
     "no_stops_available": "Aucun arrêt",
-    "description": "Carte interactive de toutes les lignes et arrêts de bus en temps réel."
+    "description": "Carte interactive de toutes les lignes et arrêts de bus en temps réel.",
+    "choose": "Choisir quoi afficher",
+    "search_items": "Ligne, arrêt, bus, rue…",
+    "show": "Afficher",
+    "picked": "Sélection",
+    "picked_count": "Sélection : {count}"
   },
   "help": {
     "title": "Aide",
@@ -174,6 +197,7 @@
       "p2": "Le signal GPS."
     },
     "data": {
+      "map": "Carte :",
       "title": "Source",
       "p1": "Données officielles.",
       "p2": "Sans garantie."
@@ -206,6 +230,7 @@
     "try_disabling": "Rechercher ailleurs"
   },
   "map_preview": {
+    "recenter": "Recentrer",
     "permission_denied": "Refusé",
     "permission_desc": "Accès position refusé.",
     "location_far": "Trop loin",
@@ -277,7 +302,10 @@
     "view_arrival_times": "Voir les temps d'arrivée",
     "en_route": "En route",
     "following_vehicle": "Suivi du véhicule",
-    "view_line_route": "Voir l'itinéraire de la ligne"
+    "view_line_route": "Voir l'itinéraire de la ligne",
+    "bus_number": "Bus {id}",
+    "heading_to": "Vers {name}",
+    "follow": "Suivre le bus"
   },
   "support": {
     "title": "Soutenir le projet",
@@ -287,8 +315,21 @@
     "paypal": "Faire un don avec PayPal"
   },
   "seo": {
+    "stop_title": "Arrêt {id} {name} : prochains bus à Salamanque",
+    "stop_description": "Prochains bus à l’arrêt {id}, {name} (Salamanque). Lignes {lines}. Passages en temps réel, carte, itinéraires et alertes.",
+    "line_title": "Ligne {id} {name} : arrêts et parcours, bus Salamanque",
+    "line_description": "Ligne {id} des bus de Salamanque, {name} : ses {count} arrêts dans l’ordre, le parcours sur la carte et les bus en direct.",
+    "stops_title": "Arrêts de bus de Salamanque : prochains passages",
+    "lines_title": "Lignes de bus de Salamanque : arrêts et parcours",
+    "map_title": "Carte des bus de Salamanque en direct",
+    "route_title": "Se déplacer en bus à Salamanque : calcul d’itinéraire",
+    "route_description": "Choisissez un départ et une arrivée à Salamanque : lignes à prendre, où monter et descendre, correspondances et durée.",
+    "not_found_title": "Page introuvable",
+    "not_found_text": "L’arrêt ou la ligne n’existe peut-être plus, ou l’adresse est mal écrite.",
     "title": "Bus Salamanca – Bus urbains de Salamanque en temps réel",
-    "description": "Horaires d'arrivée en temps réel pour chaque arrêt de Salamanque (Espagne) : lignes, carte avec les bus en direct, itinéraires et alertes. Gratuit et sans publicité."
+    "description": "Horaires d'arrivée en temps réel pour chaque arrêt de Salamanque (Espagne) : lignes, carte avec les bus en direct, itinéraires et alertes. Gratuit et sans publicité.",
+    "closures_title": "Travaux et rues fermées à Salamanque aujourd'hui",
+    "closures_description": "Les rues fermées aujourd'hui à Salamanque, jusqu'à quand et quelles lignes de bus y passent, avec la carte de chaque fermeture."
   },
   "estimates": {
     "title": "Comment les horaires sont-ils calculés ?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "Impossible de consulter l'état des bus pour le moment. Le service de Salamanca de Transportes ne répond pas.",
     "load_failed": "Impossible de charger les arrivées. Réessayez."
+  },
+  "closures": {
+    "title": "Travaux et rues fermées",
+    "short": "Fermetures",
+    "until": "Jusqu'au {date}",
+    "on_lines": "{count} sur le trajet d'un bus",
+    "affected_lines": "Lignes concernées",
+    "no_lines": "Sur le trajet d'aucun bus",
+    "show_on_map": "Voir sur la carte",
+    "none": "Aucune rue fermée aujourd'hui.",
+    "with_lines": "Sur le trajet des bus",
+    "without_lines": "Dans d'autres rues",
+    "at_stop": "Fermetures qui touchent cet arrêt",
+    "detours": "Des déviations sont possibles et les heures d'arrivée peuvent être approximatives.",
+    "unavailable": "Impossible de consulter les fermetures pour le moment. Réessayez dans quelques minutes."
   }
 }

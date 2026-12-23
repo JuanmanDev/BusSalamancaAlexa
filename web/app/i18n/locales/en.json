@@ -16,6 +16,7 @@
     "change_theme": "Change theme"
   },
   "index": {
+    "latest_changes": "Latest changes",
     "title": "Bus Salamanca",
     "subtitle": "Check real-time arrival times",
     "favorites": "Favorites",
@@ -37,7 +38,11 @@
     "ask_assistant": "Ask your assistant about the bus",
     "favorites_hint": "Star a stop and its arrivals will show up here.",
     "add_favorite": "Add to favorites",
-    "remove_favorite": "Remove from favorites"
+    "remove_favorite": "Remove from favorites",
+    "fares": "Fares",
+    "fares_desc": "Ticket and pass prices",
+    "recharge": "Top up online",
+    "recharge_desc": "Top up your bus card"
   },
   "arrivals": {
     "unknown_destination": "Unknown destination",
@@ -56,6 +61,8 @@
     "end_of_line": "End of the line",
     "status_doubtful": "Unconfirmed",
     "status_lost": "No signal",
+    "see_bus": "See where the bus is",
+    "bus_not_located": "We do not know where this bus is right now",
     "distance_away": "about {m} m away",
     "note_doubtful": "Line {line}: the official time does not match the bus's position. We are showing our own estimate based on how far away it is.",
     "note_lost": "Line {line}: the bus has disappeared from the official feed and we have not seen it arrive. It may take longer than shown or not come at all."
@@ -65,11 +72,12 @@
     "stops": "Stops",
     "stop": "Stop",
     "no_results": "No results found",
-    "type_to_search": "Type to search for stops or lines",
     "line": "Line",
     "places": "Nearby streets and places",
     "near_place": "Nearest stops",
-    "meters_away": "{m} m away"
+    "meters_away": "{m} m away",
+    "pages": "Pages",
+    "placeholder": "Stop, line, street, page…"
   },
   "settings": {
     "title": "Settings",
@@ -100,7 +108,15 @@
     "footer_created_by": "Created by",
     "legal_notice": "Legal Notice:",
     "legal_text_1": "This is an open source project and is not legally affiliated with or endorsed by the public transport company of Salamanca, the City Council, or any official entity.",
-    "legal_text_2": "The data displayed is obtained via public APIs and may contain inaccuracies. For informational purposes only."
+    "legal_text_2": "The data displayed is obtained via public APIs and may contain inaccuracies. For informational purposes only.",
+    "map_style": "Map style",
+    "map_style_desc": "Choose how the map looks. Automatic is white or black, following the theme.",
+    "map_style_auto": "Automatic",
+    "map_style_white": "White",
+    "map_style_positron": "Grey",
+    "map_style_bright": "Classic",
+    "map_style_liberty": "Detailed",
+    "map_style_fiord": "Night blue"
   },
   "route_results": {
     "options": "Route options",
@@ -116,17 +132,20 @@
     "arrival": "Arrival",
     "from_to": "From {from} to {to}",
     "transfers": "transfers",
-    "calculating": "Calculating the best route..."
+    "calculating": "Calculating the best route...",
+    "any_line": "Any of these lines will do:",
+    "wait": "{min} min wait",
+    "walk_only": "Walking only"
   },
   "line_detail": {
     "loading": "Loading line...",
     "stops_count": "stops",
+    "stops_n": "{n} stop | {n} stops",
     "active_bus": "active bus",
     "active_buses": "active buses",
     "stops_list": "Stops on the line",
     "no_stops": "No stops found for this line",
     "closures_title": "Road closures on this line",
-    "closure_item": "{street}, until {date}",
     "closures_note": "Because of the diversions, times on this line may be approximate.",
     "near_closure": "Near a road closure"
   },
@@ -142,7 +161,6 @@
     "error_retry": "Retry"
   },
   "map": {
-    "all_lines": "All lines",
     "line_single": "Line {id}",
     "lines_count": "{count} lines",
     "all": "All",
@@ -158,7 +176,12 @@
     "location": "Location",
     "no_lines_available": "No lines available",
     "no_stops_available": "No stops available",
-    "description": "Interactive map of all bus lines and stops in real time."
+    "description": "Interactive map of all bus lines and stops in real time.",
+    "choose": "Choose what to show",
+    "search_items": "Line, stop, bus, street…",
+    "show": "Show",
+    "picked": "Chosen",
+    "picked_count": "{count} chosen"
   },
   "help": {
     "title": "Help and FAQs",
@@ -174,6 +197,7 @@
       "p2": "This can cause a bus to appear to 'jump' suddenly on the map, or seem to be stopped when it is actually moving."
     },
     "data": {
+      "map": "Map:",
       "title": "Data Source",
       "p1": "All the data used in BusSalamanca comes directly from public and official information provided by Salamanca de Transportes.",
       "p2": "Since we are not the creators of this original information, we cannot offer guarantees regarding its availability, accuracy, or truthfulness at all times. Our application merely acts as an improved and accessible viewer of such data."
@@ -206,6 +230,7 @@
     "try_disabling": "Try disabling the nearby filter or search by name"
   },
   "map_preview": {
+    "recenter": "Centre again",
     "permission_denied": "Permission denied",
     "permission_desc": "Location access could not be granted. Please check your browser permissions.",
     "location_far": "Location too far",
@@ -277,7 +302,10 @@
     "view_arrival_times": "View arrival times",
     "en_route": "En route",
     "following_vehicle": "Following vehicle",
-    "view_line_route": "View line route"
+    "view_line_route": "View line route",
+    "bus_number": "Bus {id}",
+    "heading_to": "Towards {name}",
+    "follow": "Follow bus"
   },
   "support": {
     "title": "Support the project",
@@ -287,8 +315,21 @@
     "paypal": "Donate with PayPal"
   },
   "seo": {
+    "stop_title": "Stop {id} {name}: next buses in Salamanca",
+    "stop_description": "Next buses at stop {id}, {name} (Salamanca, Spain). Lines {lines}. Live arrivals, map, routes and alerts.",
+    "line_title": "Line {id} {name}: stops and route, Salamanca bus",
+    "line_description": "Salamanca bus line {id}, {name}: its {count} stops in order, the route on the map and live buses.",
+    "stops_title": "Salamanca bus stops: next arrivals",
+    "lines_title": "Salamanca bus lines: stops and routes",
+    "map_title": "Live map of Salamanca buses",
+    "route_title": "Getting around Salamanca by bus: route planner",
+    "route_description": "Pick a start and a destination in Salamanca and see which bus lines take you, where to get on and off, changes and travel time.",
+    "not_found_title": "Page not found",
+    "not_found_text": "The stop or line may no longer exist, or the address may be mistyped.",
     "title": "Bus Salamanca – Real-time city buses in Salamanca, Spain",
-    "description": "Live bus arrival times for every stop in Salamanca (Spain): lines, timetables, live map with buses, route planner and alerts. Free, ad-free, no install needed."
+    "description": "Live bus arrival times for every stop in Salamanca (Spain): lines, timetables, live map with buses, route planner and alerts. Free, ad-free, no install needed.",
+    "closures_title": "Roadworks and street closures in Salamanca today",
+    "closures_description": "Streets closed today in Salamanca, until when, and the bus lines that run along them, with a map of each closure."
   },
   "estimates": {
     "title": "How are arrival times calculated?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "Bus information is unavailable right now. The Salamanca de Transportes service is not responding.",
     "load_failed": "Could not load arrivals. Please try again."
+  },
+  "closures": {
+    "title": "Roadworks and closures",
+    "short": "Closures",
+    "until": "Until {date}",
+    "on_lines": "{count} on a bus route",
+    "affected_lines": "Affected lines",
+    "no_lines": "Not on any bus route",
+    "show_on_map": "Show on the map",
+    "none": "No streets are closed today.",
+    "with_lines": "On bus routes",
+    "without_lines": "On other streets",
+    "at_stop": "Closures affecting this stop",
+    "detours": "Buses may take a detour and arrival times may be approximate.",
+    "unavailable": "The closures can't be checked right now. Try again in a few minutes."
   }
 }

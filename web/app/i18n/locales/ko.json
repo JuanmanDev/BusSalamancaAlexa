@@ -16,6 +16,7 @@
     "change_theme": "테마 변경"
   },
   "index": {
+    "latest_changes": "최근 변경 사항",
     "title": "Bus Salamanca",
     "subtitle": "실시간 도착 시간 확인",
     "favorites": "즐겨찾기",
@@ -37,7 +38,11 @@
     "ask_assistant": "버스를 음성 어시스턴트에게 물어보세요",
     "favorites_hint": "정류장에 별표를 하면 도착 정보가 여기에 표시됩니다.",
     "add_favorite": "즐겨찾기에 추가",
-    "remove_favorite": "즐겨찾기에서 삭제"
+    "remove_favorite": "즐겨찾기에서 삭제",
+    "fares": "요금",
+    "fares_desc": "승차권 및 정기권 가격",
+    "recharge": "온라인 충전",
+    "recharge_desc": "버스 카드 충전하기"
   },
   "arrivals": {
     "unknown_destination": "알 수 없는 목적지",
@@ -56,6 +61,8 @@
     "end_of_line": "종점",
     "status_doubtful": "미확인",
     "status_lost": "신호 없음",
+    "see_bus": "버스 위치 보기",
+    "bus_not_located": "지금은 이 버스의 위치를 알 수 없습니다",
     "distance_away": "약 {m} m 거리",
     "note_doubtful": "{line}번 노선: 공식 도착 시각과 버스 위치가 맞지 않습니다. 남은 거리를 기준으로 자체 계산한 시각을 표시합니다.",
     "note_lost": "{line}번 노선: 버스가 공식 목록에서 사라졌고 도착도 확인되지 않았습니다. 표시된 것보다 늦거나 오지 않을 수 있습니다."
@@ -65,11 +72,12 @@
     "stops": "정류장",
     "stop": "정류장",
     "no_results": "결과를 찾을 수 없습니다",
-    "type_to_search": "입력하여 정류장 또는 노선 검색",
     "line": "노선",
     "places": "가까운 거리와 장소",
     "near_place": "가장 가까운 정류장",
-    "meters_away": "{m} m"
+    "meters_away": "{m} m",
+    "pages": "페이지",
+    "placeholder": "정류장, 노선, 거리, 페이지…"
   },
   "settings": {
     "title": "설정",
@@ -100,7 +108,15 @@
     "footer_created_by": "제작자",
     "legal_notice": "면책 조항:",
     "legal_text_1": "이 프로젝트는 오픈 소스이며, 살라망카 대중교통 회사, 시의회 또는 어떤 공식 단체와도 법적으로 승인받거나 제휴 및 관련이 없습니다.",
-    "legal_text_2": "표시되는 데이터는 공개 API를 통해 수집되었으므로 오류가 있을 수 있습니다. 정보 제공 목적으로만 사용하십시오."
+    "legal_text_2": "표시되는 데이터는 공개 API를 통해 수집되었으므로 오류가 있을 수 있습니다. 정보 제공 목적으로만 사용하십시오.",
+    "map_style": "지도 스타일",
+    "map_style_desc": "지도의 모양을 선택하세요. 자동은 테마에 따라 흰색 또는 검은색입니다.",
+    "map_style_auto": "자동",
+    "map_style_white": "흰색",
+    "map_style_positron": "회색",
+    "map_style_bright": "클래식",
+    "map_style_liberty": "상세",
+    "map_style_fiord": "나이트 블루"
   },
   "route_results": {
     "options": "선택",
@@ -116,17 +132,20 @@
     "arrival": "오기",
     "from_to": "{from} 로 {to}",
     "transfers": "환승해요",
-    "calculating": "기다려..."
+    "calculating": "기다려...",
+    "any_line": "다음 노선 중 아무거나 타세요:",
+    "wait": "{min}분 대기",
+    "walk_only": "도보만"
   },
   "line_detail": {
     "loading": "정보...",
     "stops_count": "정류장",
+    "stops_n": "정류장 {n}개",
     "active_bus": "버스가있다",
     "active_buses": "버스들",
     "stops_list": "보여주는이곳",
     "no_stops": "오류이거나데이터없음",
     "closures_title": "이 노선의 도로 통제",
-    "closure_item": "{street}, {date}까지",
     "closures_note": "우회 운행으로 이 노선의 시간은 대략적일 수 있습니다.",
     "near_closure": "도로 통제 구간 근처"
   },
@@ -142,7 +161,6 @@
     "error_retry": "한번더"
   },
   "map": {
-    "all_lines": "모든버스",
     "line_single": "선{id}",
     "lines_count": "{count}노선의모임",
     "all": "모두",
@@ -158,7 +176,12 @@
     "location": "장소",
     "no_lines_available": "노선안보여요",
     "no_stops_available": "정류소가없다",
-    "description": "모든 버스 노선 및 정류장의 실시간 대화형 지도입니다."
+    "description": "모든 버스 노선 및 정류장의 실시간 대화형 지도입니다.",
+    "choose": "표시할 항목 선택",
+    "search_items": "노선, 정류장, 버스, 거리…",
+    "show": "표시",
+    "picked": "선택됨",
+    "picked_count": "{count}개 선택됨"
   },
   "help": {
     "title": "도움말기본제공",
@@ -174,6 +197,7 @@
       "p2": "갑자기버스가순간적으로이동하는모습을보이게될수도있습니다"
     },
     "data": {
+      "map": "지도:",
       "title": "데이터출처",
       "p1": "모든버스의실시간위치와정류장오픈api를사용함",
       "p2": "정확도를보증하지도않고그어떠한책임도"
@@ -206,6 +230,7 @@
     "try_disabling": "아무데나검색"
   },
   "map_preview": {
+    "recenter": "다시 가운데로",
     "permission_denied": "안된답니다",
     "permission_desc": "위치지피에스로당신의장소를얻어지도에표시할수가없답니다.",
     "location_far": "너무멀어요아주많이",
@@ -277,7 +302,10 @@
     "view_arrival_times": "도착 시간 보기",
     "en_route": "운행 중",
     "following_vehicle": "차량 추적 중",
-    "view_line_route": "노선 경로 보기"
+    "view_line_route": "노선 경로 보기",
+    "bus_number": "버스 {id}",
+    "heading_to": "{name} 방면",
+    "follow": "버스 따라가기"
   },
   "support": {
     "title": "프로젝트 후원하기",
@@ -287,8 +315,21 @@
     "paypal": "PayPal로 기부"
   },
   "seo": {
+    "stop_title": "{id}번 정류장 {name}: 살라망카 버스 도착 정보",
+    "stop_description": "살라망카 {id}번 정류장({name})의 다음 버스. 노선 {lines}. 실시간 도착, 지도, 경로, 알림.",
+    "line_title": "{id}번 노선 {name}: 살라망카 버스 정류장과 경로",
+    "line_description": "살라망카 버스 {id}번 노선({name}): 정류장 {count}곳을 순서대로, 지도 위 경로와 실시간 버스.",
+    "stops_title": "살라망카 버스 정류장: 다음 도착",
+    "lines_title": "살라망카 버스 노선: 정류장과 경로",
+    "map_title": "살라망카 버스 실시간 지도",
+    "route_title": "살라망카 버스 길찾기: 경로 계획",
+    "route_description": "살라망카에서 출발지와 목적지를 선택하면 탈 노선, 승하차 정류장, 환승, 소요 시간을 알려 줍니다.",
+    "not_found_title": "페이지를 찾을 수 없습니다",
+    "not_found_text": "정류장이나 노선이 없어졌거나 주소가 잘못되었을 수 있습니다.",
     "title": "Bus Salamanca – 살라망카 시내버스 실시간 도착 정보",
-    "description": "스페인 살라망카 모든 정류장의 실시간 버스 도착 시간: 노선, 실시간 지도, 경로 안내, 알림. 무료, 광고 없음, 설치 불필요."
+    "description": "스페인 살라망카 모든 정류장의 실시간 버스 도착 시간: 노선, 실시간 지도, 경로 안내, 알림. 무료, 광고 없음, 설치 불필요.",
+    "closures_title": "오늘 살라망카의 도로 공사 및 통제",
+    "closures_description": "오늘 살라망카에서 통제된 도로, 종료일, 해당 도로를 지나는 버스 노선을 지도와 함께 확인하세요."
   },
   "estimates": {
     "title": "도착 시간은 어떻게 계산되나요?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "현재 버스 운행 상태를 조회할 수 없습니다. Salamanca de Transportes 서비스가 응답하지 않습니다.",
     "load_failed": "도착 정보를 불러오지 못했습니다. 다시 시도해 주세요."
+  },
+  "closures": {
+    "title": "도로 공사 및 통제",
+    "short": "통제",
+    "until": "{date}까지",
+    "on_lines": "버스 노선 위 {count}곳",
+    "affected_lines": "영향받는 노선",
+    "no_lines": "버스 노선에 해당하지 않음",
+    "show_on_map": "지도에서 보기",
+    "none": "오늘은 통제된 도로가 없습니다.",
+    "with_lines": "버스 노선 위",
+    "without_lines": "다른 거리",
+    "at_stop": "이 정류장에 영향을 주는 통제",
+    "detours": "버스가 우회할 수 있으며 도착 시간은 대략적일 수 있습니다.",
+    "unavailable": "지금은 통제 정보를 확인할 수 없습니다. 몇 분 후 다시 시도하세요."
   }
 }

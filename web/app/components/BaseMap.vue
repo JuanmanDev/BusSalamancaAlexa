@@ -2,12 +2,14 @@
 import { MglMap, MglAttributionControl, useMap } from '@indoorequal/vue-maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Map as MlMap, MapMouseEvent } from 'maplibre-gl'
-import type { BusStop, BusVehicle, BusLine } from '~/types/bus'
+import type { BusStop, BusVehicle } from '~/types/bus'
 import type { MapPositionEvent } from '~/stores/map'
 import { getLineColor } from '~/utils/bus'
+import { mapStyleOf } from '~/utils/mapStyles'
+import { createChosenBus, type ChosenBus } from '~/utils/chosenBus'
 import { clampPadding, computeCamera, type Insets } from '~/utils/mapCamera'
 import {
-  handleMissingImage, installBusLayers, pickFeature, routesCollection, setRouteTheme, setSourceData,
+  closuresCollection, handleMissingImage, installBusLayers, pickFeature, routesCollection, setRouteTheme, setSourceData,
   stopsCollection, userCollection, vehiclesCollection, BUS_LAYERS, BUS_SOURCES,
   type MarkerState, type PlacedVehicle,
 } from '~/utils/mapLayers'
@@ -24,6 +26,10 @@ const WINDOW_MARGIN = 28
 const FULLSCREEN_MARGIN = 20
 /** The window's zoom and fullscreen buttons sit along its bottom edge: keep points above them. */
 const CONTROLS_BAND = 44
+/** The bus card over the bottom of the map: neither the awaited bus, with the label below it, nor the stop may end up under it. */
+const BUS_CARD_BAND = 376
+/** The awaited stop often lands at the very top of the full map: room for its marker. */
+const WAITED_STOP_ROOM = 28
 
 const props = withDefaults(defineProps<{
   center?: [number, number]
@@ -36,14 +42,12 @@ const props = withDefaults(defineProps<{
   highlightLineId?: string | null
   highlightVehicleId?: string | null
   showUserLocation?: boolean
-  padding?: { top: number; bottom: number; left: number; right: number }
 }>(), {
   center: () => [-5.6635, 40.9701],
   zoom: 14,
   interactive: true,
   showControls: true,
   showUserLocation: true,
-  padding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 })
 
 const emit = defineEmits<{
@@ -57,23 +61,19 @@ const geolocation = useGeolocation()
 const mapStore = useMapStore()
 const router = useRouter()
 const localePath = useLocalePath()
-const { locale } = useI18n()
 const { trackClick } = useAnalytics()
 const lifecycle = useAppLifecycle()
 
-const LIGHT_STYLE = 'https://tiles.openfreemap.org/styles/bright'
-const DARK_STYLE = 'https://tiles.openfreemap.org/styles/dark'
-const isDark = computed(() => colorMode.value === 'dark')
-const mapStyle = computed(() => isDark.value ? DARK_STYLE : LIGHT_STYLE)
+const baseMap = computed(() => mapStyleOf(mapStore.mapStyle, colorMode.value === 'dark'))
+const mapStyle = computed(() => baseMap.value.style)
+/** The map is dark, whatever the page is. */
+const isDark = computed(() => baseMap.value.dark)
 
 // The camera is driven by position events; these only seed the first frame.
 const initialCenter = props.center
 const initialZoom = props.zoom
 
 const mapInstance = useMap(MAP_KEY)
-
-// Get lines to display names in the card
-const { data: allLines } = await useBusLines() as { data: Ref<BusLine[]> }
 
 // ===== Marker States =====
 function getStopState(stop: BusStop): MarkerState {
@@ -83,6 +83,9 @@ function getStopState(stop: BusStop): MarkerState {
   }
   if (mapStore.highlightStopId) {
     return stop.id === mapStore.highlightStopId ? 'highlighted' : 'dimmed'
+  }
+  if (mapStore.waitingStop) {
+    return stop.id === mapStore.waitingStop.id ? 'highlighted' : 'dimmed'
   }
   if (mapStore.highlightLineId) {
     return stop.lines?.includes(mapStore.highlightLineId) ? 'highlighted' : 'dimmed'
@@ -113,13 +116,6 @@ const nowMs = lifecycle.now
 // Positions older than this are not drawn: a bus shown where it was a while ago is a lie.
 const VEHICLES_STALE_MS = 30_000
 const VEHICLE_MAX_AGE_MS = 2 * 60_000
-const selectedVehicleAge = computed(() => mapStore.selectedVehicle?.timestamp ? nowMs.value - mapStore.selectedVehicle.timestamp : 0)
-const isSelectedVehicleStale = computed(() => selectedVehicleAge.value > VEHICLES_STALE_MS)
-const lastUpdateFormatted = computed(() => {
-  if (!mapStore.selectedVehicle?.timestamp) return ''
-  const date = new Date(mapStore.selectedVehicle.timestamp)
-  return date.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-})
 
 const vehiclesAreFresh = computed(() => {
   const receivedAt = mapStore.vehiclesReceivedAt
@@ -138,12 +134,6 @@ const activeVehicles = computed(() => {
   const same = next.length === lastActiveVehicles.length && next.every((v, i) => v === lastActiveVehicles[i])
   if (!same) lastActiveVehicles = next
   return lastActiveVehicles
-})
-
-const formattedLineName = computed(() => {
-  const name = mapStore.selectedVehicle?.lineName || (mapStore.selectedVehicle?.lineId ? `Línea ${mapStore.selectedVehicle.lineId}` : '')
-  if (!name) return ''
-  return name.replace(/ - /g, ' - <wbr>')
 })
 
 // ===== Selected Stop Card Data =====
@@ -173,19 +163,37 @@ function currentMap(): MlMap | null {
 const stopsData = computed(() => stopsCollection(props.stops ?? [], getStopState))
 const userLocation = computed(() => props.showUserLocation ? geolocation.userLocation.value : null)
 const userData = computed(() => userCollection(userLocation.value))
-const routesData = computed(() => routesCollection(mapStore.selectedRoute, mapStore.linesToDraw))
+const closuresData = computed(() => closuresCollection(mapStore.drawnClosures, mapStore.selectedClosureId))
+const routesData = computed(() => {
+  // The way of the chosen bus, unless the page is already drawing it.
+  const { selectedTrip: trip, selectedVehicle: vehicle, linesToDraw: lines } = mapStore
+  const extra = trip && vehicle && !lines.some(line => line.points === trip.points)
+    ? [{ id: `trip-${vehicle.lineId}`, color: getLineColorHex(vehicle.lineId), points: trip.points }]
+    : []
+  return routesCollection(mapStore.selectedRoute, [...lines, ...extra])
+})
+/** Number and destination of the chosen bus, written under it. */
+const vehicleLabel = computed(() => {
+  const vehicle = mapStore.selectedVehicle
+  if (!vehicle) return null
+  const destination = vehicle.destination || mapStore.selectedTrip?.destination
+  return { id: vehicle.id, text: destination ? `${vehicle.id} → ${destination}` : vehicle.id }
+})
 
 watch(stopsData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.stops, data) })
 watch(userData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.user, data) })
+watch(closuresData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.closures, data) })
 watch(routesData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.routes, data) })
 watch(isDark, dark => { const m = currentMap(); if (m && layersReady) setRouteTheme(m, dark) })
 
 // Buses glide to each new position instead of jumping (positions arrive every 3 s). One loop for
 // all of them, and only while something visible is moving. Every write re-tiles the source in
 // MapLibre's worker, so it is capped at ~12 writes a second (a bus moves a few pixels per
-// update) and paused while the map itself moves; buses off screen or moving less than a pixel
-// are placed directly.
+// update) and paused while the person moves the map; buses off screen or moving less than a pixel
+// are placed directly. The chosen bus is drawn apart, on every frame (utils/chosenBus.ts): the
+// map moves with it.
 const VEHICLE_GLIDE_MS = 2500
+const glideEase = (t: number) => 1 - Math.pow(1 - t, 3)
 const GLIDE_MIN_PX = 1
 /** Time between writes: about one per pixel the fastest bus on screen moves, 80–800 ms. */
 let glideWriteMs = 80
@@ -193,20 +201,33 @@ const glides = new Map<string, { fromLng: number, fromLat: number, toLng: number
 let glideFrame: number | null = null
 let lastGlideWrite = 0
 
-function placedVehicles(at: number): PlacedVehicle[] {
-  return activeVehicles.value.map((vehicle) => {
-    const g = glides.get(vehicle.id)
-    if (!g) return { vehicle, lng: vehicle.longitude, lat: vehicle.latitude }
-    const t = Math.min(1, (at - g.start) / VEHICLE_GLIDE_MS)
-    const ease = 1 - Math.pow(1 - t, 3)
-    return { vehicle, lng: g.fromLng + (g.toLng - g.fromLng) * ease, lat: g.fromLat + (g.toLat - g.fromLat) * ease }
-  })
+function placed(vehicle: BusVehicle, at: number): PlacedVehicle {
+  const g = glides.get(vehicle.id)
+  if (!g) return { vehicle, lng: vehicle.longitude, lat: vehicle.latitude }
+  const t = Math.min(1, (at - g.start) / VEHICLE_GLIDE_MS)
+  const ease = glideEase(t)
+  return { vehicle, lng: g.fromLng + (g.toLng - g.fromLng) * ease, lat: g.fromLat + (g.toLat - g.fromLat) * ease }
+}
+
+let chosenBus: ChosenBus | null = null
+function moveChosen(at: number) {
+  const m = currentMap()
+  if (!m || !layersReady) return
+  const label = vehicleLabel.value
+  const vehicle = label && activeVehicles.value.find(v => v.id === label.id)
+  if (!vehicle) return chosenBus?.hide()
+  chosenBus ??= createChosenBus(m)
+  chosenBus.show(vehicle, label.text)
+  const { lng, lat } = placed(vehicle, at)
+  chosenBus.moveTo(lng, lat)
 }
 
 function writeVehicles(at = performance.now()) {
   const m = currentMap()
   if (!m || !layersReady) return
-  setSourceData(m, BUS_SOURCES.vehicles, vehiclesCollection(placedVehicles(at), getVehicleState))
+  setSourceData(m, BUS_SOURCES.vehicles, vehiclesCollection(activeVehicles.value.map(v => placed(v, at)),
+    v => v.id === vehicleLabel.value?.id ? 'chosen' : getVehicleState(v)))
+  moveChosen(at)
 }
 
 /**
@@ -231,10 +252,15 @@ function glideLoop(at: number) {
   let moving = false
   for (const g of glides.values()) if (at - g.start < VEHICLE_GLIDE_MS) { moving = true; break }
   const m = currentMap()
-  const mapMoving = !!m && m.isMoving()
+  // Following a bus, alone or with the stop where it is awaited, moves the map all the time.
+  const mapFollows = !!mapStore.selectedVehicle && (mapStore.followingVehicle || (!!mapStore.waitingStop && !userMoved))
+  const mapMoving = !!m && m.isMoving() && !mapFollows
   if ((at - lastGlideWrite >= glideWriteMs && !mapMoving) || !moving) {
     lastGlideWrite = at
     writeVehicles(at)
+  } else {
+    const chosen = vehicleLabel.value && glides.get(vehicleLabel.value.id)
+    if (chosen && at - chosen.start < VEHICLE_GLIDE_MS) moveChosen(at)
   }
   if (moving) glideFrame = requestAnimationFrame(glideLoop)
 }
@@ -253,7 +279,7 @@ watch(activeVehicles, (list) => {
     if (g.toLng === v.longitude && g.toLat === v.latitude) continue
     // Start from wherever the bus is drawn right now, so a new position mid-glide does not jump.
     const t = Math.min(1, (at - g.start) / VEHICLE_GLIDE_MS)
-    const ease = 1 - Math.pow(1 - t, 3)
+    const ease = glideEase(t)
     const fromLng = g.fromLng + (g.toLng - g.fromLng) * ease
     const fromLat = g.fromLat + (g.toLat - g.fromLat) * ease
     // A jump of more than ~1 km is a different trip or a GPS glitch: place it, do not slide it.
@@ -273,7 +299,7 @@ watch(activeVehicles, (list) => {
 })
 
 // Highlight changes restyle the buses right away, without waiting for the next position.
-watch(() => [mapStore.selectedVehicle?.id, mapStore.highlightLineId, mapStore.selectedRoute], () => writeVehicles())
+watch(() => [mapStore.selectedVehicle?.id, vehicleLabel.value?.text, mapStore.highlightLineId, mapStore.selectedRoute], () => writeVehicles())
 
 function installLayers(m: MlMap) {
   installBusLayers(m, { dark: isDark.value })
@@ -281,11 +307,13 @@ function installLayers(m: MlMap) {
   setSourceData(m, BUS_SOURCES.stops, stopsData.value)
   setSourceData(m, BUS_SOURCES.user, userData.value)
   setSourceData(m, BUS_SOURCES.routes, routesData.value)
+  setSourceData(m, BUS_SOURCES.closures, closuresData.value)
   writeVehicles()
 }
 
 onBeforeUnmount(() => {
   if (glideFrame !== null) cancelAnimationFrame(glideFrame)
+  chosenBus?.hide()
 })
 
 // ===== Camera =====
@@ -333,7 +361,8 @@ function measureWindow(m: MlMap): { window: Insets, margin: number } | null {
       margin: WINDOW_MARGIN,
     }
   }
-  if (mapStore.isFullscreen) return { window: { top: 0, right: 0, bottom: CONTROLS_BAND, left: 0 }, margin: FULLSCREEN_MARGIN }
+  const bottomBand = mapStore.waitingStop ? BUS_CARD_BAND : CONTROLS_BAND
+  if (mapStore.isFullscreen) return { window: { top: mapStore.waitingStop ? WAITED_STOP_ROOM : 0, right: 0, bottom: bottomBand, left: 0 }, margin: FULLSCREEN_MARGIN }
   const el = mapStore.activeMapPreviewElement ?? document.getElementById('mapPreviewContainer')
   if (!el) return { window: { top: 0, right: 0, bottom: 0, left: 0 }, margin: WINDOW_MARGIN }
   const r = el.getBoundingClientRect()
@@ -344,7 +373,7 @@ function measureWindow(m: MlMap): { window: Insets, margin: number } | null {
       top: r.top + scrolled - container.top,
       left: r.left - container.left,
       right: container.right - r.right,
-      bottom: container.bottom - r.bottom - scrolled + CONTROLS_BAND,
+      bottom: container.bottom - r.bottom - scrolled + bottomBand,
     },
     margin: WINDOW_MARGIN,
   }
@@ -396,6 +425,7 @@ function applyIntent(intent: MapPositionEvent, how: 'fly' | 'ease' | 'jump', ref
   pendingIntent = null
   currentIntent = intent
   userMoved = false
+  mapStore.cameraAway = false
   lastCamera.value = { center: camera.center, zoom: camera.zoom, padding: camera.padding }
   const options = {
     center: camera.center,
@@ -409,7 +439,7 @@ function applyIntent(intent: MapPositionEvent, how: 'fly' | 'ease' | 'jump', ref
     return
   }
   ownMotion = true
-  if (how === 'ease') m.easeTo({ ...options, duration })
+  if (how === 'ease') m.easeTo({ ...options, duration, ...(duration === VEHICLE_GLIDE_MS ? { easing: glideEase } : {}) })
   else m.flyTo({ ...options, duration: 800, essential: mapStore.forceAnimations })
 }
 
@@ -496,6 +526,8 @@ function whenWindowStill(done: () => void, maxMs = 700) {
 
 watch(() => mapStore.positionEvent, (event) => {
   if (!event) return
+  // Sent to look at something else.
+  if (event.type !== 'vehicle') mapStore.followingVehicle = false
   const wait = settleUntil - performance.now()
   if (wait > 0) {
     pendingIntent = event
@@ -530,6 +562,19 @@ watch(() => mapStore.isTransitioning, (transitioning) => {
   m.easeTo({ padding, duration: TRANSITION_MS })
 }, { flush: 'post' })
 watch(() => mapStore.userCameraVersion, () => { userMoved = true })
+watch(() => mapStore.recenterVersion, () => { if (currentIntent) applyIntent(currentIntent, 'fly') })
+
+/** Far enough from the last framing to offer the way back (MapPreview's button). */
+const AWAY_PX = 24
+const AWAY_ZOOM = 0.3
+function isAway(m: MlMap) {
+  const framed = lastCamera.value
+  if (!userMoved || !framed) return false
+  if (Math.abs(framed.zoom - m.getZoom()) > AWAY_ZOOM) return true
+  const a = m.project(framed.center)
+  const b = m.project(m.getCenter())
+  return Math.hypot(a.x - b.x, a.y - b.y) > AWAY_PX
+}
 lifecycle.onResume(() => scheduleReframe('jump', 0))
 
 // The page scrolling does not move the map: it stays fixed behind the page (see measureWindow).
@@ -539,6 +584,25 @@ onBeforeUnmount(() => {
 })
 
 // ===== Vehicle Following =====
+/** Moves the map as the bus glides, same time and same curve, so the bus stays still on screen. */
+function followBus(m: MlMap, vehicle: BusVehicle) {
+  // Someone is zooming or turning the map: do not take it from their hands, the next position will do.
+  const landing = ownMotion && m.isMoving() ? lastCamera.value?.zoom : undefined
+  if (landing === undefined && (m.isZooming() || m.isRotating())) return
+  const container = m.getContainer()
+  if (!container.clientWidth || !container.clientHeight) return
+  const measured = measureWindow(m)
+  m.easeTo({
+    center: [vehicle.longitude, vehicle.latitude],
+    ...(measured ? { padding: clampPadding(measured.window, measured.margin, container.clientWidth, container.clientHeight) } : {}),
+    // Still flying to the bus: finish the approach too.
+    ...(landing !== undefined ? { zoom: landing } : {}),
+    duration: prefersReducedMotion() ? 0 : VEHICLE_GLIDE_MS,
+    easing: glideEase,
+    essential: true,
+  })
+}
+
 watch(
   () => mapStore.selectedVehicle,
   (vehicle, oldVehicle) => {
@@ -549,7 +613,12 @@ watch(
       && (vehicle.longitude !== oldVehicle.longitude || vehicle.latitude !== oldVehicle.latitude)) {
       // Same bus moved: follow it, and remember where it is for any later re-framing.
       if (currentIntent?.type === 'vehicle') currentIntent = { ...currentIntent, points: [{ lng: vehicle.longitude, lat: vehicle.latitude }] }
-      if (!userMoved) m.easeTo({ center: [vehicle.longitude, vehicle.latitude], duration: 2500, essential: true })
+      if (mapStore.followingVehicle) followBus(m, vehicle)
+      // Awaited at a stop: keep the two in view as the bus comes closer.
+      else if (mapStore.waitingStop && currentIntent?.type === 'multi-stop' && !userMoved && !pendingIntent && !m.isMoving()) {
+        const [, ...stop] = currentIntent.points
+        applyIntent({ ...currentIntent, points: [{ lng: vehicle.longitude, lat: vehicle.latitude }, ...stop] }, 'ease', false, VEHICLE_GLIDE_MS)
+      }
     }
   },
 )
@@ -574,19 +643,15 @@ function onMapLoad() {
   // reachable from the devtools anyway.
   ;(window as any).__busMap = m
 
-  // 3D buildings cost GPU time and add nothing to a bus map.
-  for (const layer of m.getStyle()?.layers ?? []) {
-    if (layer.type === 'fill-extrusion') m.setLayoutProperty(layer.id, 'visibility', 'none')
-  }
-
   installLayers(m)
+  void mapStore.loadClosures()
   // Switching light/dark replaces the style and with it every source and layer we added.
   m.on('styledata', () => {
     if (!m.getLayer(BUS_LAYERS.stops)) installLayers(m)
   })
 
   m.on('click', onMapClick)
-  for (const layer of [BUS_LAYERS.stops, BUS_LAYERS.vehicles]) {
+  for (const layer of [BUS_LAYERS.stops, BUS_LAYERS.vehicles, BUS_LAYERS.closures]) {
     m.on('mouseenter', layer, () => { m.getCanvas().style.cursor = 'pointer' })
     m.on('mouseleave', layer, () => { m.getCanvas().style.cursor = '' })
   }
@@ -602,11 +667,12 @@ function onMapLoad() {
     mapStore.rotation = m.getBearing()
     mapStore.pitch = m.getPitch()
     ownMotion = false
+    mapStore.cameraAway = isAway(m)
   })
   m.on('rotate', () => { mapStore.rotation = m.getBearing() })
   m.on('pitch', () => { mapStore.pitch = m.getPitch() })
   m.on('dragstart', () => {
-    if (mapStore.selectedVehicle) mapStore.clearHighlight()
+    if (mapStore.selectedVehicle) mapStore.followingVehicle = false
   })
   // Rotation, window resize (the mobile address bar showing or hiding), a container that measured
   // 0 at first. Only that last one jumps: easing hides the address bar's small size changes.
@@ -643,6 +709,11 @@ function onMapClick(e: MapMouseEvent) {
       return
     }
   }
+  if (hit?.kind === 'closure') {
+    trackClick('map_click_closure_marker', { street: mapStore.closures.find(c => c.id === hit.id)?.street })
+    void mapStore.focusClosure(hit.id)
+    return
+  }
   if (mapStore.highlightStopId) mapStore.clearHighlight()
 }
 
@@ -652,6 +723,13 @@ function handleStopClick(stop: BusStop) {
     // In route mode, just set the highlight so the route page watcher catches it
     mapStore.highlightStopId = stop.id
     emit('stopClick', stop)
+    return
+  }
+
+  // On a wide screen its details open beside the map; cards over it are for the full map.
+  if (mapStore.isWide && !mapStore.isFullscreen) {
+    emit('stopClick', stop)
+    openStop(stop.id)
     return
   }
 
@@ -670,22 +748,64 @@ function handleVehicleClick(vehicle: BusVehicle) {
   emit('vehicleClick', vehicle)
 }
 
-function goToStopDetails() {
-  if (mapStore.highlightStopId) {
-    mapStore.setFullscreen(false)
-    router.push(localePath(`/stop/${mapStore.highlightStopId}`))
+function openStop(id: string) {
+  if (mapStore.currentContext === 'stop' && mapStore.currentContextId === id) {
+    const stop = props.stops?.find(s => s.id === id)
+    if (stop) mapStore.focusOnStop(stop)
+  } else {
+    router.push(localePath(`/stop/${id}`))
   }
 }
 
-function goToLineDetails(lineId: string) {
+// Leaving the full map with a stop chosen on it: its details go on in the side column.
+watch(() => mapStore.isFullscreen, (fullscreen) => {
+  const id = mapStore.highlightStopId
+  if (!fullscreen && id && mapStore.isWide && mapStore.currentContext !== 'route') openStop(id)
+})
+
+async function goToStopDetails() {
+  if (!mapStore.highlightStopId) return
+  // The page first: this card has to be there still when the stop's name leaves for the title.
+  await router.push(localePath(`/stop/${mapStore.highlightStopId}`))
   mapStore.setFullscreen(false)
-  mapStore.clearHighlight()
-  router.push(localePath(`/line/${lineId}`))
 }
 
-function getLineInfo(lineId: string) {
-  return allLines.value?.find(l => l.id === lineId)
+// ===== Map credits =====
+// The data's licences (ODbL among them) ask for the credit, so it cannot go away: it reads in full
+// for a few seconds the first time, and from then on it is folded behind its "i" button. MapLibre
+// unfolds it again every time the control is put on the map.
+const CREDITS_MS = 5000
+let creditsTimer: ReturnType<typeof setTimeout> | undefined
+let creditsObserver: MutationObserver | undefined
+function foldCredits() {
+  creditsObserver?.disconnect()
+  const container = currentMap()?.getContainer()
+  if (!container) return
+  const fold = () => {
+    const open = container.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show')
+    open?.classList.remove('maplibregl-compact-show')
+    return !!open
+  }
+  if (fold()) return
+  // Not written yet: the control waits for the tiles to say whose they are.
+  creditsObserver = new MutationObserver(() => { if (fold()) creditsObserver?.disconnect() })
+  creditsObserver.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
 }
+const hasCredits = computed(() => props.showControls && props.interactive)
+watch(() => [hasCredits.value, mapStore.mapInstance], ([shown, map]) => {
+  clearTimeout(creditsTimer)
+  creditsObserver?.disconnect()
+  if (!shown || !map) return
+  if (mapStore.creditsRead) return foldCredits()
+  creditsTimer = setTimeout(() => {
+    mapStore.creditsRead = true
+    foldCredits()
+  }, CREDITS_MS)
+}, { flush: 'post', immediate: true })
+onBeforeUnmount(() => {
+  clearTimeout(creditsTimer)
+  creditsObserver?.disconnect()
+})
 
 defineExpose({
   mapInstance,
@@ -694,7 +814,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="h-dvh w-dvw">
+  <div class="h-dvh w-dvw" :class="{ 'above-nav': !mapStore.isFullscreen }">
     <MglMap
       :map-style="mapStyle"
       :center="initialCenter"
@@ -709,7 +829,7 @@ defineExpose({
       @map:load="onMapLoad"
       @map:styleimagemissing="onStyleImageMissing"
     >
-      <MglAttributionControl v-if="showControls && interactive" position="bottom-left" :compact="true" />
+      <MglAttributionControl v-if="hasCredits" position="bottom-left" :compact="true" />
     </MglMap>
 
     <!-- Selected Stop Card Overlay -->
@@ -719,13 +839,20 @@ defineExpose({
           v-if="selectedStopData"
           class="fixed bottom-4 left-4 right-4 z-[60] md:left-1/2 md:-translate-x-1/2 md:w-96 mb-10 md:mb-0"
         >
-          <div class="glass-card py-4 px-4">
+          <div class="glass-card py-4 px-4" :data-vt-card="`stop:${selectedStopData.id}`">
             <div class="flex items-start justify-between gap-3 mb-3">
-              <div>
-                <h3 class="font-bold text-lg text-gray-900 dark:text-white leading-tight">
+              <div
+                class="min-w-10 h-10 px-1.5 rounded-xl shrink-0 flex items-center justify-center font-bold bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-400"
+                :data-vt-badge="`stop:${selectedStopData.id}`"
+                aria-hidden="true"
+              >
+                {{ selectedStopData.id }}
+              </div>
+              <div class="flex-1 min-w-0">
+                <h3 class="font-bold text-lg text-gray-900 dark:text-white leading-tight" :data-vt="`stop:${selectedStopData.id}`">
                   {{ selectedStopData.name }}
                 </h3>
-                <p class="text-xs text-gray-500 mt-1">
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
                   {{ $t('map_card.stop_id', { id: selectedStopData.id }) }}
                 </p>
               </div>
@@ -812,67 +939,29 @@ defineExpose({
     <Teleport to="body">
       <Transition name="slide-up">
         <div
-          v-if="mapStore.selectedVehicle && mapStore.isFullscreen"
-          class="glass-card fixed bottom-6 left-4 right-4 z-[60] md:left-1/2 md:-translate-x-1/2 md:w-96  mb-10 md:mb-0 overflow-hidden"
+          v-if="mapStore.selectedVehicle && (mapStore.isFullscreen || mapStore.waitingStop)"
+          class="glass-card fixed bottom-6 left-4 right-4 z-[60] md:right-auto md:-translate-x-1/2 mb-10 overflow-hidden"
+          :class="mapStore.isFullscreen
+            ? 'md:left-1/2 md:w-96 md:mb-0'
+            : 'md:w-80 lg:w-96 md:mb-8 md:left-[calc(50%-200px)] lg:left-[calc(50%-225px)] md:rtl:left-[calc(50%+200px)] lg:rtl:left-[calc(50%+225px)]'"
+          :data-vt-card="`line:${mapStore.selectedVehicle.lineId}`"
         >
-            <!-- Header colored strip with dynamic color -->
-            <div class="h-2 w-full overflow-hidden" :class="getLineColor(mapStore.selectedVehicle.lineId)" />
+          <VehicleDetails />
+        </div>
+      </Transition>
+    </Teleport>
 
-            <div class="p-4">
-              <div class="flex items-start justify-between gap-3 mb-3">
-                <div class="flex items-center gap-3">
-                  <div
-                    class="w-12 h-12 rounded-xl flex items-center justify-center text-white shadow-md"
-                    :class="getLineColor(mapStore.selectedVehicle.lineId)"
-                  >
-                    <span class="text-xl font-bold">{{ mapStore.selectedVehicle.lineId }}</span>
-                  </div>
-                  <div>
-                    <h3 class="font-bold text-lg text-gray-900 dark:text-white leading-tight" v-html="formattedLineName">
-                    </h3>
-                    <p class="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
-                      <UIcon name="i-lucide-navigation" class="w-3 h-3" />
-                      {{ mapStore.selectedVehicle.destination || $t('map_card.en_route') }}
-                    </p>
-                  </div>
-                </div>
-                <UButton
-                  color="neutral"
-                  variant="ghost"
-                  icon="i-lucide-x"
-                  size="xs"
-                  v-track-click="{ id: 'map_close_vehicle_card', data: { vehicleId: mapStore.selectedVehicle.id } }"
-                  @click="mapStore.clearHighlight()"
-                />
-              </div>
-
-              <!-- Vehicle info -->
-              <div class="flex items-center gap-2 mb-4 text-sm text-gray-500">
-                <div class="flex items-center gap-1">
-                  <UIcon name="i-lucide-bus" class="w-4 h-4 text-green-500" />
-                  <span>{{ $t('map_card.following_vehicle') }}</span>
-                </div>
-                <span class="text-xs font-mono bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">
-                  {{ mapStore.selectedVehicle.id }}
-                </span>
-                <div class="ml-auto flex items-center gap-1 text-xs" :class="isSelectedVehicleStale ? 'text-red-500 font-bold border border-red-500 px-1.5 py-0.5 rounded' : 'text-gray-400'">
-                  <UIcon name="i-lucide-clock" class="w-3 h-3" />
-                  <span>{{ lastUpdateFormatted }}</span>
-                  
-                <UIcon v-if="isSelectedVehicleStale" name="i-lucide-alert-triangle" class="w-3 h-3 ml-0.5" />
-                </div>
-              </div>
-
-              <UButton
-                block
-                color="primary"
-                icon="i-lucide-map"
-                v-track-click="{ id: 'map_go_to_line_details', data: { lineId: mapStore.selectedVehicle.lineId, vehicleId: mapStore.selectedVehicle.id } }"
-                @click="goToLineDetails(mapStore.selectedVehicle.lineId)"
-              >
-                {{ $t('map_card.view_line_route') }}
-              </UButton>
-            </div>
+    <!-- Selected closed street: in the middle of the map, which beside a side column is not the screen's -->
+    <Teleport to="body">
+      <Transition name="slide-up">
+        <div
+          v-if="mapStore.selectedClosure"
+          class="glass-card fixed bottom-6 left-4 right-4 z-[60] md:right-auto md:-translate-x-1/2 md:w-80 lg:w-96 mb-10 md:mb-8 overflow-hidden"
+          :class="mapStore.isFullscreen || mapStore.currentContext === 'map'
+            ? 'md:left-1/2'
+            : 'md:left-[calc(50%-200px)] lg:left-[calc(50%-225px)] md:rtl:left-[calc(50%+200px)] lg:rtl:left-[calc(50%+225px)]'"
+        >
+          <ClosureDetails />
         </div>
       </Transition>
     </Teleport>
@@ -887,15 +976,19 @@ defineExpose({
 
 .slide-up-enter-from,
 .slide-up-leave-to {
-  transform: translateY(100%) translateX(0px);
+  transform: translateY(100%);
   opacity: 0;
 }
 
-@media (min-width: 768px) {
-  .slide-up-enter-from,
-  .slide-up-leave-to {
-    transform: translateY(100%) translateX(-50%);
-    opacity: 0;
+/* The credits' "i", over the zoom buttons (MapPreview) instead of under them; on a phone those sit
+   on the bottom menu. */
+.maplibregl-ctrl-bottom-left {
+  bottom: 3.5rem;
+  left: 0.375rem;
+}
+@media (width < 48rem) {
+  .above-nav .maplibregl-ctrl-bottom-left {
+    bottom: 7.5rem;
   }
 }
 

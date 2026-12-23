@@ -158,7 +158,7 @@ mkdirSync(OUT, { recursive: true })
   await page.waitForTimeout(500)
   await settle(page)
   m = await measure(page, [{ lng: STOP.longitude, lat: STOP.latitude }])
-  check('escritorio · parada centrada en la ventana (panel lateral a la derecha)', centred(m) === true, String(centred(m)))
+  check('escritorio · parada centrada en la ventana (panel lateral a la izquierda)', centred(m) === true, String(centred(m)))
 
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.waitForTimeout(400)

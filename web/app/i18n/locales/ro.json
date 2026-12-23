@@ -16,6 +16,7 @@
     "change_theme": "Schimbați tema"
   },
   "index": {
+    "latest_changes": "Ultimele modificări",
     "title": "Bus Salamanca",
     "subtitle": "Vedeți timpii de sosire în timp real",
     "favorites": "Favorite",
@@ -37,7 +38,11 @@
     "ask_assistant": "Întrebați de traseul asistentul autobuzului",
     "favorites_hint": "Marchează o stație cu steluța și sosirile ei vor apărea aici.",
     "add_favorite": "Adaugă la favorite",
-    "remove_favorite": "Elimină din favorite"
+    "remove_favorite": "Elimină din favorite",
+    "fares": "Tarife",
+    "fares_desc": "Prețuri pentru bilete și abonamente",
+    "recharge": "Reîncărcare online",
+    "recharge_desc": "Reîncarcă-ți cardul de autobuz"
   },
   "arrivals": {
     "unknown_destination": "Destinație necunoscută",
@@ -56,6 +61,8 @@
     "end_of_line": "Capăt de linie",
     "status_doubtful": "Neconfirmat",
     "status_lost": "Fără semnal",
+    "see_bus": "Vezi unde este autobuzul",
+    "bus_not_located": "Momentan nu știm unde este acest autobuz",
     "distance_away": "la aproximativ {m} m",
     "note_doubtful": "Linia {line}: ora oficială nu se potrivește cu poziția autobuzului. Afișăm un calcul propriu în funcție de cât de departe se află.",
     "note_lost": "Linia {line}: autobuzul a dispărut din lista oficială și nu l-am văzut sosind. Poate întârzia mai mult decât este indicat sau poate să nu mai treacă."
@@ -65,11 +72,12 @@
     "stops": "Stații",
     "stop": "Stație",
     "no_results": "Nu au fost găsite rezultate",
-    "type_to_search": "Tastați pentru a căuta stații sau linii",
     "line": "Linia",
     "places": "Străzi și locuri din apropiere",
     "near_place": "Cele mai apropiate stații",
-    "meters_away": "la {m} m"
+    "meters_away": "la {m} m",
+    "pages": "Pagini",
+    "placeholder": "Stație, linie, stradă, pagină…"
   },
   "settings": {
     "title": "Setări",
@@ -100,7 +108,15 @@
     "footer_created_by": "Creat de",
     "legal_notice": "Notavjurială:",
     "legal_text_1": "Acest proiect este de cod sursă deschis și nu este afiliat din punct de vedere legal cu, aprobat sau asociat în mod direct cu compania de transport publică din Salamanca, un Consiliu Local, sau orice altă afacilitate oficială a cetenilor de orice tip.",
-    "legal_text_2": "Toate datele trimise s-au obținut prin publicarea și consultarea de API. Nu ne angajăm dacă există anumite date ce conțin erori. Acestea au un scop exclusiv legat de natură informațională."
+    "legal_text_2": "Toate datele trimise s-au obținut prin publicarea și consultarea de API. Nu ne angajăm dacă există anumite date ce conțin erori. Acestea au un scop exclusiv legat de natură informațională.",
+    "map_style": "Stilul hărții",
+    "map_style_desc": "Alegeți aspectul hărții. Automat este albă sau neagră, în funcție de temă.",
+    "map_style_auto": "Automat",
+    "map_style_white": "Alb",
+    "map_style_positron": "Gri",
+    "map_style_bright": "Clasic",
+    "map_style_liberty": "Detaliat",
+    "map_style_fiord": "Albastru noapte"
   },
   "route_results": {
     "options": "Opțiuni",
@@ -116,17 +132,20 @@
     "arrival": "Sosire",
     "from_to": "Din {from} în {to}",
     "transfers": "schimbări",
-    "calculating": "Calcul..."
+    "calculating": "Calcul...",
+    "any_line": "Oricare dintre aceste linii este bună:",
+    "wait": "așteptare {min} min",
+    "walk_only": "Doar pe jos"
   },
   "line_detail": {
     "loading": "Încărcare...",
     "stops_count": "stații",
+    "stops_n": "stații: {n}",
     "active_bus": "bus",
     "active_buses": "buses",
     "stops_list": "Stații",
     "no_stops": "Nicio stație",
     "closures_title": "Străzi închise pe această linie",
-    "closure_item": "{street}, până la {date}",
     "closures_note": "Din cauza ocolirilor, orele de pe această linie pot fi aproximative.",
     "near_closure": "Lângă o stradă închisă"
   },
@@ -142,7 +161,6 @@
     "error_retry": "Re-Incarcă"
   },
   "map": {
-    "all_lines": "Toate rutele",
     "line_single": "Linia {id}",
     "lines_count": "{count} lines gasit",
     "all": "Tot",
@@ -158,7 +176,12 @@
     "location": "Zona ta.",
     "no_lines_available": "Nu",
     "no_stops_available": "Nu avem aici",
-    "description": "Harta interactivă a tuturor liniilor de autobuz și stațiilor în timp real."
+    "description": "Harta interactivă a tuturor liniilor de autobuz și stațiilor în timp real.",
+    "choose": "Alege ce se afișează",
+    "search_items": "Linie, stație, autobuz, stradă…",
+    "show": "Afișează",
+    "picked": "Alese",
+    "picked_count": "Alese: {count}"
   },
   "help": {
     "title": "Întrebari",
@@ -174,6 +197,7 @@
       "p2": "Eroare"
     },
     "data": {
+      "map": "Hartă:",
       "title": "Oras",
       "p1": "Primaria",
       "p2": "Oficiale"
@@ -206,6 +230,7 @@
     "try_disabling": "Caută si farâ filtru"
   },
   "map_preview": {
+    "recenter": "Centrează din nou",
     "permission_denied": "A refuzat",
     "permission_desc": "Acces locaţie",
     "location_far": "La distanta prea mare",
@@ -277,7 +302,10 @@
     "view_arrival_times": "Vezi timpii de sosire",
     "en_route": "Pe traseu",
     "following_vehicle": "Urmărire vehicul",
-    "view_line_route": "Vezi traseul liniei"
+    "view_line_route": "Vezi traseul liniei",
+    "bus_number": "Autobuz {id}",
+    "heading_to": "Spre {name}",
+    "follow": "Urmărește autobuzul"
   },
   "support": {
     "title": "Susține proiectul",
@@ -287,8 +315,21 @@
     "paypal": "Donează cu PayPal"
   },
   "seo": {
+    "stop_title": "Stația {id} {name}: următoarele autobuze în Salamanca",
+    "stop_description": "Următoarele autobuze în stația {id}, {name} (Salamanca). Linii {lines}. Sosiri în timp real, hartă, rute și alerte.",
+    "line_title": "Linia {id} {name}: stații și traseu, autobuz Salamanca",
+    "line_description": "Linia de autobuz {id} din Salamanca, {name}: stațiile în ordine ({count}), traseul pe hartă și autobuzele în direct.",
+    "stops_title": "Stații de autobuz în Salamanca: următoarele sosiri",
+    "lines_title": "Linii de autobuz în Salamanca: stații și trasee",
+    "map_title": "Harta autobuzelor din Salamanca în direct",
+    "route_title": "Cu autobuzul prin Salamanca: planificator de rute",
+    "route_description": "Alege plecarea și destinația în Salamanca și vezi ce linii te duc, unde urci și cobori, schimburile și durata.",
+    "not_found_title": "Pagina nu a fost găsită",
+    "not_found_text": "Stația sau linia poate să nu mai existe, sau adresa este scrisă greșit.",
     "title": "Bus Salamanca – Autobuze urbane din Salamanca în timp real",
-    "description": "Ore de sosire în timp real pentru fiecare stație din Salamanca (Spania): linii, hartă live cu autobuze, planificator de rute și notificări. Gratuit și fără reclame."
+    "description": "Ore de sosire în timp real pentru fiecare stație din Salamanca (Spania): linii, hartă live cu autobuze, planificator de rute și notificări. Gratuit și fără reclame.",
+    "closures_title": "Lucrări și străzi închise în Salamanca astăzi",
+    "closures_description": "Străzile închise astăzi în Salamanca, până când și ce linii de autobuz trec pe acolo, cu harta fiecărei închideri."
   },
   "estimates": {
     "title": "Cum se calculează timpii de sosire?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "Starea autobuzelor nu poate fi consultată momentan. Serviciul Salamanca de Transportes nu răspunde.",
     "load_failed": "Sosirile nu au putut fi încărcate. Încearcă din nou."
+  },
+  "closures": {
+    "title": "Lucrări și străzi închise",
+    "short": "Închideri",
+    "until": "Până pe {date}",
+    "on_lines": "{count} pe traseul unui autobuz",
+    "affected_lines": "Linii afectate",
+    "no_lines": "Nu este pe traseul niciunui autobuz",
+    "show_on_map": "Arată pe hartă",
+    "none": "Astăzi nu sunt străzi închise.",
+    "with_lines": "Pe traseul autobuzelor",
+    "without_lines": "Pe alte străzi",
+    "at_stop": "Închideri care afectează această stație",
+    "detours": "Pot exista ocoliri, iar orele de sosire pot fi aproximative.",
+    "unavailable": "Închiderile nu pot fi consultate acum. Încearcă din nou peste câteva minute."
   }
 }

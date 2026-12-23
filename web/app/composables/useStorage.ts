@@ -38,6 +38,7 @@ export function useStorage() {
         }
     }
 
+    /** Every change reads first (loadFromStorage), or it would write over what was stored. */
     function saveToStorage() {
         if (import.meta.server) return
 
@@ -49,9 +50,12 @@ export function useStorage() {
         }
     }
 
-    // Auto-load on client mount
-    if (import.meta.client) {
-        loadFromStorage()
+    // Not while the page is being hydrated: the server knows no favourites, and Vue would find
+    // stars it did not draw. A moment later, once the page is alive.
+    if (import.meta.client && !storageLoaded.value) {
+        const app = useNuxtApp()
+        if (app.isHydrating) app.hooks.hookOnce('app:suspense:resolve', loadFromStorage)
+        else loadFromStorage()
     }
 
     // --- Favorites ---
@@ -61,6 +65,7 @@ export function useStorage() {
     }
 
     function addFavorite(type: 'stop' | 'line', id: string, name: string) {
+        loadFromStorage()
         if (isFavorite(type, id)) return
 
         favorites.value.push({
@@ -73,11 +78,13 @@ export function useStorage() {
     }
 
     function removeFavorite(type: 'stop' | 'line', id: string) {
+        loadFromStorage()
         favorites.value = favorites.value.filter(f => !(f.type === type && f.id === id))
         saveToStorage()
     }
 
     function toggleFavorite(type: 'stop' | 'line', id: string, name: string) {
+        loadFromStorage()
         if (isFavorite(type, id)) {
             removeFavorite(type, id)
         } else {
@@ -88,6 +95,7 @@ export function useStorage() {
     // --- Recents ---
 
     function addRecent(type: 'stop' | 'line', id: string, name: string) {
+        loadFromStorage()
         // Remove if already exists
         recents.value = recents.value.filter(r => !(r.type === type && r.id === id))
 
@@ -108,6 +116,7 @@ export function useStorage() {
     }
 
     function clearRecents() {
+        loadFromStorage()
         recents.value = []
         saveToStorage()
     }

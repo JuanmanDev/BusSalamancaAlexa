@@ -1,43 +1,15 @@
 <script setup lang="ts">
-import type { BusStop, BusVehicle } from '~/types/bus'
-
 const { t } = useI18n()
 
-useSeoMeta({
-  title: computed(() => `${t('nav.map')} - ${t('index.title')}`),
-  description: computed(() => t('map.description')), // fallback or generic
-})
+usePageSeo({ title: () => t('seo.map_title'), description: () => t('map.description') })
 
-const router = useRouter()
-const localePath = useLocalePath()
-const storage = useStorage()
 const geolocation = useGeolocation()
 const mapStore = useMapStore()
 
-// Data from store
-const { data: allStops } = await useBusStops()
 const { data: allLines } = await useBusLines()
 
-// Local state for vehicles fetched by the map page
-// Local state for vehicles fetched by the map page (REMOVED, using store)
-// const localVehicles = ref<BusVehicle[]>([])
-
-// Format lines for USelectMenu (multi-select)
-const lineSelectItems = computed(() => {
-  const lines = allLines.value
-  if (!lines || !Array.isArray(lines)) return []
-  return lines.map((line: { id: string; name: string }) => ({
-    label: `${line.id} - ${line.name}`,
-    value: line.id
-  }))
-})
-
-const selectedStop = ref<BusStop | null>(null)
-const selectedVehicle = ref<BusVehicle | null>(null)
-const selectedLineIds = ref<string[]>([]) // Multi-select: array of line IDs
 const isRefreshing = ref(false)
 
-// Visibility toggles
 // Visibility toggles (mapped to store)
 const showStops = computed({
   get: () => mapStore.showStops,
@@ -52,140 +24,26 @@ const showRoutes = computed({
   set: (val) => mapStore.toggleShowRoutes(val)
 })
 
-// Logic for showing routes
-const { getLineGeometry } = useLineGeometry()
-let routeUpdateTimer: any = null
-
-// Watch store filterLineIds for route drawing
-watch([showRoutes, () => mapStore.filterLineIds], async ([show, ids]) => {
-  // Clear lines if toggle off or no lines selected
-  if (!show || ids.length === 0) {
-    if (mapStore.linesToDraw.length > 0) {
-         mapStore.setLines([])
-    }
-    return
-  }
-  
-  // Debounce updates
-  if (routeUpdateTimer) clearTimeout(routeUpdateTimer)
-  
-  routeUpdateTimer = setTimeout(async () => {
-      // Limit to reasonable number to prevent massive fetching if "Select All" is clicked (40+ lines)
-      // "Select All" logic sets selectedLineIds to ALL lines.
-      // We should probably show a toast or limit it. 
-      // User said "show the lines... so it could be possible to see multiples lines".
-      // We will try.
-      
-      const linesToShow = (allLines.value as any[])?.filter(l => ids.includes(l.id)) || []
-      
-      if (linesToShow.length === 0) return
-
-      // Use a generator or promise all?
-      // We will render straight lines first for all, then fetch details.
-      
-      const isMany = linesToShow.length > 5
-      const isVeryMany = linesToShow.length >= 20
-      const width = isVeryMany ? 2 : (isMany ? 3 : 5)
-      const opacity = isVeryMany ? 0.5 : (isMany ? 0.7 : 0.9)
-
-      let allSegments: { id: string, color: string, points: { lat: number, lng: number }[], width?: number, opacity?: number }[] = []
-      const fetchers: (() => Promise<any>)[] = []
-
-      // Prepare data
-      for (const line of linesToShow) {
-          // pass allStops.value to the composable if needed or let it use its own?
-          // The composable uses `useBusStops()`. If it's cached/shared, it's fine.
-          // But passing local allStops might be faster if accessible.
-          // Composable signature: getLineGeometry(lineId, lineInfo, lineStops)
-          
-          // We need stops for this line.
-          const stopsData = (allStops.value as any[]) || []
-          const lineStops = stopsData.filter(s => s.lines?.includes(line.id)).sort((a,b) => parseInt(a.id) - parseInt(b.id)) || []
-          
-          if (lineStops.length > 0) {
-             const { initial, fetchDetailed } = await getLineGeometry(line.id, line, lineStops)
-             
-             // Apply styles
-             const styledInitial = initial.map(s => ({ ...s, width, opacity }))
-             allSegments.push(...styledInitial)
-             fetchers.push(async () => {
-                 const details = await fetchDetailed()
-                 return details.map((d: any) => ({ ...d, width, opacity }))
-             })
-          }
-      }
-      
-      // 1. Draw straight lines immediately
-      mapStore.setLines([...allSegments])
-      
-      // 2. Fetch details (OSRM)
-      // We can do this in parallel but maybe rate limit? 
-      // Our server caches, so it should be fast after first run.
-      // But 40 lines * 2 directions = 80 requests. Browser might stall.
-      // We'll run them.
-      
-      try {
-          const detailResults = await Promise.all(fetchers.map(f => f()))
-          const flatDetails = detailResults.flat()
-          
-          // Re-update map
-          mapStore.setLines(flatDetails)
-      } catch (e) {
-          console.error('Error fetching details for lines', e)
-      }
-      
-  }, 500)
-}, { immediate: true })
-
-// Selected line items for USelectMenu (array for multi-select)
-const selectedLineItems = computed({
-  get() {
-    return lineSelectItems.value.filter(item => mapStore.filterLineIds.includes(item.value))
-  },
-  set(items: { label: string; value: string }[]) {
-     mapStore.setFilterLineIds(items?.map(item => item.value) || [])
-  }
-})
-
 // Select all / none helpers
-function selectAllLines() {
-  mapStore.setFilterLineIds([...lineSelectItems.value.map(item => item.value)])
-}
-
-function selectNoLines() {
-  mapStore.setFilterLineIds([])
-}
+const lineIds = computed(() => (allLines.value ?? []).map(line => line.id))
+const hasPicks = computed(() => [mapStore.filterLineIds, mapStore.pickedStopIds, mapStore.pickedVehicleIds, mapStore.pickedClosureIds].some(ids => ids.length))
 
 // Displayed counts for stats
 const displayedStopsCount = computed(() => mapStore.stops.length)
 const displayedVehiclesCount = computed(() => mapStore.vehicles.length)
 
-// Fetch vehicles for map page - using store raw vehicles
-const busService = useBusService()
-let refreshInterval: ReturnType<typeof setInterval> | null = null
-
-async function fetchVehicles() {
-    // Legacy support or manual refresh trigger
-    // Now handled by store auto-update
-    await mapStore.updateVehiclesGlobal?.() // If exposed, or just rely on interval
-    // If not exposed, we can force a re-fetch via service but store handles it.
-    // Let's just trigger a store action if possible, or do nothing if auto-update is on.
-    // mapStore.startGlobalVehicleUpdates() // it's already running.
-}
-
 // Set map context on mount
+const route = useRoute()
 onMounted(() => {
-  mapStore.setContextToMapPage()
+  void mapStore.setContextToMapPage()
+  watch(lineIds, ids => mapStore.startWithAllLines(ids), { immediate: true })
+  // Sent here to see one closed street (the closures page, the search).
+  if (typeof route.query.closure === 'string') void mapStore.focusClosure(route.query.closure)
 })
 
-// Update store with filtered data for the map component
-// REMOVED: Store now handles its own filtering via updateDisplay() logic.
-
 onUnmounted(() => {
-  if (refreshInterval) {
-    clearInterval(refreshInterval)
-  }
-  mapStore.clearContext(true) // Keep vehicles to prevent flash
+  // The next page is already up by now: when it has taken the map over, it is no longer ours to clear.
+  if (mapStore.currentContext === 'map') mapStore.clearContext(true) // Keep vehicles to prevent flash
 })
 
 function centerOnUser() {
@@ -197,23 +55,10 @@ function centerOnUser() {
   }
 }
 
-function goToStop(stop: BusStop) {
-  storage.addRecent('stop', stop.id, stop.name)
-  router.push(localePath(`/stop/${stop.id}`))
-}
-
-function goToLine(lineId: string) {
-   storage.addRecent('line', lineId, `Línea ${lineId}`)
-   router.push(localePath(`/line/${lineId}`))
-}
-
-function clearSelection() {
-  selectedStop.value = null
-  selectedVehicle.value = null
-}
-
 async function refresh() {
-  await fetchVehicles()
+  isRefreshing.value = true
+  await mapStore.updateVehiclesGlobal()
+  isRefreshing.value = false
 }
 
 // Refs
@@ -225,43 +70,23 @@ const hasUserLocation = computed(() => useGeolocation().userLocation.value !== n
 
 <template>
   <div class="flex flex-col justify-between flex-1 w-full overflow-hidden" ref="mapContainer" v-track-view="'map_page'">
+    <h1 class="sr-only">{{ $t('seo.map_title') }}</h1>
     <!-- Top controls -->
-    <div class="pt-4 pointer-events-none">
+    <div class="pt-2.5 px-2.5 md:pt-4 pointer-events-none">
       <!-- First row: Line filter and actions -->
       <div class="flex items-center justify-center gap-2 flex-wrap w-full pointer-events-none">
-        <!-- Line filter with multi-select -->
+        <!-- What to show: kinds, lines, closed streets, buses and stops -->
         <div class="glass-card p-1.5 flex-1 min-w-[200px] max-w-sm pointer-events-auto flex items-center h-10">
-          <USelectMenu
-            v-model="selectedLineItems"
-            :items="lineSelectItems"
-            placeholder="Todas las líneas"
-            searchable
-            multiple
-            variant="ghost"
-            :search-attributes="['label']"
-            class="w-full"
-          >
-            <template #label>
-              <span v-if="mapStore.filterLineIds.length === 0" class="text-gray-500 truncate">
-                {{ $t('map.all_lines') }}
-              </span>
-              <span v-else-if="mapStore.filterLineIds.length === 1" class="truncate">
-                {{ $t('map.line_single', { id: mapStore.filterLineIds[0] }) }}
-              </span>
-              <span v-else class="truncate">
-                {{ $t('map.lines_count', { count: mapStore.filterLineIds.length }) }}
-              </span>
-            </template>
-          </USelectMenu>
+          <MapFilter />
         </div>
 
         <!-- Select All / None buttons -->
         <div class="glass-card p-1 flex gap-1 pointer-events-auto h-10 items-center">
           <button
             class="px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-1 h-full"
-            :class="mapStore.filterLineIds.length === lineSelectItems.length && lineSelectItems.length > 0 ? 'text-primary-600 bg-primary-50 dark:bg-primary-900/30' : 'text-gray-600 dark:text-gray-400'"
+            :class="mapStore.allLinesPicked ? 'text-primary-600 bg-primary-50 dark:bg-primary-900/30' : 'text-gray-600 dark:text-gray-400'"
             v-track-click="'map_select_all_lines'"
-            @click="selectAllLines"
+            @click="mapStore.setPicks({ lines: lineIds })"
             :title="$t('map.select_all')"
           >
             <UIcon name="i-lucide-check-check" class="w-4 h-4" />
@@ -269,9 +94,9 @@ const hasUserLocation = computed(() => useGeolocation().userLocation.value !== n
           </button>
           <button
             class="px-3 py-1.5 text-xs font-medium rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-1 h-full"
-            :class="mapStore.filterLineIds.length === 0 ? 'text-primary-600 bg-primary-50 dark:bg-primary-900/30' : 'text-gray-600 dark:text-gray-400'"
+            :class="!hasPicks ? 'text-primary-600 bg-primary-50 dark:bg-primary-900/30' : 'text-gray-600 dark:text-gray-400'"
             v-track-click="'map_deselect_all_lines'"
-            @click="selectNoLines"
+            @click="mapStore.setPicks({})"
             :title="$t('map.deselect_all')"
           >
             <UIcon name="i-lucide-x" class="w-4 h-4" />
@@ -282,21 +107,26 @@ const hasUserLocation = computed(() => useGeolocation().userLocation.value !== n
         <!-- Visibility toggles -->
         <div class="glass-card px-3 flex items-center gap-3 pointer-events-auto h-10">
           <label class="flex items-center gap-1.5 cursor-pointer select-none" v-track-click="{ id: 'map_toggle_visibility', data: { type: 'stops', state: !showStops } }">
-            <UCheckbox v-model="showStops" />
+            <UCheckbox v-model="showStops" :aria-label="$t('map.stops')" />
             <UIcon name="i-lucide-map-pin" class="w-4 h-4" :class="showStops ? 'text-primary-500' : 'text-gray-400'" />
             {{ displayedStopsCount }}
             <span class="text-xs hidden sm:inline" :class="showStops ? 'text-gray-900 dark:text-white' : 'text-gray-400'">{{ $t('map.stops') }}</span>
           </label>
           <label class="flex items-center gap-1.5 cursor-pointer select-none" v-track-click="{ id: 'map_toggle_visibility', data: { type: 'buses', state: !showBuses } }">
-            <UCheckbox v-model="showBuses" />
+            <UCheckbox v-model="showBuses" :aria-label="$t('map.buses')" />
             <UIcon name="i-lucide-bus" class="w-4 h-4" :class="showBuses ? 'text-green-500' : 'text-gray-400'" />
             {{ displayedVehiclesCount }}
             <span class="text-xs hidden sm:inline" :class="showBuses ? 'text-gray-900 dark:text-white' : 'text-gray-400'">{{ $t('map.buses') }}</span>
           </label>
           <label class="flex items-center gap-1.5 cursor-pointer select-none" v-track-click="{ id: 'map_toggle_visibility', data: { type: 'routes', state: !showRoutes } }">
-            <UCheckbox v-model="showRoutes" />
+            <UCheckbox v-model="showRoutes" :aria-label="$t('map.routes')" />
             <UIcon name="i-lucide-route" class="w-4 h-4" :class="showRoutes ? 'text-blue-500' : 'text-gray-400'" />
             <span class="text-xs hidden sm:inline" :class="showRoutes ? 'text-gray-900 dark:text-white' : 'text-gray-400'">{{ $t('map.routes') }}</span>
+          </label>
+          <label v-if="mapStore.closures.length" class="flex items-center gap-1.5 cursor-pointer select-none" v-track-click="{ id: 'map_toggle_visibility', data: { type: 'closures', state: !mapStore.showClosures } }">
+            <UCheckbox v-model="mapStore.showClosures" :aria-label="$t('closures.title')" />
+            <UIcon name="i-lucide-construction" class="w-4 h-4" :class="mapStore.showClosures ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400'" />
+            <span class="text-xs hidden sm:inline" :class="mapStore.showClosures ? 'text-gray-900 dark:text-white' : 'text-gray-400'">{{ $t('closures.short') }}</span>
           </label>
         </div>
 

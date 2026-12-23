@@ -16,6 +16,7 @@
     "change_theme": "Zmień motyw"
   },
   "index": {
+    "latest_changes": "Ostatnie zmiany",
     "title": "Bus Salamanca",
     "subtitle": "Sprawdzaj godziny przyjazdu w czasie rzeczywistym",
     "favorites": "Ulubione",
@@ -37,7 +38,11 @@
     "ask_assistant": "Zapytaj swojego asystenta o autobus",
     "favorites_hint": "Oznacz przystanek gwiazdką, a jego przyjazdy pojawią się tutaj.",
     "add_favorite": "Dodaj do ulubionych",
-    "remove_favorite": "Usuń z ulubionych"
+    "remove_favorite": "Usuń z ulubionych",
+    "fares": "Taryfy",
+    "fares_desc": "Ceny biletów i karnetów",
+    "recharge": "Doładowanie online",
+    "recharge_desc": "Doładuj kartę autobusową"
   },
   "arrivals": {
     "unknown_destination": "Nieznany cel podróży",
@@ -56,6 +61,8 @@
     "end_of_line": "Koniec trasy",
     "status_doubtful": "Niepotwierdzone",
     "status_lost": "Brak sygnału",
+    "see_bus": "Zobacz, gdzie jest autobus",
+    "bus_not_located": "W tej chwili nie wiemy, gdzie jest ten autobus",
     "distance_away": "około {m} m stąd",
     "note_doubtful": "Linia {line}: oficjalny czas nie zgadza się z położeniem autobusu. Pokazujemy własne wyliczenie na podstawie odległości.",
     "note_lost": "Linia {line}: autobus zniknął z oficjalnej listy i nie widzieliśmy jego przyjazdu. Może przyjechać później niż podano albo wcale."
@@ -65,11 +72,12 @@
     "stops": "Przystanki",
     "stop": "Przystanek",
     "no_results": "Brak wyników",
-    "type_to_search": "Zacznij pisać, aby wyszukać",
     "line": "Linia",
     "places": "Pobliskie ulice i miejsca",
     "near_place": "Najbliższe przystanki",
-    "meters_away": "{m} m stąd"
+    "meters_away": "{m} m stąd",
+    "pages": "Strony",
+    "placeholder": "Przystanek, linia, ulica, strona…"
   },
   "settings": {
     "title": "Ustawienia",
@@ -100,7 +108,15 @@
     "footer_created_by": "Stworzone przez",
     "legal_notice": "Nota Prawna:",
     "legal_text_1": "Projekt ten jest oprogramowaniem open source i nie został w żaden sposób stworzony przez wydział transportu publicznego, nie jest również przez nich oficjalnie powiązany ani sponsorowany.",
-    "legal_text_2": "Wyświetlane dane są zbierane przy użyciu publicznie zrównanego źródła API i mogą zawierać błędy. Użycie jedynie poglądowe."
+    "legal_text_2": "Wyświetlane dane są zbierane przy użyciu publicznie zrównanego źródła API i mogą zawierać błędy. Użycie jedynie poglądowe.",
+    "map_style": "Styl mapy",
+    "map_style_desc": "Wybierz wygląd mapy. Tryb automatyczny jest biały lub czarny zależnie od motywu.",
+    "map_style_auto": "Automatyczny",
+    "map_style_white": "Biały",
+    "map_style_positron": "Szary",
+    "map_style_bright": "Klasyczny",
+    "map_style_liberty": "Szczegółowy",
+    "map_style_fiord": "Granatowy"
   },
   "route_results": {
     "options": "Opcje",
@@ -116,17 +132,20 @@
     "arrival": "Cel",
     "from_to": "Od {from} do {to}",
     "transfers": "przesiadka",
-    "calculating": "Obliczanie..."
+    "calculating": "Obliczanie...",
+    "any_line": "Pasuje każda z tych linii:",
+    "wait": "{min} min czekania",
+    "walk_only": "Tylko pieszo"
   },
   "line_detail": {
     "loading": "Ładuje...",
     "stops_count": "przystanki",
+    "stops_n": "przystanki: {n}",
     "active_bus": "autobus",
     "active_buses": "autobusy",
     "stops_list": "Przystanki",
     "no_stops": "Brak",
     "closures_title": "Zamknięcia dróg na tej linii",
-    "closure_item": "{street}, do {date}",
     "closures_note": "Z powodu objazdów godziny na tej linii mogą być przybliżone.",
     "near_closure": "Przy zamkniętej drodze"
   },
@@ -142,7 +161,6 @@
     "error_retry": "Ponów"
   },
   "map": {
-    "all_lines": "Wszystkie",
     "line_single": "Linia {id}",
     "lines_count": "{count} Linie",
     "all": "Wszys.",
@@ -158,7 +176,12 @@
     "location": "Miejsce",
     "no_lines_available": "Brak",
     "no_stops_available": "Brak",
-    "description": "Interaktywna mapa wszystkich linii autobusowych i przystanków w czasie rzeczywistym."
+    "description": "Interaktywna mapa wszystkich linii autobusowych i przystanków w czasie rzeczywistym.",
+    "choose": "Wybierz, co pokazać",
+    "search_items": "Linia, przystanek, autobus, ulica…",
+    "show": "Pokaż",
+    "picked": "Wybrane",
+    "picked_count": "Wybrano: {count}"
   },
   "help": {
     "title": "Pomoc",
@@ -174,6 +197,7 @@
       "p2": "Gubi się"
     },
     "data": {
+      "map": "Mapa:",
       "title": "Dane",
       "p1": "Publiczne",
       "p2": "Bez gwar."
@@ -206,6 +230,7 @@
     "try_disabling": "Wyszukaj"
   },
   "map_preview": {
+    "recenter": "Wyśrodkuj ponownie",
     "permission_denied": "Odmowo",
     "permission_desc": "Brak lokalizacji",
     "location_far": "Daleko",
@@ -277,7 +302,10 @@
     "view_arrival_times": "Zobacz czasy przyjazdu",
     "en_route": "W drodze",
     "following_vehicle": "Śledzenie pojazdu",
-    "view_line_route": "Zobacz trasę linii"
+    "view_line_route": "Zobacz trasę linii",
+    "bus_number": "Autobus {id}",
+    "heading_to": "Kierunek: {name}",
+    "follow": "Śledź autobus"
   },
   "support": {
     "title": "Wesprzyj projekt",
@@ -287,8 +315,21 @@
     "paypal": "Wesprzyj przez PayPal"
   },
   "seo": {
+    "stop_title": "Przystanek {id} {name}: najbliższe autobusy, Salamanka",
+    "stop_description": "Najbliższe autobusy z przystanku {id}, {name} (Salamanka). Linie {lines}. Przyjazdy na żywo, mapa, trasy i powiadomienia.",
+    "line_title": "Linia {id} {name}: przystanki i trasa, Salamanka",
+    "line_description": "Linia autobusowa {id} w Salamance, {name}: przystanki po kolei ({count}), trasa na mapie i autobusy na żywo.",
+    "stops_title": "Przystanki autobusowe w Salamance: najbliższe przyjazdy",
+    "lines_title": "Linie autobusowe w Salamance: przystanki i trasy",
+    "map_title": "Mapa autobusów w Salamance na żywo",
+    "route_title": "Autobusem po Salamance: planowanie trasy",
+    "route_description": "Wybierz początek i cel w Salamance i sprawdź, którymi liniami jechać, gdzie wsiąść i wysiąść, przesiadki i czas podróży.",
+    "not_found_title": "Nie znaleziono strony",
+    "not_found_text": "Przystanek lub linia mogły przestać istnieć albo adres jest błędny.",
     "title": "Bus Salamanca – Autobusy miejskie w Salamance w czasie rzeczywistym",
-    "description": "Czasy przyjazdu w czasie rzeczywistym dla każdego przystanku w Salamance (Hiszpania): linie, mapa na żywo, planer tras i powiadomienia. Bezpłatnie i bez reklam."
+    "description": "Czasy przyjazdu w czasie rzeczywistym dla każdego przystanku w Salamance (Hiszpania): linie, mapa na żywo, planer tras i powiadomienia. Bezpłatnie i bez reklam.",
+    "closures_title": "Roboty drogowe i zamknięte ulice w Salamance dzisiaj",
+    "closures_description": "Ulice zamknięte dziś w Salamance, do kiedy i które linie autobusowe nimi jeżdżą, z mapą każdego zamknięcia."
   },
   "estimates": {
     "title": "Jak obliczane są czasy przyjazdu?",
@@ -325,5 +366,20 @@
   "errors": {
     "service_unavailable": "Nie można teraz sprawdzić stanu autobusów. Serwis Salamanca de Transportes nie odpowiada.",
     "load_failed": "Nie udało się wczytać przyjazdów. Spróbuj ponownie."
+  },
+  "closures": {
+    "title": "Roboty drogowe i zamknięte ulice",
+    "short": "Zamknięcia",
+    "until": "Do {date}",
+    "on_lines": "{count} na trasie autobusu",
+    "affected_lines": "Linie objęte zmianami",
+    "no_lines": "Nie leży na trasie autobusu",
+    "show_on_map": "Pokaż na mapie",
+    "none": "Dziś żadna ulica nie jest zamknięta.",
+    "with_lines": "Na trasach autobusów",
+    "without_lines": "Na innych ulicach",
+    "at_stop": "Zamknięcia dotyczące tego przystanku",
+    "detours": "Możliwe są objazdy, a czasy przyjazdu mogą być przybliżone.",
+    "unavailable": "Nie można teraz sprawdzić zamknięć. Spróbuj za kilka minut."
   }
 }

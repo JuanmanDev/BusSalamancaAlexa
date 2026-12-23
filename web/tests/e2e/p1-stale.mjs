@@ -93,7 +93,8 @@ check('reintentar vuelve a directo', (await text()).includes('En directo') && (a
 
 // --- Service down with no usable data: explains instead of "no buses" ---
 mode = 'fail'
-const page2 = await ctx.newPage()
+// A crawler's page: the server sends those without arrivals, as when it cannot get them in time.
+const page2 = await (await browser.newContext({ locale: 'es-ES', timezoneId: 'Europe/Madrid', userAgent: 'check-bot' })).newPage()
 await page2.route('**/api/bus/arrivals?*', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
 await page2.goto(`${BASE}/stop/${STOP}`, { waitUntil: 'domcontentloaded' })
 await page2.waitForTimeout(3000)

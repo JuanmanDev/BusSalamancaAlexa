@@ -89,7 +89,6 @@ onMounted(() => {
        mapStore.registerMapPreview()
     }
   }
-  //mapStore.setPagePaddingFromMapPreviewContainer();
 
   // If we're mounted while already in fullscreen (fallback MapPreview case or during navigation),
   // immediately apply fullscreen styles since the watcher won't catch it
@@ -358,6 +357,7 @@ const toggleFullscreen = async () => {
         <div class="absolute bottom-4 right-0 mr-4 z-10 pointer-events-auto flex flex-col gap-2">
           <UTooltip :text="mapStore.isFullscreen ? $t('map_preview.exit_fullscreen') : $t('map_preview.view_full_map')" :delay-duration="0">
             <UButton
+              :aria-label="mapStore.isFullscreen ? $t('map_preview.exit_fullscreen') : $t('map_preview.view_full_map')"
               color="neutral"
               variant="solid"
               class="shadow-lg bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 transition-all duration-300"
@@ -381,6 +381,7 @@ const toggleFullscreen = async () => {
         <div class="absolute bottom-4 left-4 z-10 pointer-events-auto flex flex-row gap-2 transition-all duration-500">
           <UTooltip :text="$t('map_preview.zoom_out')" :delay-duration="0">
             <UButton
+              :aria-label="$t('map_preview.zoom_out')"
               color="neutral"
               variant="solid"
               icon="i-lucide-minus"
@@ -392,6 +393,7 @@ const toggleFullscreen = async () => {
           
           <UTooltip :text="$t('map_preview.zoom_in')" :delay-duration="0">
             <UButton
+              :aria-label="$t('map_preview.zoom_in')"
               color="neutral"
               variant="solid"
               icon="i-lucide-plus"
@@ -401,9 +403,23 @@ const toggleFullscreen = async () => {
             />
           </UTooltip>
     
+          <!-- Back to the chosen stop, line or bus, once the map has been moved away from it -->
+          <UTooltip :text="$t('map_preview.recenter')" v-if="mapStore.canRecenter" :delay-duration="0">
+            <UButton
+              :aria-label="$t('map_preview.recenter')"
+              color="primary"
+              variant="solid"
+              icon="i-lucide-locate-fixed"
+              class="shadow-lg"
+              v-track-click="{ id: 'map_preview_recenter', data: { context: mapStore.currentContext, vehicle: !!mapStore.selectedVehicle } }"
+              @click="mapStore.recenter()"
+            />
+          </UTooltip>
+
           <!-- Add another button to center on current location by the user -->
           <UTooltip :text="$t('map_preview.center_location')" v-if="mapStore.showUserLocationButton" :delay-duration="0">
             <UButton
+              :aria-label="$t('map_preview.center_location')"
               color="neutral"
               variant="solid"
               icon="i-lucide-map-pin"
@@ -416,6 +432,7 @@ const toggleFullscreen = async () => {
           <!-- Reset Bearing (North) -->
           <UTooltip :text="$t('map_preview.reset_north')" v-if="Math.abs(mapStore.rotation) > 5" :delay-duration="0">
             <UButton
+              :aria-label="$t('map_preview.reset_north')"
               color="neutral"
               variant="solid"
               icon="i-lucide-compass"
@@ -429,6 +446,7 @@ const toggleFullscreen = async () => {
           <!-- Reset Pitch (3D) -->
           <UTooltip :text="$t('map_preview.reset_2d')" v-if="mapStore.pitch > 5" :delay-duration="0">
             <UButton
+              :aria-label="$t('map_preview.reset_2d')"
               color="neutral"
               variant="solid"
               icon="i-lucide-box"

@@ -6,16 +6,9 @@
  * and the store manages all map logic, data fetching, and refresh intervals internally.
  */
 
-import type { BusStop, BusVehicle, RouteOption, BusLine } from '~/types/bus'
-
-// ===== Centralized Padding Configuration (12-Factor: Config) =====
-// Single source of truth for all map padding values.
-const MAP_PADDING = {
-    /** Uniform padding on each border when in fullscreen mode */
-    FULLSCREEN: 10,
-    /** Extra margin so markers/points are not flush against the visible edge */
-    EDGE_MARGIN: 20,
-} as const
+import type { BusStop, BusVehicle, RouteOption, BusLine, RoadClosureArea } from '~/types/bus'
+import { rideShape } from '~/utils/routeLines'
+import { tripOf, type VehicleTrip } from '~/utils/vehicleTrip'
 
 export interface MapState {
     // Map position
@@ -44,17 +37,12 @@ export interface MapState {
     isFullscreen: boolean
     isExitingFullscreen: boolean
     showControls: boolean
-    padding: { top: number; bottom: number; left: number; right: number }
-    pagePadding: { top: number; bottom: number; left: number; right: number }
 
     // Instance (optional/internal)
     mapInstance?: any
 
     forceAnimations: boolean
 
-    // Routing
-    routeOptions: RouteOption[]
-    isRouting: boolean
     routeOrigin: { id: string; name: string; type: 'user' | 'stop' | 'address' | 'map'; lat?: number; lng?: number } | null
     routeDestination: { id: string; name: string; type: 'user' | 'stop' | 'address' | 'map'; lat?: number; lng?: number } | null
 }
@@ -75,22 +63,51 @@ export interface MapPositionEvent {
 // Context types
 export type MapContext = 'home' | 'stop' | 'line' | 'map' | 'stops-list' | 'lines-list' | 'route'
 
+/** A line drawn on the map; `offset` moves it sideways, so lines sharing a street are all seen. */
+export interface DrawnLine {
+    id: string
+    color: string
+    points: { lat: number; lng: number }[]
+    width?: number
+    opacity?: number
+    offset?: number
+}
+
+/** One direction of a line, as /api/bus/all-lines-geometry gives it. */
+export interface LineShape {
+    id: string
+    points: { lat: number; lng: number }[]
+    /** Stops in order, and the index in `points` of each. */
+    stops: string[]
+    at: number[]
+}
+
 export const useMapStore = defineStore('map', () => {
     // Default center: Salamanca Plaza Mayor
     const center = ref<[number, number]>([-5.6635, 40.9701])
     const zoom = ref(14)
     const rotation = ref(0)
     const pitch = ref(0)
-    const padding = ref({ top: 0, bottom: 0, left: 0, right: 0 })
-    const pagePadding = ref({ top: 0, bottom: 0, left: 0, right: 0 })
 
-    const stops = ref<BusStop[]>([])
-    const allStops = ref<BusStop[]>([]) // Preserve full stops list for restoration
-    const rawVehicles = ref<BusVehicle[]>([]) // Unfiltered list of all vehicles
-    const vehicles = ref<BusVehicle[]>([]) // Displayed vehicles (filtered by context)
+    // shallowRef: these lists are always replaced whole, never edited in place, and a deep ref
+    // would wrap every stop, bus and point in a reactive proxy.
+    const stops = shallowRef<BusStop[]>([])
+    const allStops = shallowRef<BusStop[]>([]) // Preserve full stops list for restoration
+    const rawVehicles = shallowRef<BusVehicle[]>([]) // Unfiltered list of all vehicles
+    const vehicles = shallowRef<BusVehicle[]>([]) // Displayed vehicles (filtered by context)
 
     // Visibility State
+    // What the person picked on the map page. Per kind: nothing picked shows everything; otherwise,
+    // what was picked plus whatever belongs to the lines picked.
     const filterLineIds = ref<string[]>([])
+    /** Every line there is, told by the map page. */
+    const allLineIds = ref<string[]>([])
+    /** All of them picked: their routes are drawn and nothing is hidden. */
+    const allLinesPicked = computed(() => allLineIds.value.length > 0 && filterLineIds.value.length === allLineIds.value.length)
+    let linesStarted = false
+    const pickedStopIds = ref<string[]>([])
+    const pickedVehicleIds = ref<string[]>([])
+    const pickedClosureIds = ref<string[]>([])
     const showStops = ref(true)
     const showVehicles = ref(true)
     const showRoutes = ref(true)
@@ -135,126 +152,218 @@ export const useMapStore = defineStore('map', () => {
     const fullscreenExitRect = ref<{ top: number, left: number, width: number, height: number, scrollY: number } | null>(null)
     const showControls = ref(false)
     const forceAnimations = useLocalStorage('app-force-animations', true)
+    /** The look of the base map (utils/mapStyles.ts); 'auto' follows the light or dark theme. */
+    const mapStyle = useLocalStorage<string>('app-map-style', 'auto')
 
     // Track whether the current page has its own MapPreview component
     const hasPageMapPreview = ref(false)
 
     // Selected vehicle for following (UI state)
-    const selectedVehicle = ref<BusVehicle | null>(null)
+    const selectedVehicle = shallowRef<BusVehicle | null>(null)
+    /** The map moves with the chosen bus, until the person drags it away. */
+    const followingVehicle = ref(true)
+    /** The direction the chosen bus is running. */
+    const selectedTrip = shallowRef<VehicleTrip | null>(null)
+    /** What the page was showing before a bus or a closed street was chosen, to go back to it. */
+    let viewBeforeDetails: MapPositionEvent | null = null
+    function rememberView() {
+        if (!selectedVehicle.value && !selectedClosureId.value) viewBeforeDetails ??= pendingPosition ?? positionEvent.value
+    }
+    function restoreView() {
+        if (isFullscreen.value) return // once back on the page
+        if (viewBeforeDetails && currentContext.value !== 'map') queuePosition({ ...viewBeforeDetails, id: ++positionSeq })
+        viewBeforeDetails = null
+    }
+
+    // ===== The bus someone is waiting for =====
+    const waitingFor = shallowRef<{ vehicleId: string, stop: BusStop } | null>(null)
+    /** The stop where the chosen bus is awaited: the map shows the two together. */
+    const waitingStop = computed(() => selectedVehicle.value && waitingFor.value?.vehicleId === selectedVehicle.value.id ? waitingFor.value.stop : null)
+    /** Asked for on a page without a map; the stop's page takes it up. */
+    let requestedBus: { vehicleId: string, stopId: string } | null = null
+    function requestWaitedBus(vehicleId: string, stopId: string) {
+        requestedBus = { vehicleId, stopId }
+    }
+
+    /** Where a bus is now, or nothing if its last known position is too old to show (as BaseMap does). */
+    function locatedVehicle(id: string) {
+        if (!vehiclesReceivedAt.value || Date.now() - vehiclesReceivedAt.value > 30_000) return undefined
+        return rawVehicles.value.find(v => v.id === id && (!v.timestamp || Date.now() - v.timestamp <= 2 * 60_000))
+    }
+
+    function frameWaitedBus() {
+        const vehicle = selectedVehicle.value
+        const stop = waitingStop.value
+        if (!vehicle || !stop) return
+        followingVehicle.value = false
+        updatePosition([
+            { lng: vehicle.longitude, lat: vehicle.latitude },
+            ...(stop.longitude && stop.latitude ? [{ lng: stop.longitude, lat: stop.latitude }] : []),
+        ], { zoom: 16, type: 'multi-stop' })
+    }
+
+    /** Shows a bus and the stop where it is awaited. False when nobody knows where the bus is. */
+    async function showWaitedBus(vehicleId: string, stopId: string): Promise<boolean> {
+        const page = [currentContext.value, currentContextId.value].join()
+        if (!locatedVehicle(vehicleId)) await updateVehiclesGlobal()
+        const stop = (await useBusService().fetchStops()).find(s => s.id === stopId)
+        if (page !== [currentContext.value, currentContextId.value].join()) return true // gone elsewhere meanwhile
+        const vehicle = locatedVehicle(vehicleId)
+        if (!vehicle || !stop) return false
+        rememberView()
+        selectedClosureId.value = null
+        highlightStopId.value = null
+        highlightVehicleId.value = vehicle.id
+        waitingFor.value = { vehicleId: vehicle.id, stop }
+        selectedVehicle.value = vehicle
+        frameWaitedBus()
+        // On a phone the map is a strip at the top of the page: open it whole.
+        if (!isWide.value) setFullscreen(true)
+        return true
+    }
+
+    // ===== Closed streets =====
+    const CLOSURES_TTL_MS = 10 * 60_000
+    const closures = shallowRef<RoadClosureArea[]>([])
+    const showClosures = ref(true)
+    const selectedClosureId = ref<string | null>(null)
+    const selectedClosure = computed(() => closures.value.find(c => c.id === selectedClosureId.value) ?? null)
+    /** On a line's page, only those on the line; on the map page, whatever its filters say. */
+    const drawnClosures = computed(() => closures.value.filter((c) => {
+        if (c.id === selectedClosureId.value) return true
+        if (currentContext.value === 'line') return c.lines.includes(currentContextId.value ?? '')
+        if (currentContext.value !== 'map') return true
+        return showClosures.value && isPicked(pickedClosureIds.value, c.id, c.lines)
+    }))
+    let closuresAt = 0
+    let closuresLoading: Promise<void> | null = null
+
+    async function loadClosures() {
+        if (Date.now() - closuresAt < CLOSURES_TTL_MS) return
+        closuresLoading ??= $fetch<RoadClosureArea[]>('/api/bus/closures')
+            .then((list) => {
+                closures.value = list
+                if (list.length) closuresAt = Date.now()
+            })
+            .catch((e) => { console.error('[map] could not load the closed streets:', e) })
+            .finally(() => { closuresLoading = null })
+        return closuresLoading
+    }
+
+    /** Takes the map to a closed street and opens its card. */
+    async function focusClosure(id: string) {
+        await loadClosures()
+        const closure = closures.value.find(c => c.id === id)
+        if (!closure) return
+        rememberView()
+        clearHighlight()
+        selectedClosureId.value = id
+        updatePosition(closure.parts.flat().map(([lng, lat]) => ({ lng, lat })), { zoom: 16, type: 'manual' })
+        // On a phone the map is a strip at the top of the page: open it whole.
+        if (!isWide.value) setFullscreen(true)
+    }
+
+    function closeClosure() {
+        selectedClosureId.value = null
+        clearHighlight()
+        restoreView()
+    }
+
+    /** Off to another page from a card: nothing to go back to. */
+    function leaveDetails() {
+        viewBeforeDetails = null
+        selectedClosureId.value = null
+        clearHighlight()
+        setFullscreen(false)
+    }
+
+    // The cards are for the full map: leaving it closes them, and the page shows its own again.
+    watch(isFullscreen, (fullscreen) => {
+        if (fullscreen || ((selectedClosureId.value || waitingStop.value) && isWide.value)) return
+        if (selectedVehicle.value || selectedClosureId.value) {
+            selectedClosureId.value = null
+            clearHighlight()
+        }
+        restoreView()
+    })
+
+    /** Room for the page's side column: a stop's details go there, not on cards over the map. */
+    const isWide = useMediaQuery('(min-width: 768px)')
 
     // Routing
-    const routeOptions = ref<RouteOption[]>([])
-    const isRouting = ref(false)
     const routeOrigin = ref<{ id: string; name: string; type: 'user' | 'stop' | 'address' | 'map'; lat?: number; lng?: number } | null>(null)
     const routeDestination = ref<{ id: string; name: string; type: 'user' | 'stop' | 'address' | 'map'; lat?: number; lng?: number } | null>(null)
 
     // Selected Route (for visualization)
-    const selectedRoute = ref<RouteOption | null>(null)
+    const selectedRoute = shallowRef<RouteOption | null>(null)
 
     // Custom Line Paths (e.g. for Line Detail visualization)
-    const linesToDraw = ref<{ id: string; color: string; points: { lat: number; lng: number }[]; width?: number; opacity?: number }[]>([])
+    const linesToDraw = shallowRef<DrawnLine[]>([])
 
-    // Preloaded Geometries
-    // shallowRef: thousands of points that are replaced whole, never edited; a deep ref would
-    // wrap every point in a reactive proxy.
-    const preloadedLineGeometries = shallowRef<Record<string, { id: string, color: string, points: { lat: number, lng: number }[] }[]> | null>(null)
-    const geometriesCacheTime = ref<number>(0)
+    // ===== Line shapes =====
+    // Loaded once per visit and kept: every page that draws a line reads them from here. Between
+    // visits the HTTP and service worker caches answer.
+    const lineShapes = shallowRef<Record<string, LineShape[]>>({})
+    // `v` changes with the format: browsers and proxies may still hold an older answer.
+    const SHAPES_URL = '/api/bus/all-lines-geometry?v=3'
+    const linesLoading = new Map<string, Promise<void>>()
+    let allShapes: Promise<void> | null = null
+    let allShapesLoaded = false
 
-    // Manual localStorage sync to avoid VueUse serializer issues with complex nested objects/nulls
-    const GEOMETRY_CACHE_KEY = 'bus-line-geometries-store-v10'
-    const TIMESTAMP_CACHE_KEY = 'bus-line-geometries-time-v10'
-
-    function loadFromLocalStorage() {
-        if (typeof window === 'undefined') return false;
-        try {
-            const timeStr = localStorage.getItem(TIMESTAMP_CACHE_KEY)
-            const geomStr = localStorage.getItem(GEOMETRY_CACHE_KEY)
-            if (timeStr && geomStr) {
-                const time = parseInt(timeStr, 10)
-                const now = Date.now()
-                const ONE_DAY = 24 * 60 * 60 * 1000
-                if (now - time < ONE_DAY) {
-                    preloadedLineGeometries.value = JSON.parse(geomStr)
-                    geometriesCacheTime.value = time
-                    return true
-                }
-            }
-        } catch (e) {
-            console.error('[MapStore] Error reading cache from localStorage', e)
-        }
-        return false
-    }
-
-    function saveToLocalStorage(data: any, time: number) {
-        if (typeof window === 'undefined') return;
-        try {
-            localStorage.setItem(GEOMETRY_CACHE_KEY, JSON.stringify(data))
-            localStorage.setItem(TIMESTAMP_CACHE_KEY, time.toString())
-        } catch (e) {
-            console.error('[MapStore] Error saving cache to localStorage', e)
-        }
-    }
-
-    let lineGeometryPromises: Record<string, Promise<void>> = {}
-
+    /** Makes sure the shape of one line is in `lineShapes`. */
     async function fetchLineGeometry(lineId: string) {
-        if (preloadedLineGeometries.value && preloadedLineGeometries.value[lineId]) return;
-        if (lineGeometryPromises[lineId]) return lineGeometryPromises[lineId];
-
-        // Try to load from localStorage first if we just freshly opened the app
-        if (!preloadedLineGeometries.value || Object.keys(preloadedLineGeometries.value).length === 0) {
-            loadFromLocalStorage()
-            if (preloadedLineGeometries.value && preloadedLineGeometries.value[lineId]) return;
+        if (lineShapes.value[lineId]) return
+        if (allShapes) return allShapes
+        let loading = linesLoading.get(lineId)
+        if (!loading) {
+            loading = $fetch<Record<string, LineShape[]>>(SHAPES_URL, { query: { lineId } })
+                .then((data) => { lineShapes.value = { ...lineShapes.value, ...data } })
+                .catch((e) => { console.error(`[map] could not load the shape of line ${lineId}:`, e) })
+                .finally(() => { linesLoading.delete(lineId) })
+            linesLoading.set(lineId, loading)
         }
-
-        lineGeometryPromises[lineId] = (async () => {
-            try {
-                console.log(`[MapStore] Fetching geometry for line ${lineId}...`)
-                const data = await $fetch(`/api/bus/all-lines-geometry?lineId=${lineId}`)
-                if (data && typeof data === 'object') {
-                    // Merge new line data into the store
-                    preloadedLineGeometries.value = {
-                        ...preloadedLineGeometries.value,
-                        ...data
-                    }
-                    saveToLocalStorage(preloadedLineGeometries.value, Date.now())
-                    console.log(`[MapStore] Geometry for line ${lineId} loaded and cached.`)
-                }
-            } catch (e) {
-                console.error(`Failed to load geometry for line ${lineId}:`, e)
-            } finally {
-                delete lineGeometryPromises[lineId]
-            }
-        })();
-
-        return lineGeometryPromises[lineId];
+        return loading
     }
 
-    let preloadingPromise: Promise<void> | null = null;
-
+    /** Makes sure the shapes of all the lines are in `lineShapes`. */
     async function preloadAllLineGeometries() {
-        // If already loaded from cache or in progress, return
-        if (loadFromLocalStorage()) return;
-        if (preloadingPromise) return preloadingPromise;
+        if (allShapesLoaded) return
+        allShapes ??= $fetch<Record<string, LineShape[]>>(SHAPES_URL)
+            .then((data) => {
+                lineShapes.value = data
+                allShapesLoaded = true
+            })
+            .catch((e) => { console.error('[map] could not load the line shapes:', e) })
+            .finally(() => { allShapes = null })
+        return allShapes
+    }
 
-        preloadingPromise = (async () => {
-            try {
-                console.log(`[MapStore] Preloading all lines geometry in background...`)
-                const data = await $fetch(`/api/bus/all-lines-geometry`)
-                if (data && typeof data === 'object') {
-                    // Cache the entire mapping
-                    preloadedLineGeometries.value = data as any
-                    saveToLocalStorage(preloadedLineGeometries.value, Date.now())
-                    console.log(`[MapStore] All lines geometry preloaded and cached.`)
-                }
-            } catch (e) {
-                console.error(`Failed to preload all lines geometry:`, e)
-            } finally {
-                preloadingPromise = null
-            }
-        })();
-
-        return preloadingPromise;
+    /** Draws the lines chosen on the map page. Choosing others only picks among loaded shapes. */
+    async function drawChosenLines() {
+        const wanted = () => {
+            if (!showRoutes.value || currentContext.value !== 'map' || highlightStopId.value) return []
+            // The way of the chosen bus would be lost among all the others.
+            if (selectedVehicle.value && allLinesPicked.value) return []
+            return filterLineIds.value
+        }
+        const ids = wanted()
+        if (ids.length === 1) await fetchLineGeometry(ids[0]!)
+        else if (ids.length) await preloadAllLineGeometries()
+        if (currentContext.value !== 'map') return
+        const now = wanted()
+        if (!now.length && !linesToDraw.value.length) return
+        const many = now.length > 5
+        const width = now.length >= 20 ? 2 : many ? 3 : now.length > 1 ? 3.5 : 5
+        const opacity = now.length >= 20 ? 0.6 : many ? 0.75 : 0.95
+        linesToDraw.value = now.flatMap((id, i) => (lineShapes.value[id] ?? []).map(shape => ({
+            id,
+            color: getLineColorHex(id),
+            points: shape.points,
+            width,
+            opacity,
+            // Side by side while there are few enough to tell apart.
+            offset: many ? 0 : i * width,
+        })))
     }
 
     // Map instance
@@ -271,7 +380,6 @@ export const useMapStore = defineStore('map', () => {
     // ===== Internal Helpers =====
 
     function clearContext(keepVehicles = true) {
-        console.log('[MapStore] Clearing context:', currentContext.value, 'keepVehicles:', keepVehicles)
         stopVehicleUpdates()
         // Reset state
         if (!keepVehicles) {
@@ -282,6 +390,8 @@ export const useMapStore = defineStore('map', () => {
         highlightLineId.value = null
         highlightVehicleId.value = null
         selectedVehicle.value = null
+        selectedClosureId.value = null
+        viewBeforeDetails = null
         linesToDraw.value = [] // Clear lines
 
         // Reset Visibility Defaults (optional, or keep persistence?)
@@ -294,7 +404,6 @@ export const useMapStore = defineStore('map', () => {
 
         // Clear Route Data
         selectedRoute.value = null
-        routeOptions.value = []
         routeOrigin.value = null
         routeDestination.value = null
 
@@ -353,11 +462,23 @@ export const useMapStore = defineStore('map', () => {
         userCameraVersion.value++
     }
 
+    /** The camera is away from what it was last asked to frame, because the person moved it. */
+    const cameraAway = ref(false)
+    const recenterVersion = ref(0)
+    /** The map credits have been shown in full once (BaseMap); here because the map comes and goes. */
+    const creditsRead = ref(false)
+    /** The stop, line, street or bus being looked at is no longer where the map had put it. */
+    const canRecenter = computed(() => selectedVehicle.value
+        ? !followingVehicle.value && (!waitingStop.value || cameraAway.value || positionEvent.value?.type === 'vehicle')
+        : cameraAway.value && !!(highlightStopId.value || highlightLineId.value || selectedClosureId.value))
+    function recenter() {
+        if (waitingStop.value) frameWaitedBus()
+        else if (selectedVehicle.value) followVehicle()
+        else recenterVersion.value++
+    }
+
     function setMapState(state: Partial<MapState>) {
-        if (state.stops) {
-            stops.value = state.stops;
-            console.log('setMapState stops', state.stops.length);
-        }
+        if (state.stops) stops.value = state.stops
         if (state.vehicles) vehicles.value = state.vehicles
         if (state.highlightStopId !== undefined) highlightStopId.value = state.highlightStopId
         if (state.highlightLineId !== undefined) highlightLineId.value = state.highlightLineId
@@ -365,9 +486,6 @@ export const useMapStore = defineStore('map', () => {
         if (state.isInteractive !== undefined) isInteractive.value = state.isInteractive
         if (state.isFullscreen !== undefined) isFullscreen.value = state.isFullscreen
         if (state.showControls !== undefined) showControls.value = state.showControls
-        if (state.padding) padding.value = state.padding
-
-        if (state.pagePadding) pagePadding.value = state.pagePadding
         if (state.rotation !== undefined) rotation.value = state.rotation
         if (state.pitch !== undefined) pitch.value = state.pitch
 
@@ -375,7 +493,6 @@ export const useMapStore = defineStore('map', () => {
         if (state.center) {
             updatePosition([{ lng: state.center[0], lat: state.center[1] }], {
                 zoom: state.zoom,
-                padding: state.padding,
                 type: 'manual'
             })
         }
@@ -386,6 +503,8 @@ export const useMapStore = defineStore('map', () => {
             highlightStopId.value = stop.id
             highlightVehicleId.value = null
             selectedVehicle.value = null
+            selectedClosureId.value = null
+            viewBeforeDetails = null
 
             // Always clear line highlight when focusing on a single stop.
             // The stop takes full visual priority (SRP).
@@ -398,12 +517,12 @@ export const useMapStore = defineStore('map', () => {
                 zoom: 16, // Slightly closer
                 type: 'stop',
             })
-            console.log('focusOnStop', stop);
         }
     }
 
     function clearHighlight() {
-        highlightStopId.value = null
+        // On a stop's own page, that stop is always marked.
+        highlightStopId.value = currentContext.value === 'stop' && !isFullscreen.value ? currentContextId.value : null
         highlightVehicleId.value = null
         selectedVehicle.value = null
 
@@ -415,24 +534,53 @@ export const useMapStore = defineStore('map', () => {
         }
     }
 
-    function setLines(lines: { id: string; color: string; points: { lat: number; lng: number }[]; width?: number; opacity?: number }[]) {
+    function setLines(lines: DrawnLine[]) {
         linesToDraw.value = lines
     }
 
     function vehicleClick(vehicle: BusVehicle) {
-        console.log('vehicleClick', vehicle);
-
+        rememberView()
+        waitingFor.value = null
+        selectedClosureId.value = null
         highlightVehicleId.value = vehicle.id
         highlightStopId.value = null
         selectedVehicle.value = vehicle
-
+        followingVehicle.value = true
 
         updatePosition([{ lng: vehicle.longitude, lat: vehicle.latitude }], { zoom: 16, type: 'vehicle' })
-        if (currentContext.value !== 'route') {
-            setFullscreen(true);
-        }
-
+        if (currentContext.value !== 'route') setFullscreen(true)
     }
+
+    /** Follow the chosen bus again, after the map was dragged away from it. */
+    function followVehicle() {
+        const vehicle = selectedVehicle.value
+        if (!vehicle) return
+        followingVehicle.value = true
+        updatePosition([{ lng: vehicle.longitude, lat: vehicle.latitude }], { zoom: Math.max(zoom.value, 15), type: 'vehicle' })
+    }
+
+    /** Close the bus's details; the map goes back to what the page is about. */
+    function closeVehicle() {
+        // Opened from a list on a phone: back to the list (leaving the full map clears the bus).
+        if (waitingStop.value && isFullscreen.value && !isWide.value) return setFullscreen(false)
+        clearHighlight()
+        restoreView()
+    }
+
+    watch(selectedVehicle, async (vehicle, before) => {
+        if (!vehicle || vehicle.id !== before?.id) selectedTrip.value = null
+        if (!vehicle) return
+        const [lines] = await Promise.all([
+            useBusService().fetchLines().catch(() => [] as BusLine[]),
+            fetchLineGeometry(vehicle.lineId),
+        ])
+        const current = selectedVehicle.value
+        if (current?.id !== vehicle.id) return
+        const trip = tripOf(lineShapes.value[current.lineId], lines.find(l => l.id === current.lineId)?.directions,
+            { lat: current.latitude, lng: current.longitude, bearing: current.bearing })
+        // Where trips part ways nothing new is known: what was worked out before still holds.
+        if (trip && (trip.destination || !selectedTrip.value)) selectedTrip.value = trip
+    })
 
     // Update vehicle position when following
     function updateFollowedVehicle(vehiclesList: BusVehicle[]) {
@@ -443,34 +591,6 @@ export const useMapStore = defineStore('map', () => {
             // Update the reference
             selectedVehicle.value = updated
         }
-    }
-
-    async function calculateRoutes(from: { lat: number; lng: number }, to: { lat: number; lng: number }) {
-        isRouting.value = true
-        routeOptions.value = []
-        selectedRoute.value = null
-
-        try {
-            const { findRoutes } = useRouting()
-            const routes = await findRoutes(from, to)
-            routeOptions.value = routes
-
-            if (routes.length > 0) {
-                selectRoute(routes[0]!)
-            }
-        } catch (e) {
-            console.error('Error calculating routes:', e)
-        } finally {
-            isRouting.value = false
-        }
-    }
-
-    function clearRoutes() {
-        routeOptions.value = []
-        selectedRoute.value = null
-        highlightLineId.value = null
-        linesToDraw.value = []
-        // Reset view? Optional.
     }
 
     function selectRoute(route: RouteOption) {
@@ -491,12 +611,24 @@ export const useMapStore = defineStore('map', () => {
 
         updatePositionWithMapPreviewContainer(
             points.map(p => ({ lng: p.lng, lat: p.lat })),
-            { type: 'line', padding: 50 }
+            { type: 'line' }
         )
+        void drawRouteOnStreets(route)
+    }
+
+    /** Swaps the straight stop-to-stop legs of the route for the streets its buses run along. */
+    async function drawRouteOnStreets(route: RouteOption) {
+        await Promise.all(route.segments.map(s => s.type === 'bus' && s.lineId ? fetchLineGeometry(s.lineId) : undefined))
+        if (selectedRoute.value !== route) return
+        selectedRoute.value = {
+            ...route,
+            segments: route.segments.map(segment => segment.type === 'bus'
+                ? { ...segment, geometry: rideShape(lineShapes.value[segment.lineId ?? ''], segment.from.id, segment.to.id) ?? segment.geometry }
+                : segment),
+        }
     }
 
     function focusOnLine(lineId: string, lineStops: BusStop[]) {
-        console.log('focusOnLine', lineId, lineStops);
         const stopsWithCoords = lineStops.filter(s => s.latitude && s.longitude)
         highlightLineId.value = lineId
         highlightStopId.value = null
@@ -511,7 +643,6 @@ export const useMapStore = defineStore('map', () => {
     }
 
     function showAllStops(allStopsData: BusStop[]) {
-        console.log('showAllStops', allStopsData.length);
         stops.value = allStopsData
         allStops.value = allStopsData
         highlightStopId.value = null
@@ -535,7 +666,6 @@ export const useMapStore = defineStore('map', () => {
     }
 
     function reset() {
-        console.log('reset map');
         updatePosition([{ lng: -5.6635, lat: 40.9701 }], { zoom: 14, type: 'manual' })
         stops.value = []
         allStops.value = []
@@ -550,117 +680,19 @@ export const useMapStore = defineStore('map', () => {
         isFullscreen.value = false
         showControls.value = false
         linesToDraw.value = []
-        padding.value = { top: 0, bottom: 0, left: 0, right: 0 }
-        pagePadding.value = { top: 0, bottom: 0, left: 0, right: 0 }
-
         positionEvent.value = null
 
         // Reset visibility
         filterLineIds.value = []
+        pickedStopIds.value = []
+        pickedVehicleIds.value = []
+        pickedClosureIds.value = []
         showStops.value = true
         showVehicles.value = true
         showRoutes.value = true
+        showClosures.value = true
 
         stopVehicleUpdates()
-    }
-
-    // Deprecated direct fitBounds - prefer updatePosition with multiple points
-    function fitBounds(bounds: [number, number, number, number], paddingOptions?: number | { top: number; bottom: number; left: number; right: number }) {
-        if (mapInstance.value) {
-            // We can convert bounds to points loosely for compatibility or just proxy
-            mapInstance.value.fitBounds(bounds, {
-                padding: paddingOptions ?? 50,
-                duration: 2000
-            })
-        }
-    }
-
-    function setPagePadding(paddingValue: { top: number; bottom: number; left: number; right: number }) {
-        pagePadding.value = paddingValue
-    }
-
-    function setPagePaddingFromMapPreviewContainer() {
-        if (typeof document === 'undefined') return // SSR guard
-
-        if (isFullscreen.value) {
-            pagePadding.value = { top: 0, bottom: 0, left: 0, right: 0 }
-            return
-        }
-
-        // Use the explicitly registered element, or fallback to query if none
-        const mapPreviewContainer = activeMapPreviewElement.value || document.getElementById('mapPreviewContainer')
-        if (mapPreviewContainer) {
-            const rect = mapPreviewContainer.getBoundingClientRect()
-            const clientWidth = document.documentElement.clientWidth
-            const windowHeight = window.innerHeight
-
-            console.log('[MapStore] setPagePaddingFromMapPreviewContainer', {
-                source: activeMapPreviewElement.value ? 'registered' : 'getElementById',
-                rect: { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width, height: rect.height },
-                clientWidth,
-                windowHeight
-            })
-
-            // Prevent invalid calculations if element is hidden/mid-transition
-            if (rect.width === 0 && rect.height === 0) {
-                console.log('[MapStore] Skipping zero-size element')
-                pagePadding.value = { top: 0, bottom: 0, left: 0, right: 0 }
-                return;
-            }
-
-            // Padding is the area of the screen OUTSIDE the MapPreview container.
-            // mapRef is fixed inset-0, so it covers the whole screen.
-            const topPadding = Math.max(0, rect.top);
-            const bottomPadding = Math.max(0, windowHeight - rect.bottom);
-            const leftPadding = Math.max(0, rect.left);
-            const rightPadding = Math.max(0, clientWidth - rect.right); // clientWidth avoids scrollbar math bugs!
-
-            // Store raw distances only — edge margin is applied by getEffectivePadding()
-            pagePadding.value = {
-                top: topPadding,
-                bottom: bottomPadding,
-                left: leftPadding,
-                right: rightPadding
-            }
-        } else {
-            pagePadding.value = { top: 0, bottom: 0, left: 0, right: 0 }
-        }
-    }
-
-    /**
-     * Single source of truth for final map padding.
-     * Combines fullscreen state, pagePadding (container measurement), edge margin, and optional extra padding.
-     */
-    function getEffectivePadding(extraPadding?: { top?: number; bottom?: number; left?: number; right?: number } | number): { top: number; bottom: number; left: number; right: number } {
-        if (isFullscreen.value) {
-            const fs = MAP_PADDING.FULLSCREEN
-            console.log('getEffectivePadding fullscreen', fs)
-            return { top: fs, bottom: fs, left: fs, right: fs }
-        }
-
-        const base = pagePadding.value
-        const margin = MAP_PADDING.EDGE_MARGIN
-
-        let extra = { top: 0, bottom: 0, left: 0, right: 0 }
-        if (typeof extraPadding === 'number') {
-            extra = { top: extraPadding, bottom: extraPadding, left: extraPadding, right: extraPadding }
-        } else if (extraPadding) {
-            extra = {
-                top: extraPadding.top ?? 0,
-                bottom: extraPadding.bottom ?? 0,
-                left: extraPadding.left ?? 0,
-                right: extraPadding.right ?? 0
-            }
-        }
-
-        const result = {
-            top: Math.round(base.top + margin + extra.top),
-            bottom: Math.round(base.bottom + margin + extra.bottom),
-            left: Math.round(base.left + margin + extra.left),
-            right: Math.round(base.right + margin + extra.right)
-        }
-        console.log('getEffectivePadding result', result)
-        return result
     }
 
     // ===== Context Handlers =====
@@ -669,11 +701,9 @@ export const useMapStore = defineStore('map', () => {
      * Home page context: Show all stops, handle user location + nearby stops
      */
     async function setContextToHomePage() {
-        console.log('[MapStore] setContextToHomePage')
         clearContext()
         currentContext.value = 'home'
 
-        setPagePaddingFromMapPreviewContainer()
 
         const busService = useBusService()
         const geolocation = useGeolocation()
@@ -688,7 +718,7 @@ export const useMapStore = defineStore('map', () => {
         // location once per visit to the app, not on every return to home.
         let locationFound = !!geolocation.userLocation.value
         if (!locationFound && !geolocation.permissionDenied.value && !generalViewPositioned) {
-            locationFound = await geolocation.requestLocation()
+            locationFound = await geolocation.requestLocationIfAllowed()
             if (!locationFound && geolocation.isTooFar.value) {
                 const t = useNuxtApp().$i18n.t
                 useToast().add({
@@ -724,7 +754,8 @@ export const useMapStore = defineStore('map', () => {
     }
 
     async function setContextToStopPage(stopId: string) {
-        console.log('[MapStore] setContextToStopPage', stopId)
+        const requested = requestedBus
+        requestedBus = null
 
         // Reset debounce so focusOnStop position always fires immediately
         resetPositionDebounce()
@@ -745,7 +776,6 @@ export const useMapStore = defineStore('map', () => {
         }
 
         await nextTick() // Wait for DOM to settle (matching setContextToLinePage)
-        setPagePaddingFromMapPreviewContainer()
 
         const busService = useBusService()
 
@@ -763,13 +793,15 @@ export const useMapStore = defineStore('map', () => {
         // Arrivals are the page's own business (useStopArrivals); the map shows live vehicles.
         // Use global updates for VEHICLES (3s)
         startGlobalVehicleUpdates()
+
+        // Last, because framing the stop lets go of any chosen bus.
+        if (requested?.stopId === stopId && currentContextId.value === stopId) await showWaitedBus(requested.vehicleId, stopId)
     }
 
     /**
      * Line detail page context: Show all stops on line, fetch vehicles, and draw route
      */
     async function setContextToLinePage(lineId: string) {
-        console.log('[MapStore] setContextToLinePage', lineId)
 
         // Reset debounce so focusOnLine position always fires immediately
         resetPositionDebounce()
@@ -787,7 +819,6 @@ export const useMapStore = defineStore('map', () => {
         showControls.value = false
 
         await nextTick();
-        setPagePaddingFromMapPreviewContainer()
 
         const busService = useBusService()
 
@@ -826,23 +857,14 @@ export const useMapStore = defineStore('map', () => {
             if (currentContextId.value !== lineId) return
             const hex = getLineColorHex(lineId)
 
-            if (!preloadedLineGeometries.value || !preloadedLineGeometries.value[lineId]) {
-                await fetchLineGeometry(lineId)
-            }
+            await fetchLineGeometry(lineId)
 
             if (currentContextId.value !== lineId) return
 
-            if (preloadedLineGeometries.value && preloadedLineGeometries.value[lineId]) {
-                const dirs = preloadedLineGeometries.value[lineId]
-
-                if (Array.isArray(dirs)) {
-                    const result = dirs.map((dir: any) => ({
-                        ...dir,
-                        color: hex
-                    }))
-                    setLines(result)
-                    return
-                }
+            const shapes = lineShapes.value[lineId]
+            if (shapes?.length) {
+                setLines(shapes.map(shape => ({ id: shape.id, color: hex, points: shape.points })))
+                return
             }
 
             console.warn(`[MapStore] No geometry cached for line ${lineId}, falling back to straight lines`)
@@ -920,6 +942,7 @@ export const useMapStore = defineStore('map', () => {
 
             if (currentContext.value === 'map') {
                 updateDisplay()
+                updateFollowedVehicle(globalData)
                 return
             }
 
@@ -993,7 +1016,6 @@ export const useMapStore = defineStore('map', () => {
      * Full map page context: Interactive map with all stops and live vehicles
      */
     async function setContextToMapPage() {
-        console.log('[MapStore] setContextToMapPage')
         // Do NOT clear vehicles to prevent flicker (keepVehicles = true)
         clearContext(true)
         currentContext.value = 'map'
@@ -1009,11 +1031,14 @@ export const useMapStore = defineStore('map', () => {
         })
 
         // Load all stops
-        const allStopsData = await busService.fetchStops()
-        stops.value = allStopsData
+        allStops.value = await busService.fetchStops()
+        if (currentContext.value !== 'map') return
+        updateDisplay()
+        void drawChosenLines()
+        void loadClosures()
 
         // Request location
-        geolocation.requestLocation()
+        geolocation.requestLocationIfAllowed()
 
         // Fetch vehicles (using global logic which fills rawVehicles)
         await updateVehiclesGlobal()
@@ -1027,12 +1052,10 @@ export const useMapStore = defineStore('map', () => {
      * Stops list page context: Simple list, no map interaction
      */
     async function setContextToStopsListPage() {
-        console.log('[MapStore] setContextToStopsListPage')
         clearContext()
         currentContext.value = 'stops-list'
         setFullscreen(false)
 
-        setPagePaddingFromMapPreviewContainer()
 
         const busService = useBusService()
 
@@ -1046,7 +1069,7 @@ export const useMapStore = defineStore('map', () => {
             const geolocation = useGeolocation()
             let locationFound = !!geolocation.userLocation.value
             if (!locationFound && !geolocation.permissionDenied.value) {
-                locationFound = await geolocation.requestLocation()
+                locationFound = await geolocation.requestLocationIfAllowed()
                 if (!locationFound && geolocation.isTooFar.value) {
                     useToast().add({
                         title: 'Ubicación lejana',
@@ -1072,12 +1095,10 @@ export const useMapStore = defineStore('map', () => {
      * Lines list page context: Simple list, no map interaction
      */
     async function setContextToLinesListPage() {
-        console.log('[MapStore] setContextToLinesListPage')
         clearContext()
         currentContext.value = 'lines-list'
         setFullscreen(false)
 
-        setPagePaddingFromMapPreviewContainer()
 
         const busService = useBusService()
 
@@ -1091,7 +1112,7 @@ export const useMapStore = defineStore('map', () => {
             const geolocation = useGeolocation()
             let locationFound = !!geolocation.userLocation.value
             if (!locationFound && !geolocation.permissionDenied.value) {
-                locationFound = await geolocation.requestLocation()
+                locationFound = await geolocation.requestLocationIfAllowed()
                 if (!locationFound && geolocation.isTooFar.value) {
                     useToast().add({
                         title: 'Ubicación lejana',
@@ -1115,7 +1136,6 @@ export const useMapStore = defineStore('map', () => {
 
 
     async function setContextToRoutePage() {
-        console.log('[MapStore] setContextToRoutePage')
         const previousContext = currentContext.value
         clearContext()
         currentContext.value = 'route'
@@ -1170,57 +1190,75 @@ export const useMapStore = defineStore('map', () => {
 
     function toggleShowRoutes(value?: boolean) {
         showRoutes.value = value !== undefined ? value : !showRoutes.value
-        updateDisplay()
+        void drawChosenLines()
     }
+
+    /** The map page starts with every line on it; after that, whatever the person leaves picked. */
+    function startWithAllLines(ids: string[]) {
+        if (!ids.length) return // none known at night
+        const hadAll = allLinesPicked.value
+        allLineIds.value = ids
+        const untouched = !linesStarted && ![filterLineIds, pickedStopIds, pickedVehicleIds, pickedClosureIds].some(picks => picks.value.length)
+        linesStarted = true
+        if (untouched || hadAll) setFilterLineIds(ids)
+    }
+
+    // A stop or a bus chosen on the map takes the routes away; closing it brings them back.
+    watch(() => [highlightStopId.value, selectedVehicle.value?.id], () => {
+        if (currentContext.value === 'map') void drawChosenLines()
+    })
 
     function setFilterLineIds(ids: string[]) {
         filterLineIds.value = ids
         updateDisplay()
+        void drawChosenLines()
+    }
+
+    function isPicked(picked: string[], id: string, lines: string[] = []) {
+        if (allLinesPicked.value || (!picked.length && !filterLineIds.value.length)) return true
+        return picked.includes(id) || lines.some(line => filterLineIds.value.includes(line))
+    }
+
+    /**
+     * Replaces everything picked on the map page. A kind that gains something is switched on, and
+     * the map goes to the stops, buses and closed streets picked, which may be out of sight.
+     */
+    function setPicks({ lines = [], stops: stopIds = [], vehicles: vehicleIds = [], closures: closureIds = [] }: { lines?: string[], stops?: string[], vehicles?: string[], closures?: string[] }) {
+        const gains = (now: string[], before: string[]) => now.some(id => !before.includes(id))
+        const newStop = gains(stopIds, pickedStopIds.value)
+        const newVehicle = gains(vehicleIds, pickedVehicleIds.value)
+        const newClosure = gains(closureIds, pickedClosureIds.value)
+        if (newStop) showStops.value = true
+        if (newVehicle) showVehicles.value = true
+        if (newClosure) showClosures.value = true
+        pickedStopIds.value = stopIds
+        pickedVehicleIds.value = vehicleIds
+        pickedClosureIds.value = closureIds
+        setFilterLineIds(lines)
+        if (!newStop && !newVehicle && !newClosure) return
+        const points = [
+            ...allStops.value.filter(s => stopIds.includes(s.id) && s.latitude && s.longitude).map(s => ({ lat: s.latitude!, lng: s.longitude! })),
+            ...rawVehicles.value.filter(v => vehicleIds.includes(v.id)).map(v => ({ lat: v.latitude, lng: v.longitude })),
+            ...closures.value.filter(c => closureIds.includes(c.id)).flatMap(c => c.parts.flat().map(([lng, lat]) => ({ lng, lat }))),
+        ]
+        if (points.length) updatePosition(points, { zoom: 16, type: 'manual' })
     }
 
     function updateDisplay() {
-        // Filter Vehicles
-        if (!showVehicles.value) {
-            vehicles.value = []
-        } else if (filterLineIds.value.length > 0) {
-            vehicles.value = rawVehicles.value.filter(v => filterLineIds.value.includes(v.id) || filterLineIds.value.includes(v.lineId))
-        } else {
-            vehicles.value = rawVehicles.value
-        }
+        // The filters are the map page's: every other page shows the whole network.
+        const onMap = currentContext.value === 'map'
+        const showsVehicle = (v: BusVehicle) => !onMap || (showVehicles.value && isPicked(pickedVehicleIds.value, v.id, [v.lineId]))
+        vehicles.value = onMap ? rawVehicles.value.filter(showsVehicle) : rawVehicles.value
 
-        // Update followed vehicle if hidden
-        if (selectedVehicle.value && !vehicles.value.find(v => v.id === selectedVehicle.value?.id)) {
+        // Forget the chosen bus when the filters hide it (not when one answer misses it)
+        if (selectedVehicle.value && !showsVehicle(selectedVehicle.value)) {
             selectedVehicle.value = null
             highlightVehicleId.value = null
         }
 
-        // Filter Stops
-        if (!showStops.value) {
-            stops.value = []
-        } else if (filterLineIds.value.length > 0) {
-            stops.value = allStops.value.filter(s =>
-                s.lines?.some(lineId => filterLineIds.value.includes(lineId))
-            )
-        } else {
-            // Restore all stops if they were loaded
-            // But checks if we are in 'stop' context where we might want only one?
-            // 'stop' context sets stops.value = allStops and uses highlighting. 
-            // So if allStops has data, use it.
-            if (allStops.value.length > 0) {
-                stops.value = allStops.value
-            }
-        }
-
-        // Filter Routes (handled by UI invoking setLines/drawLineGeometry usually)
-        // But if we want to clear them when toggled off:
-        if (!showRoutes.value) {
-            linesToDraw.value = []
-            // Note: If we want to restore them when toggled ON, we need to know what to restore.
-            // For now, the UI watcher in Map.vue re-triggers the draw logic.
-            // Ideally that logic should move here too, but step-by-step.
-        }
+        if (onMap) stops.value = showStops.value ? allStops.value.filter(s => isPicked(pickedStopIds.value, s.id, s.lines)) : []
+        else if (allStops.value.length) stops.value = allStops.value
     }
-
 
     // ===== MapPreview Registration =====
     const activeMapPreviewElement = ref<HTMLElement | null>(null)
@@ -1229,7 +1267,6 @@ export const useMapStore = defineStore('map', () => {
     if (typeof window !== 'undefined' && window.ResizeObserver) {
         ro = new ResizeObserver(() => {
             if (hasPageMapPreview.value && !isFullscreen.value) {
-                setPagePaddingFromMapPreviewContainer();
                 windowLayoutVersion.value++
             }
         });
@@ -1283,17 +1320,19 @@ export const useMapStore = defineStore('map', () => {
         fullscreenExitRect,
         showControls,
         hasPageMapPreview,
-        padding,
-        pagePadding,
         mapInstance,
         positionEvent,
         currentContext,
         currentContextId,
         forceAnimations,
-        routeOptions,
-        isRouting,
+        mapStyle,
 
         filterLineIds,
+        allLinesPicked,
+        startWithAllLines,
+        pickedStopIds,
+        pickedVehicleIds,
+        pickedClosureIds,
         showStops,
         showVehicles,
         showRoutes,
@@ -1308,21 +1347,33 @@ export const useMapStore = defineStore('map', () => {
         showAllStops,
         setFullscreen,
         reset,
-        fitBounds,
-        setPagePadding,
-        setPagePaddingFromMapPreviewContainer,
-        getEffectivePadding,
         clearHighlight,
         vehicleClick,
         updateFollowedVehicle,
         updateVehiclesGlobal,
         selectedVehicle,
+        selectedTrip,
+        followingVehicle,
+        followVehicle,
+        closeVehicle,
+        waitingStop,
+        showWaitedBus,
+        requestWaitedBus,
+        closures,
+        drawnClosures,
+        showClosures,
+        selectedClosureId,
+        selectedClosure,
+        loadClosures,
+        focusClosure,
+        closeClosure,
+        leaveDetails,
+        isWide,
         selectedRoute,
         selectRoute,
-        calculateRoutes,
-        clearRoutes,
         linesToDraw,
         setLines,
+        lineShapes,
 
         // Context Handlers
         fetchLineGeometry,
@@ -1343,6 +1394,7 @@ export const useMapStore = defineStore('map', () => {
         toggleShowVehicles,
         toggleShowRoutes,
         setFilterLineIds,
+        setPicks,
         updateDisplay,
         registerMapPreview,
         unregisterMapPreview,
@@ -1351,5 +1403,10 @@ export const useMapStore = defineStore('map', () => {
         windowLayoutVersion,
         userCameraVersion,
         markUserMovedMap,
+        cameraAway,
+        recenterVersion,
+        creditsRead,
+        canRecenter,
+        recenter,
     }
 })
