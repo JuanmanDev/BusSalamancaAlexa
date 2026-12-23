@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { decodeEntities, directionEnd, fallbackDestination } from '../server/utils/destinationFallback.ts'
+import { decodeEntities, directionEnd } from '../app/utils/directionNames.ts'
+import { fallbackDestination } from '../server/utils/destinationFallback.ts'
 
 const stops = (...ids: number[]) => ids.map((id, i) => ({ id: String(id), order: i + 1 }))
 
