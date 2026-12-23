@@ -20,7 +20,7 @@ the closures it is applying today.
 ## Tests
 
 ```bash
-npm test        # node --test: map camera, arrival model, calendar, street closures
+npm test        # node --test: map camera, arrival model, calendar, street closures, line shapes, route lines
 ```
 
 ## Street search
@@ -33,6 +33,26 @@ Regenerate it when the city changes: `node scripts/build-places.mjs`.
 
 Abbreviations ("C/mno.", "Avda.", "Pº.") are handled by `shared/utils/stopNames.ts`, which the Alexa
 skill keeps an identical copy of in `src/utils/stopNames.ts` (a test fails if they drift).
+
+## Line shapes
+
+`server/utils/streetRouter.ts` draws each line along the streets a bus can use, from its stops, with
+no routing service. It reads `server/assets/streets.json`, taken from OpenStreetMap
+(© OpenStreetMap contributors, ODbL). Regenerate it when streets change: `node scripts/build-streets.mjs`.
+
+The light map (`public/map-styles/white.json`) is OpenFreeMap's Positron with other colours, made by
+`node scripts/build-map-style.mjs`. The styles offered in settings are listed in `app/utils/mapStyles.ts`.
+
+## WebMCP
+
+`app/components/WebMcpTools.vue` offers the app's functions as tools to browser agents, only where the
+browser has `document.modelContext`. While that is an origin trial, set the site's token in
+`NUXT_PUBLIC_WEBMCP_TRIAL_TOKEN`.
+
+To try them locally in Chrome, turn on `chrome://flags/#enable-webmcp-testing` and open
+`http://localhost:3000`. The address of the machine on the network (`http://192.168.…`) is not a secure
+context, so there are no tools there. In development the console says which of the two is missing;
+DevTools → Application → WebMCP lists the tools.
 
 ## Setup
 
