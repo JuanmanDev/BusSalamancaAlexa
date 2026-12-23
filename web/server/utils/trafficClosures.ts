@@ -1,5 +1,6 @@
 import { loadLines, loadStops } from './catalogues'
 import { registerContextSignalProvider } from './contextSignals'
+import { lineShapes } from './lineGeometry'
 import { madridTime } from './serviceCalendar'
 import { type Closure, isActiveOn, parseClosures, runsAlong, stopsNearClosure } from './closureGeometry'
 
@@ -15,8 +16,8 @@ type Point = [number, number]
  * named, so the rider knows why. How late the line actually runs today is measured by the arrival
  * model ("today"), from real arrivals.
  *
- * The route is the line's stops joined in order (straight between consecutive stops), which is
- * close to the street the bus takes but not exact: a closure on a curved street can be missed.
+ * The route is the one drawn on the map (lineGeometry.ts). Without it, the line's stops joined in
+ * order, which is close to the street the bus takes but not exact.
  */
 
 export const CLOSURES_SOURCE = 'https://opendata.aytosalamanca.es/datosabiertos/catalogo/dataset/mapa-cortes-trafico'
@@ -35,20 +36,22 @@ let byLine = new Map<string, Closure[]>()
 let nextFetchAt = 0
 let inFlight: Promise<void> | null = null
 let warned = false
+let loaded = false
 
 async function refresh(): Promise<void> {
     try {
         const response = await fetch(CLOSURES_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const fresh = parseClosures(await response.json())
-        const [lines, stops] = await Promise.all([loadLines(), loadStops()])
+        const [lines, stops, shapes] = await Promise.all([loadLines(), loadStops(), lineShapes().catch(() => null)])
         const where = new Map<string, Point>()
         for (const s of stops as any[]) {
             if (Number.isFinite(s.longitude) && Number.isFinite(s.latitude)) where.set(String(s.id), [s.longitude, s.latitude])
         }
         const matches = new Map<string, Closure[]>()
         for (const line of lines as any[]) {
-            const routes = (line.directions ?? []).map((d: any) => [...(d.stops ?? [])]
+            const drawn = shapes?.[String(line.id)]?.map(d => d.points.map(p => [p.lng, p.lat] as Point))
+            const routes = drawn ?? (line.directions ?? []).map((d: any) => [...(d.stops ?? [])]
                 .sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0))
                 .map((s: any) => where.get(String(s.id)))
                 .filter(Boolean) as Point[])
@@ -59,6 +62,7 @@ async function refresh(): Promise<void> {
         byLine = matches
         nextFetchAt = Date.now() + REFRESH_MS
         warned = false
+        loaded = true
     } catch (error) {
         // Keep the last good list; try again a little later.
         nextFetchAt = Date.now() + RETRY_MS
@@ -93,7 +97,26 @@ export async function closuresWithStops(lineId: string, now = Date.now()) {
     const stops = ((await loadStops()) as any[])
         .filter(s => Array.isArray(s.lines) && s.lines.includes(String(lineId)) && Number.isFinite(s.longitude) && Number.isFinite(s.latitude))
         .map(s => ({ id: String(s.id), point: [s.longitude, s.latitude] as Point }))
-    return active.map(c => ({ street: c.street, from: c.from, until: c.to, stopIds: stopsNearClosure(c, stops) }))
+    return active.map(c => ({ id: c.id, street: c.street, from: c.from, until: c.to, stopIds: stopsNearClosure(c, stops) }))
+}
+
+export const closuresLoaded = () => loaded
+/** How long an answer may wait for the city's list, when there is none yet. */
+const FIRST_LOAD_WAIT_MS = 2500
+
+const linesOn = (closure: Closure) => [...byLine].filter(([, list]) => list.includes(closure)).map(([lineId]) => lineId)
+
+/** Every closure active today with its shape, lines and stops, for the map. */
+export async function networkClosures(now = Date.now()) {
+    refreshIfStale(now)
+    if (!loaded && inFlight) await Promise.race([inFlight, new Promise(resolve => setTimeout(resolve, FIRST_LOAD_WAIT_MS))])
+    const day = today(now)
+    const active = closures.filter(c => isActiveOn(c, day))
+    if (!active.length) return []
+    const stops = ((await loadStops()) as any[])
+        .filter(s => Number.isFinite(s.longitude) && Number.isFinite(s.latitude))
+        .map(s => ({ id: String(s.id), point: [s.longitude, s.latitude] as Point }))
+    return active.map(c => ({ id: c.id, street: c.street, from: c.from, until: c.to, lines: linesOn(c), stopIds: stopsNearClosure(c, stops), parts: c.parts }))
 }
 
 /** Everything active today, with the lines it touches: for /api/bus/prediction-stats. */
@@ -104,7 +127,7 @@ export function activeClosures(now = Date.now()) {
         street: c.street,
         from: c.from,
         to: c.to,
-        lines: [...byLine].filter(([, list]) => list.includes(c)).map(([lineId]) => lineId),
+        lines: linesOn(c),
     }))
 }
 

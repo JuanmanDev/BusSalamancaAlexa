@@ -19,10 +19,18 @@ test('parses the city\'s file, skipping closures without dates', () => {
     const closures = parseClosures(GEOJSON)
     assert.equal(closures.length, 2)
     assert.deepEqual(closures[0], {
-        id: '1', street: 'C. Diego Losada', from: '2026-11-30', to: '2026-12-30',
+        id: 'c-diego-losada-2026-11-30', street: 'C. Diego Losada', from: '2026-11-30', to: '2026-12-30',
         path: [[-5.6495729, 40.9750168], [-5.6495009, 40.974919]],
+        parts: [[[-5.6495729, 40.9750168], [-5.6495009, 40.974919]]],
     })
     assert.deepEqual(parseClosures(null), [])
+})
+
+test('a closure keeps its id when the city numbers its file again', () => {
+    const [first, second] = GEOJSON.features
+    const alone = parseClosures({ features: [{ ...second, properties: { ...second!.properties, ID: '1' } }] })
+    assert.equal(alone[0]!.id, parseClosures(GEOJSON)[1]!.id)
+    assert.equal(new Set(parseClosures({ features: [first, first, first] }).map(c => c.id)).size, 3)
 })
 
 test('active from its first to its last day, both included', () => {

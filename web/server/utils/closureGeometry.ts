@@ -19,6 +19,8 @@ export interface Closure {
     to: string
     /** [longitude, latitude] */
     path: [number, number][]
+    /** The same, in its separate pieces: joined up they would draw streets that are open. */
+    parts: [number, number][][]
 }
 
 type Point = [number, number]
@@ -36,11 +38,17 @@ export function parseClosures(geojson: any): Closure[] {
         const to = isoDay(f?.properties?.fecha_fin)
         const g = f?.geometry
         const lines: unknown[][] = g?.type === 'LineString' ? [g.coordinates] : g?.type === 'MultiLineString' ? g.coordinates : []
-        const path = lines.flat()
+        const parts = lines.map(line => line
             .filter((c: any) => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]))
-            .map((c: any) => [Number(c[0]), Number(c[1])] as Point)
+            .map((c: any) => [Number(c[0]), Number(c[1])] as Point)).filter(part => part.length)
+        const path = parts.flat()
         if (!from || !to || path.length < 1) continue
-        out.push({ id: String(f.properties.ID ?? out.length), street: String(f.properties.Name ?? '').trim(), from, to, path })
+        const street = String(f.properties.Name ?? '').trim()
+        // The city's ID is the row in today's file. This one is still the same closure tomorrow,
+        // which links to it and the map's filter count on.
+        const base = `${street.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${from}`
+        const twins = out.filter(c => c.id === base || c.id.startsWith(`${base}_`)).length
+        out.push({ id: twins ? `${base}_${twins + 1}` : base, street, from, to, path, parts })
     }
     return out
 }
@@ -77,7 +85,7 @@ function sample(path: Point[]): Point[] {
 }
 
 /** Whether the closure runs along a route given as paths of [lng, lat] (one per direction). */
-export function runsAlong(closure: Closure, routes: Point[][]): boolean {
+export function runsAlong(closure: Pick<Closure, 'path'>, routes: Point[][]): boolean {
     const segments: [Point, Point][] = []
     for (const route of routes) {
         const pts = route.map(project)
@@ -93,7 +101,7 @@ export function runsAlong(closure: Closure, routes: Point[][]): boolean {
 const NEAR_STOP_M = 40
 
 /** Ids of the stops within NEAR_STOP_M of the closure's path. */
-export function stopsNearClosure(closure: Closure, stops: { id: string, point: Point }[], maxM = NEAR_STOP_M): string[] {
+export function stopsNearClosure(closure: Pick<Closure, 'path'>, stops: { id: string, point: Point }[], maxM = NEAR_STOP_M): string[] {
     const pts = closure.path.map(project)
     if (!pts.length) return []
     return stops
