@@ -12,7 +12,7 @@ const skillId = process.env.ALEXA_SKILL_ID;
 export function createSkill(storageService: IStorageService) {
     const handlers = new Handlers(storageService);
     let builder = SkillBuilders.custom()
-        .addRequestInterceptors(handlers.LoggingRequestInterceptor)
+        .addRequestInterceptors(handlers.LoggingRequestInterceptor, handlers.WidgetDeviceInterceptor)
         .addResponseInterceptors(handlers.RememberSpeechResponseInterceptor)
         .addRequestHandlers(
             // Name-free / Alexa+ routing support — must run before everything else

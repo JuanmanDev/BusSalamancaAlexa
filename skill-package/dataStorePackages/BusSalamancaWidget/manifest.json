@@ -9,7 +9,7 @@
           "targetViewport": "WIDGET_M",
           "metadata": {
             "name": "Bus Salamanca",
-            "description": "Muestra tu parada guardada en Bus Salamanca y otra de tus favoritas, con los próximos autobuses: la línea, los minutos que faltan y la hora a la que llegan. Se actualiza solo. Guarda tu parada diciendo \"Alexa, dile a Bus Salamanca que guarde la parada 199\".",
+            "description": "Muestra tu parada guardada en Bus Salamanca y otra de tus favoritas, con los próximos autobuses: la línea, los minutos que faltan y la hora a la que llegan. Se actualiza solo y, al tocarlo, abre la parada con el mapa en directo. Guarda tu parada diciendo \"Alexa, dile a Bus Salamanca que guarde la parada 199\".",
             "keywords": [
               "autobús",
               "bus",
@@ -19,7 +19,7 @@
             ],
             "iconUri": "https://bussalamanca.juanman.tech/widget-icon-450.png",
             "previews": [
-              "https://bussalamanca.juanman.tech/widget-preview-m.png"
+              "https://bussalamanca.juanman.tech/widget-preview-m-2.png"
             ]
           }
         }
@@ -28,7 +28,9 @@
   },
   "manifest": {
     "id": "BusSalamancaWidget",
-    "version": "1.1.0",
+    "version": "1.2.0",
+    "installStateChanges": "INFORM",
+    "updateStateChanges": "INFORM",
     "presentationDefinitions": [
       {
         "url": "presentations/default.tpl"

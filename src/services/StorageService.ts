@@ -23,6 +23,8 @@ export interface IStorageService {
     getFavorites(userId: string): Promise<number[]>;
     saveStop(userId: string, stopNumber: number): Promise<void>;
     addWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void>;
+    /** Records a device seen with the widget. Unlike addWidgetDevice, a device already known is left alone. */
+    trackWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void>;
     removeWidgetDevice(deviceId: string, packageId: string): Promise<void>;
     getWidgetDevices(): Promise<WidgetDevice[]>;
     setWidgetPushHash(deviceId: string, hash: string): Promise<void>;
@@ -109,6 +111,11 @@ export class SQLiteStorage implements IStorageService {
                         SELECT stopNumber FROM ${this.favoritesTableName} WHERE userId = ? ORDER BY addedAt DESC LIMIT ?
                      )`,
                     [userId, userId, MAX_FAVORITES],
+                );
+                // The widget must show the new stop at the next tick, whatever the hour.
+                this.db.run(
+                    `UPDATE ${this.widgetTableName} SET lastPushHash = NULL WHERE userId = ?`,
+                    [userId],
                     (err) => err ? reject(err) : resolve(),
                 );
             });
@@ -129,6 +136,20 @@ export class SQLiteStorage implements IStorageService {
             this.db.run(
                 `INSERT OR REPLACE INTO ${this.widgetTableName} (deviceId, userId, packageId, installedAt, lastPushHash)
                  VALUES (?, ?, ?, ?, NULL)`,
+                [deviceId, userId, packageId, new Date().toISOString()],
+                (err) => err ? reject(err) : resolve()
+            );
+        });
+    }
+
+    public trackWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void> {
+        return new Promise((resolve, reject) => {
+            // The user id changes when the skill is disabled and enabled again.
+            this.db.run(
+                `INSERT INTO ${this.widgetTableName} (deviceId, userId, packageId, installedAt, lastPushHash)
+                 VALUES (?, ?, ?, ?, NULL)
+                 ON CONFLICT(deviceId) DO UPDATE SET userId = excluded.userId, lastPushHash = NULL
+                 WHERE ${this.widgetTableName}.userId <> excluded.userId`,
                 [deviceId, userId, packageId, new Date().toISOString()],
                 (err) => err ? reject(err) : resolve()
             );
@@ -203,10 +224,17 @@ export class MemoryStorage implements IStorageService {
         const list = (this.favorites.get(userId) ?? []).filter(n => n !== stopNumber);
         list.unshift(stopNumber);
         this.favorites.set(userId, list.slice(0, MAX_FAVORITES));
+        for (const device of this.devices.values()) {
+            if (device.userId === userId) device.lastPushHash = undefined;
+        }
     }
 
     async addWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void> {
         this.devices.set(deviceId, { userId, packageId });
+    }
+
+    async trackWidgetDevice(deviceId: string, userId: string, packageId: string): Promise<void> {
+        if (this.devices.get(deviceId)?.userId !== userId) this.devices.set(deviceId, { userId, packageId });
     }
 
     async removeWidgetDevice(deviceId: string, packageId: string): Promise<void> {

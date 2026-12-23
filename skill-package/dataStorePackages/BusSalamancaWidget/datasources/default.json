@@ -1,10 +1,10 @@
 {
   "widgetDefaults": {
-    "status": "no-stop",
+    "status": "setup",
     "stopNumber": "",
     "stopName": "",
     "arrivals": [],
-    "message": "Guarda tu parada diciendo: Alexa, dile a Bus Salamanca que guarde la parada 199.",
+    "message": "Pulsa el botón para ver aquí los próximos autobuses de tu parada.",
     "updatedLabel": "",
     "stops": []
   }

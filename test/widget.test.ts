@@ -49,9 +49,10 @@ describe('widget content', () => {
     test('the widget document switches views with display, never with when or data', () => {
         const raw = readFileSync(new URL('../skill-package/dataStorePackages/BusSalamancaWidget/documents/document.json', import.meta.url), 'utf8');
         const doc = JSON.parse(raw);
-        const [single, multi] = doc.mainTemplate.items[0].item.items;
-        assert.match(single.display, /w\.stops\.length > 1 \? 'none'/);
+        const [single, multi, setup] = doc.mainTemplate.items[0].item.items.filter((i: any) => i.type === 'Container');
+        assert.match(single.display, /w\.stops\.length > 1\) \? 'none'/);
         assert.match(multi.display, /w\.stops\.length > 1 \? 'normal'/);
+        assert.match(setup.display, /w\.stopNumber == ''/);
         // `when` and `data` are evaluated once, when the widget is first drawn with the defaults.
         assert.doesNotMatch(raw, /"when":/);
         assert.doesNotMatch(raw, /"data":/);
@@ -82,5 +83,29 @@ describe('ghost buses from the web API to the widget', () => {
         } finally {
             await world.close();
         }
+    });
+});
+
+const PACKAGE = 'BusSalamancaWidget';
+const packageFile = (name: string) =>
+    JSON.parse(readFileSync(new URL(`../skill-package/dataStorePackages/${PACKAGE}/${name}`, import.meta.url), 'utf8'));
+
+describe('widget package', () => {
+    test('asks Alexa to report installs and updates: without it no device is ever pushed to', () => {
+        const { manifest } = packageFile('manifest.json');
+        assert.equal(manifest.installStateChanges, 'INFORM');
+        assert.equal(manifest.updateStateChanges, 'INFORM');
+    });
+
+    test('its pictures exist, with the preview at the size Amazon asks for', () => {
+        const { metadata } = packageFile('manifest.json').publishingInformation.locales['es-ES'][0];
+        const png = readFileSync(new URL(`../web/public${new URL(metadata.previews[0]).pathname}`, import.meta.url));
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [328, 552]);
+        const image = JSON.stringify(packageFile('documents/document.json')).match(/"source":"(https:[^"]+)"/)![1]!;
+        assert.ok(readFileSync(new URL(`../web/public${new URL(image).pathname}`, import.meta.url)).length > 0);
+    });
+
+    test('before the first push it does not claim that no stop is saved', () => {
+        assert.doesNotMatch(packageFile('datasources/default.json').widgetDefaults.message, /guard/i);
     });
 });

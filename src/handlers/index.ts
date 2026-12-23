@@ -144,7 +144,15 @@ function said(t: Messages, name: string): string {
     return t.place(spokenStopName(name));
 }
 
-const TOUCH_ACTIONS = new Set([TOUCH_OPEN_STOP, TOUCH_OPEN_LINE, TOUCH_OPEN_CITY, TOUCH_SAVE_STOP]);
+/** "C/mno. Miranda, 55" → "C/mno. Miranda 55": in the middle of a sentence the pause would cut the name off. */
+function inOneBreath(name: string): string {
+    return name.replace(/,\s*s\/n\.?\s*$/i, '').replace(/,\s*(?=\d)/g, ' ');
+}
+
+/** The widget's buttons (document.json): open the skill, at a stop when the widget shows one. */
+const WIDGET_OPEN = 'widgetOpen';
+
+const TOUCH_ACTIONS = new Set([TOUCH_OPEN_STOP, TOUCH_OPEN_LINE, TOUCH_OPEN_CITY, TOUCH_SAVE_STOP, WIDGET_OPEN]);
 
 /** A street search answer: stops named after the street, or the stops nearest to it. */
 type NamedPlace = { name: string; kind: string; stops: NearStop[] };
@@ -189,6 +197,31 @@ export class Handlers {
             const vp = env.context?.Viewport;
             const screen = vp ? `${vp.pixelWidth}x${vp.pixelHeight}` : 'none';
             console.log(`[REQ] type=${req.type} locale=${(req as any).locale ?? '-'} device=…${device} screen=${screen}${intent}`);
+        }
+    };
+
+    /**
+     * Tracks a device that has the widget even if its UsagesInstalled never arrived: packages up to
+     * 1.1.0 did not ask Alexa to send it. Any request from the device lists its installed packages,
+     * and a tap on the widget is proof enough.
+     */
+    public WidgetDeviceInterceptor: RequestInterceptor = {
+        process: async (handlerInput: HandlerInput) => {
+            const { request, context } = handlerInput.requestEnvelope;
+            // Install, removal and errors have their own handlers.
+            if (request.type.startsWith('Alexa.DataStore')) return;
+            const action = request.type === 'Alexa.Presentation.APL.UserEvent' ? (request as any).arguments?.[0] : undefined;
+            if (action === MAP_TICK) return;
+            const installed = context?.['Alexa.DataStore.PackageManager']?.installedPackages ?? [];
+            if (action !== WIDGET_OPEN && !installed.some(p => p.packageId === WIDGET_PACKAGE_ID)) return;
+            const deviceId = context?.System?.device?.deviceId;
+            const userId = context?.System?.user?.userId;
+            if (!deviceId || !userId) return;
+            try {
+                await this.storageService.trackWidgetDevice(deviceId, userId, WIDGET_PACKAGE_ID);
+            } catch (error) {
+                console.error('[widget] could not track the device', error);
+            }
         }
     };
 
@@ -675,6 +708,10 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const name = Alexa.getIntentName(handlerInput.requestEnvelope);
             if (name === 'AMAZON.NoIntent') return this.CancelAndStopIntentHandler.handle(handlerInput) as Response;
+            const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
+            if (attrs.pendingAction === 'line' && attrs.stop) {
+                return await this.returnInfoResponse(handlerInput, attrs.stop, { skip: attrs.readLines ?? [], followUp: true });
+            }
             const speechText = textsFor(handlerInput).askStopToCheck;
             this.setPending(handlerInput, 'check');
             return handlerInput.responseBuilder.speak(speechText).reprompt(speechText).getResponse();
@@ -708,10 +745,6 @@ export class Handlers {
             return APLUtils.cardForText(handlerInput, {
                 title: "Bus Salamanca",
                 subtitle: t.byeSubtitle,
-            const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
-            if (attrs.pendingAction === 'line' && attrs.stop) {
-                return await this.returnInfoResponse(handlerInput, attrs.stop, { skip: attrs.readLines ?? [], followUp: true });
-            }
                 mainText: t.bye,
                 hint: t.hintOpen,
                 endSession: true,
@@ -765,6 +798,11 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const lineValue = Alexa.getSlotValue(handlerInput.requestEnvelope, 'lineNumber');
             const lineNumber = parseStopNumber(lineValue);
+            // "por dónde va el 9" to a speaker: no map to show, but how far it is can be said.
+            if (lineNumber !== null && !mapScreen(handlerInput.requestEnvelope)) {
+                const known = await this.linesAtKnownStop(handlerInput, [String(lineNumber)]);
+                if (known) return known;
+            }
             return await this.showMap(handlerInput, lineNumber !== null ? String(lineNumber) : undefined);
         }
     };
@@ -797,11 +835,10 @@ export class Handlers {
                 case TOUCH_SAVE_STOP:
                     if (stop !== null) return await this.saveFromScreen(handlerInput, stop);
                     break;
-            }
-            // "por dónde va el 9" to a speaker: no map to show, but how far it is can be said.
-            if (lineNumber !== null && !mapScreen(handlerInput.requestEnvelope)) {
-                const known = await this.linesAtKnownStop(handlerInput, [String(lineNumber)]);
-                if (known) return known;
+                case WIDGET_OPEN:
+                    // A tap on the widget starts a new session, so it can answer like "abre Bus Salamanca".
+                    if (stop !== null) return await this.returnInfoResponse(handlerInput, String(stop), { mine: true });
+                    return await this.LaunchRequestHandler.handle(handlerInput) as Response;
             }
             return handlerInput.responseBuilder.getResponse();
         }
@@ -934,17 +971,20 @@ export class Handlers {
 
     public WidgetInstalledHandler: RequestHandler = {
         canHandle: (handlerInput: HandlerInput): boolean =>
-            handlerInput.requestEnvelope.request.type === 'Alexa.DataStore.PackageManager.UsagesInstalled',
+            ['Alexa.DataStore.PackageManager.UsagesInstalled', 'Alexa.DataStore.PackageManager.UpdateRequest']
+                .includes(handlerInput.requestEnvelope.request.type),
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
-            const packageId = (handlerInput.requestEnvelope.request as any).payload?.packageId ?? WIDGET_PACKAGE_ID;
+            // An updated widget needs a full push too. Its packageId is on the request, not in a payload.
+            const request = handlerInput.requestEnvelope.request as any;
+            const packageId = request.payload?.packageId ?? request.packageId ?? WIDGET_PACKAGE_ID;
             const deviceId = Alexa.getDeviceId(handlerInput.requestEnvelope);
             const userId = Alexa.getUserId(handlerInput.requestEnvelope);
 
             if (deviceId && userId) {
                 await this.storageService.addWidgetDevice(deviceId, userId, packageId);
-                console.log(`[widget] installed packageId=${packageId} device=${deviceId}`);
+                console.log(`[widget] ${request.type.split('.').pop()} packageId=${packageId} device=${deviceId}`);
             } else {
-                console.warn(`[widget] UsagesInstalled without deviceId/userId, cannot track`);
+                console.warn(`[widget] ${request.type} without deviceId/userId, cannot track`);
             }
             return handlerInput.responseBuilder.getResponse();
         }
@@ -1294,6 +1334,8 @@ export class Handlers {
 
     private async returnInfoResponse(handlerInput: HandlerInput, stopInfo: string, options: InfoOptions = {}): Promise<Response> {
         const t = textsFor(handlerInput);
+        const lines = options.lines?.length ? options.lines : undefined;
+        const { skip } = options;
         try {
             console.debug('returnInfoResponse - stopInfo', stopInfo);
             this.forgetLines(handlerInput);
@@ -1334,8 +1376,6 @@ export class Handlers {
             this.rememberStop(handlerInput, Number(stopInfo));
 
             const name = report.stopName ? said(t, report.stopName) : '';
-        const lines = options.lines?.length ? options.lines : undefined;
-        const { skip } = options;
             const due = report.arrivals.filter(a => (!lines || lines.includes(a.lineId)) && !skip?.includes(a.lineId));
             const { spoken, otherLines } = chooseSpoken(due, skip ? SPOKEN_REST : SPOKEN_ARRIVALS);
             const notDue = (lines ?? []).filter(line => !due.some(a => a.lineId === line)).map(t.lineNotDue);

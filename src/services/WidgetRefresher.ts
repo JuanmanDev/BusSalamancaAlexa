@@ -6,6 +6,7 @@ import { sharedWebApi } from './ArrivalsService.js';
 import { createHash } from 'crypto';
 import { arrivalClock, rowTiming } from '../utils/ArrivalSpeech.js';
 import { expandStopName } from '../utils/stopNames.js';
+import { lineColor } from '../utils/MapAPL.js';
 
 /**
  * Keeps the Echo Show widget current.
@@ -23,7 +24,8 @@ import { expandStopName } from '../utils/stopNames.js';
  *   per stop and applies the arrival model, so the widget shows the minutes the web and the skill
  *   say, and everyone shares one SIRI call. SIRI directly is only the fallback.
  * - Buses do not run all night, and pushing "no arrivals" every 30 seconds until 6am spends
- *   SIRI calls and device wake-ups on nothing. Outside service hours the loop idles.
+ *   SIRI calls and device wake-ups on nothing. Outside service hours the loop only serves
+ *   devices still waiting for their first content (just installed, or a stop just saved).
  */
 
 export const WIDGET_NAMESPACE = 'BusSalamanca';
@@ -51,6 +53,8 @@ export interface WidgetArrival {
     label: string;
     /** Clock time it is due, "14:32" (24 h, Salamanca time); "sin confirmar" or empty for a doubtful or lost bus. */
     clock: string;
+    /** The line's colour on the website and the live map. */
+    color: string;
 }
 
 /** One stop on the widget. */
@@ -151,11 +155,10 @@ export class WidgetRefresher {
     /** One refresh pass. Never runs concurrently with itself: a slow SIRI must not stack ticks. */
     public async tick(): Promise<void> {
         if (this.ticking) return;
-        if (!this.isWithinServiceHours()) return;
-
         this.ticking = true;
         try {
-            const registered = await this.storage.getWidgetDevices();
+            const inService = this.isWithinServiceHours();
+            const registered = (await this.storage.getWidgetDevices()).filter(d => inService || !d.lastPushHash);
             if (registered.length === 0) return;
             const devices = await Promise.all(registered.map(async d => ({ ...d, stops: await this.stopsFor(d) })));
 
@@ -278,7 +281,7 @@ export function widgetStop(stopNumber: number, snapshot: StopSnapshot | null | u
         return { ...base, status: 'unavailable', message: UNAVAILABLE_MESSAGE };
     }
     const arrivals = snapshot.arrivals.slice(0, maxArrivals).map(a => {
-        const row = { line: a.line, minutes: a.minutes };
+        const row = { line: a.line, minutes: a.minutes, color: lineColor(a.line) };
         if (a.status === 'doubtful' || a.status === 'lost') {
             const { when, clock } = rowTiming({ ...a, minutesRemaining: a.minutes }, now);
             // The widget paints anything under WIDGET_SOON_MINUTES as about to arrive, which an
