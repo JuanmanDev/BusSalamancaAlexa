@@ -3,7 +3,9 @@ import { Directive, Response, canfulfill } from 'ask-sdk-model';
 import * as Alexa from 'ask-sdk-core';
 import { messagesFor, plainText, type Messages } from '../i18n/index.js';
 import { arrivalsService } from '../services/ArrivalsService.js';
-import { arrivalsSentence, closuresSentence, doubtSentence, rowTiming } from '../utils/ArrivalSpeech.js';
+import {
+    arrivalsList, briefWarnings, capitalised, chooseSpoken, closuresSentence, doubtSentence, oneLineSentence, rowTiming,
+} from '../utils/ArrivalSpeech.js';
 import { IStorageService } from '../services/StorageService.js';
 import { APLUtils, type StopChoice } from '../utils/APLUtils.js';
 import { parseStopNumber } from '../utils/StopNumberParser.js';
@@ -23,6 +25,10 @@ import { WIDGET_PACKAGE_ID } from '../services/WidgetRefresher.js';
 
 /** At most this many buses are read out: a short answer Alexa can say in one breath. */
 const SPOKEN_ARRIVALS = 4;
+/** And this many when the person says yes to the rest. */
+const SPOKEN_REST = 8;
+/** After we offer lines, "la 9" is a line and "la 199" a stop: city lines have at most two digits. */
+const MAX_LINE_NUMBER = 99;
 
 const CARD_IMAGE_SMALL = "https://m.media-amazon.com/images/I/41E21ldSofL.png";
 const CARD_IMAGE_LARGE = "https://bussalamanca.s3.eu-west-1.amazonaws.com/publicimages/BusSalamancaBackground.png";
@@ -76,7 +82,8 @@ const CONSENT_PERMISSIONS = process.env.ALEXA_ADDRESS_PERMISSION === '1'
 const NEARBY_MAX_METERS = 700;
 const NEARBY_LIMIT = 3;
 
-type PendingAction = 'check' | 'save';
+/** line: some lines were left unsaid and the person was asked whether to hear any. */
+type PendingAction = 'check' | 'save' | 'line';
 
 /** How long "mi parada es esta" still refers to the stop last answered on that device. */
 const LAST_STOP_TTL_MS = 15 * 60 * 1000;
@@ -87,8 +94,23 @@ const THIS_STOP = /^((la )?(de )?(esta|ésta|esa|ésa|esta misma|esa misma|ahora
 interface SessionAttrs {
     lastSpeech?: string;
     pendingAction?: PendingAction;
-    /** The line asked about while we still need the stop ("¿en qué parada?"). */
-    line?: string;
+    /** The lines asked about while we still need the stop ("¿en qué parada?"). */
+    lines?: string[];
+    /** The stop answered in this session: "¿y la línea 9?" is about it. */
+    stop?: string;
+    /** With pendingAction 'line': the lines already read out, which "sí" skips. */
+    readLines?: string[];
+}
+
+interface InfoOptions {
+    /** Only these lines. */
+    lines?: string[];
+    /** Every line but these: "sí" after "¿te digo alguna?". */
+    skip?: string[];
+    /** The person's own stop: said by its name, with no number. */
+    mine?: boolean;
+    /** The stop was named a moment ago in this session: straight to the buses. */
+    followUp?: boolean;
 }
 
 function newGeneration(): string {
@@ -251,7 +273,7 @@ export class Handlers {
                 const stopInfo = await this.storageService.getStop(userId);
 
                 if (stopInfo) {
-                    return await this.returnInfoResponse(handlerInput, String(stopInfo));
+                    return await this.returnInfoResponse(handlerInput, String(stopInfo), { mine: true });
                 }
 
                 // No stop saved yet: ask for it and keep the session open so the user can
@@ -298,13 +320,13 @@ export class Handlers {
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const n = this.getStopNumberFromSlot(handlerInput);
 
-            const { line } = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
+            const { lines } = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
 
             if (n === null) {
                 const example = randomStop();
                 const t = textsFor(handlerInput);
                 const speechText = t.badNumberAsk(example);
-                this.setPending(handlerInput, 'check', line);
+                this.setPending(handlerInput, 'check', lines);
                 return APLUtils.cardForText(handlerInput, {
                     title: "Bus Salamanca",
                     mainText: speechText,
@@ -313,7 +335,7 @@ export class Handlers {
                 });
             }
 
-            return await this.returnInfoResponse(handlerInput, String(n), line);
+            return await this.returnInfoResponse(handlerInput, String(n), { lines });
         }
     };
 
@@ -579,25 +601,31 @@ export class Handlers {
             if (attrs.pendingAction === 'save') {
                 return await this.saveStopResponse(handlerInput, n);
             }
-            return await this.returnInfoResponse(handlerInput, String(n), attrs.line);
+            if (attrs.pendingAction === 'line' && attrs.stop && n <= MAX_LINE_NUMBER) {
+                return await this.returnInfoResponse(handlerInput, attrs.stop, { lines: [String(n)], followUp: true });
+            }
+            return await this.returnInfoResponse(handlerInput, String(n), { lines: attrs.lines });
         }
     };
 
-    /** "cuándo llega el 4": one line, at the stop said or else the saved one. */
+    /** "cuándo llega el 4", "las líneas 4 y 9": at the stop said, the one just answered, or the saved one. */
     public CheckLineIntentHandler: RequestHandler = {
         canHandle: (handlerInput: HandlerInput): boolean =>
             Alexa.getRequestType(handlerInput.requestEnvelope) === 'IntentRequest'
             && Alexa.getIntentName(handlerInput.requestEnvelope) === 'CheckLineIntent',
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
-            const number = parseStopNumber(Alexa.getSlotValue(handlerInput.requestEnvelope, 'lineNumber'));
-            const line = number === null ? undefined : String(number);
-            const stop = this.getStopNumberFromSlot(handlerInput)
-                ?? await this.storageService.getStop(Alexa.getUserId(handlerInput.requestEnvelope));
-            if (stop) return await this.returnInfoResponse(handlerInput, String(stop), line);
-            if (!line) return await this.LaunchRequestHandler.handle(handlerInput);
+            const lines = [...new Set(['lineNumber', 'otherLineNumber']
+                .map(slot => parseStopNumber(this.getSlotText(handlerInput, slot)))
+                .filter(n => n !== null).map(String))];
+            const said = this.getStopNumberFromSlot(handlerInput);
+            if (said !== null) return await this.returnInfoResponse(handlerInput, String(said), { lines });
+            const known = await this.linesAtKnownStop(handlerInput, lines);
+            if (known) return known;
+            if (!lines.length) return await this.LaunchRequestHandler.handle(handlerInput);
 
-            const speechText = textsFor(handlerInput).askStopForLine(line, randomStop());
-            this.setPending(handlerInput, 'check', line);
+            const t = textsFor(handlerInput);
+            const speechText = t.askStopForLine(t.join(lines), randomStop());
+            this.setPending(handlerInput, 'check', lines);
             return handlerInput.responseBuilder.speak(speechText).reprompt(speechText).getResponse();
         }
     };
@@ -637,7 +665,7 @@ export class Handlers {
         }
     };
 
-    /** "sí" while we asked something → re-run the launch flow; "no" → goodbye. */
+    /** "sí" to "¿te digo alguna?" → the lines left; to anything else → which stop; "no" → goodbye. */
     public YesNoIntentHandler: RequestHandler = {
         canHandle: (handlerInput: HandlerInput): boolean => {
             if (Alexa.getRequestType(handlerInput.requestEnvelope) !== 'IntentRequest') return false;
@@ -680,6 +708,10 @@ export class Handlers {
             return APLUtils.cardForText(handlerInput, {
                 title: "Bus Salamanca",
                 subtitle: t.byeSubtitle,
+            const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
+            if (attrs.pendingAction === 'line' && attrs.stop) {
+                return await this.returnInfoResponse(handlerInput, attrs.stop, { skip: attrs.readLines ?? [], followUp: true });
+            }
                 mainText: t.bye,
                 hint: t.hintOpen,
                 endSession: true,
@@ -766,13 +798,18 @@ export class Handlers {
                     if (stop !== null) return await this.saveFromScreen(handlerInput, stop);
                     break;
             }
+            // "por dónde va el 9" to a speaker: no map to show, but how far it is can be said.
+            if (lineNumber !== null && !mapScreen(handlerInput.requestEnvelope)) {
+                const known = await this.linesAtKnownStop(handlerInput, [String(lineNumber)]);
+                if (known) return known;
+            }
             return handlerInput.responseBuilder.getResponse();
         }
     };
 
     /** The live map of a line, or of every bus; `backStop` adds a button back to that stop. */
     private async showMap(handlerInput: HandlerInput, line?: string, backStop?: number): Promise<Response> {
-        this.forgetLine(handlerInput);
+        this.forgetLines(handlerInput);
         const screen = mapScreen(handlerInput.requestEnvelope);
         const t = textsFor(handlerInput);
         if (!screen) {
@@ -936,8 +973,7 @@ export class Handlers {
         canHandle: (handlerInput: HandlerInput): boolean => {
             const type = handlerInput.requestEnvelope.request.type;
             return type === 'Alexa.DataStore.Error'
-                || type === 'Alexa.DataStore.PackageManager.InstallationError'
-                || type === 'Alexa.DataStore.PackageManager.UpdateRequest';
+                || type === 'Alexa.DataStore.PackageManager.InstallationError';
         },
         handle: async (handlerInput: HandlerInput): Promise<Response> => {
             const req = handlerInput.requestEnvelope.request as any;
@@ -1145,17 +1181,27 @@ export class Handlers {
         return null;
     }
 
-    private forgetLine(handlerInput: HandlerInput) {
+    /** These lines at the stop answered in this session, or else the saved one; null with neither. */
+    private async linesAtKnownStop(handlerInput: HandlerInput, lines: string[]): Promise<Response | null> {
+        const { stop } = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
+        if (stop) return await this.returnInfoResponse(handlerInput, stop, { lines, followUp: true });
+        const saved = await this.storageService.getStop(Alexa.getUserId(handlerInput.requestEnvelope));
+        return saved ? await this.returnInfoResponse(handlerInput, String(saved), { lines, mine: true }) : null;
+    }
+
+    /** Drops what was pending about lines, so it cannot reach the answer about another stop. */
+    private forgetLines(handlerInput: HandlerInput) {
         const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
-        if (attrs.line === undefined) return;
-        delete attrs.line;
+        delete attrs.lines;
+        delete attrs.readLines;
+        if (attrs.pendingAction === 'line') delete attrs.pendingAction;
         handlerInput.attributesManager.setSessionAttributes(attrs);
     }
 
-    private setPending(handlerInput: HandlerInput, action: PendingAction, line?: string) {
+    private setPending(handlerInput: HandlerInput, action: PendingAction, lines?: string[]) {
         const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
         attrs.pendingAction = action;
-        attrs.line = line;
+        attrs.lines = lines;
         handlerInput.attributesManager.setSessionAttributes(attrs);
     }
 
@@ -1246,16 +1292,16 @@ export class Handlers {
         });
     }
 
-    private async returnInfoResponse(handlerInput: HandlerInput, stopInfo: string, line?: string): Promise<Response> {
+    private async returnInfoResponse(handlerInput: HandlerInput, stopInfo: string, options: InfoOptions = {}): Promise<Response> {
         const t = textsFor(handlerInput);
         try {
             console.debug('returnInfoResponse - stopInfo', stopInfo);
-            this.forgetLine(handlerInput);
+            this.forgetLines(handlerInput);
             // Asking about another stop ends "esta" for the previous one, even if this one fails.
             this.lastStops.delete(this.deviceKey(handlerInput));
             // On an Echo Show the map is fetched alongside the arrivals, not after them.
-            // Asked about one line, the answer is short: no map beside it.
-            const screen = line ? null : mapScreen(handlerInput.requestEnvelope);
+            // Asked about some lines, the answer is short: no map beside it.
+            const screen = lines || skip ? null : mapScreen(handlerInput.requestEnvelope);
             const scenePromise = screen
                 ? within(arrivalsService.web.getMapScene({
                     stop: stopInfo, width: stopMapSize(screen).mapWidth, height: stopMapSize(screen).height,
@@ -1288,24 +1334,43 @@ export class Handlers {
             this.rememberStop(handlerInput, Number(stopInfo));
 
             const name = report.stopName ? said(t, report.stopName) : '';
-            const intro = t.intro(stopInfo, name);
-            const due = line ? report.arrivals.filter(a => a.lineId === line) : report.arrivals;
-            const spoken = due.slice(0, SPOKEN_ARRIVALS);
-            const linesText = due.length
-                ? [arrivalsSentence(spoken, SPOKEN_ARRIVALS, t), doubtSentence(spoken, t), closuresSentence(spoken, t)].filter(Boolean).join(' ')
-                : line ? t.lineNotDue(line) : t.noArrivals;
+        const lines = options.lines?.length ? options.lines : undefined;
+        const { skip } = options;
+            const due = report.arrivals.filter(a => (!lines || lines.includes(a.lineId)) && !skip?.includes(a.lineId));
+            const { spoken, otherLines } = chooseSpoken(due, skip ? SPOKEN_REST : SPOKEN_ARRIVALS);
+            const notDue = (lines ?? []).filter(line => !due.some(a => a.lineId === line)).map(t.lineNotDue);
+            let linesText: string;
+            if (lines?.length === 1 && due.length) {
+                // One line is a question about that bus: how far it is, and the reason of any doubt.
+                const buses = due.slice(0, 2);
+                linesText = [oneLineSentence(buses, t), doubtSentence(buses, t), closuresSentence(buses, t)].filter(Boolean).join(' ');
+            } else if (due.length) {
+                linesText = [`${capitalised(arrivalsList(spoken, t))}.`, briefWarnings(spoken, t), ...notDue].filter(Boolean).join(' ');
+            } else {
+                linesText = notDue.length ? notDue.join(' ') : t.noArrivals;
+            }
+            if (otherLines.length) linesText += ` ${t.moreLines(otherLines)}`;
+
+            const place = report.stopName ? said(t, inOneBreath(report.stopName)) : '';
+            const heading = options.followUp ? '' : options.mine && place ? t.atMyStop(place) : t.intro(stopInfo, place);
+            // After "En Plaza Mayor," the sentence goes on in lower case.
+            const speech = heading + (heading.endsWith(', ') ? linesText.charAt(0).toLowerCase() + linesText.slice(1) : linesText);
+
+            const attrs = handlerInput.attributesManager.getSessionAttributes<SessionAttrs>();
+            attrs.stop = stopInfo;
+            handlerInput.attributesManager.setSessionAttributes(attrs);
 
             // Echo Show: the stop and its arrivals beside a live map of the buses coming.
             const scene = screen ? await scenePromise : null;
             if (screen && scene) {
-                return this.stopMapResponse(handlerInput, screen, scene, Number(stopInfo), report.stopName, report.arrivals, intro + linesText);
+                return this.stopMapResponse(handlerInput, screen, scene, Number(stopInfo), report.stopName, report.arrivals, speech);
             }
 
             if (due.length === 0) {
                 return APLUtils.cardForText(handlerInput, {
                     title: t.stopCardTitle(stopInfo),
                     subtitle: t.noArrivalsSubtitle,
-                    mainText: line ? intro + linesText : t.noArrivalsAt(stopInfo, name),
+                    mainText: lines || skip ? speech : t.noArrivalsAt(stopInfo, name),
                     hint: t.hintCheck(199),
                     endSession: true,
                 });
@@ -1321,10 +1386,18 @@ export class Handlers {
                 );
             }
 
-            return handlerInput.responseBuilder
-                .speak(intro + linesText)
-                .withStandardCard(t.stopCardTitle(stopInfo), plainText(linesText), CARD_IMAGE_SMALL, CARD_IMAGE_LARGE)
-                .withShouldEndSession(true)
+            const builder = handlerInput.responseBuilder
+                .withStandardCard(t.stopCardTitle(stopInfo), plainText(linesText), CARD_IMAGE_SMALL, CARD_IMAGE_LARGE);
+            // The microphone opens only when something was left unsaid.
+            if (!otherLines.length) return builder.speak(speech).withShouldEndSession(true).getResponse();
+
+            attrs.pendingAction = 'line';
+            attrs.readLines = [...(skip ?? []), ...spoken.map(a => a.lineId)];
+            handlerInput.attributesManager.setSessionAttributes(attrs);
+            return builder
+                .speak(`${speech} ${t.offerLines(otherLines.length)}`)
+                .reprompt(t.offerLinesReprompt(otherLines[0]))
+                .withShouldEndSession(false)
                 .getResponse();
 
         } catch (error) {

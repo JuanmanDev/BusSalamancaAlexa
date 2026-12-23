@@ -175,6 +175,7 @@ export function createMcpServer(api: WebApiClient): McpServer {
                     isEstimate: z.boolean().describe('El autobús ha dejado de salir en la lista oficial; los minutos son una estimación nuestra'),
                     status: z.enum(['ok', 'doubtful', 'lost']).describe('doubtful: la hora oficial no cuadra con la posición del autobús; lost: la lista oficial lo ha quitado sin verlo llegar y puede no pasar. En ambos los minutos son un cálculo propio'),
                     distanceMeters: z.number().nullable().describe('Metros aproximados a los que está el autobús; solo si status es doubtful o lost'),
+                    metersAway: z.number().nullable().describe('Metros aproximados por su recorrido a los que está el autobús, sea cual sea su status; null si no se sabe'),
                 })),
             },
         },

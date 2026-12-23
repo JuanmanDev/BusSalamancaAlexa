@@ -12,6 +12,8 @@ import fs from 'node:fs';
 export const STOPS = [
     { id: 199, name: 'Plaza Mayor', lines: ['1', '2', '4', '13'], latitude: 40.9650, longitude: -5.6640 },
     { id: 41, name: 'Gran Vía', lines: ['9', '11'], latitude: 40.9668, longitude: -5.6632 },
+    { id: 55, name: 'C/mno. Miranda, 55', lines: ['9', '14'], latitude: 40.9300, longitude: -5.6900 },
+    { id: 60, name: 'Pza. España, s/n', lines: ['1', '4', '7', '9', '11', '14'], latitude: 40.9310, longitude: -5.6900 },
     { id: 45, name: 'Avenida de Portugal', lines: ['2'], latitude: 40.9850, longitude: -5.6400 },
     { id: 46, name: 'Avenida de Portugal Final', lines: ['2'], latitude: 40.9860, longitude: -5.6390 },
 ];
@@ -31,12 +33,13 @@ export function arrivals199() {
     ];
 }
 
+const bus = (lineId: string, minutesRemaining: number, extra: object) => ({
+    lineId, lineName: lineId, destination: '', minutesRemaining, minutesLow: null, minutesHigh: null,
+    approximate: true, expectedArrivalTime: '', isEstimate: false, ...extra,
+});
+
 /** Stop 300: ghost buses, one the official time is wrong about and one it dropped, plus a status nobody knows. */
 export function arrivals300() {
-    const bus = (lineId: string, minutesRemaining: number, extra: object) => ({
-        lineId, lineName: lineId, destination: '', minutesRemaining, minutesLow: null, minutesHigh: null,
-        approximate: true, expectedArrivalTime: '', isEstimate: false, ...extra,
-    });
     return [
         bus('14', 0, { status: 'doubtful', distanceMeters: 900 }),
         bus('3', 4, { status: 'lost', distanceMeters: null, minutesLow: 3, minutesHigh: 6, isEstimate: true }),
@@ -44,8 +47,25 @@ export function arrivals300() {
     ];
 }
 
-export const SPOKEN_199 = 'Línea 2 está llegando. Línea 4 llega en 3 minutos. Línea 1 llega en 5 a 9 minutos. Línea 13 llega en unos 12 minutos. '
-    + 'Hay un corte de tráfico en Calle Toro: puede haber desvíos.';
+/** Stop 55, the one of the example the short answer was asked for with. */
+export function arrivals55() {
+    return [bus('9', 2, { approximate: false, metersAway: 400 }), bus('14', 10, { approximate: false }), bus('9', 23, { approximate: false, metersAway: 6100 })];
+}
+
+/** Stop 60: more buses and lines than fit in one breath. */
+export function arrivals60() {
+    return [
+        bus('9', 2, { approximate: false }), bus('9', 6, { approximate: false }), bus('14', 7, { approximate: false }),
+        bus('1', 8, { status: 'lost', distanceMeters: 2300, metersAway: 2300 }), bus('4', 9, { approximate: false }),
+        bus('7', 12, { approximate: false, metersAway: 200 }), bus('11', 15, { approximate: false }), bus('7', 30, { approximate: false }),
+    ];
+}
+
+const LIST_199 = 'Línea 2 está llegando, línea 4 llega en 3 minutos, línea 1 en 5 a 9 minutos y línea 13 en unos 12 minutos.';
+/** What the skill says: warnings in a few words. */
+export const SPOKEN_199 = `${LIST_199} Puede haber desvíos en la línea 13.`;
+/** What the Action API gives as text: warnings in full. */
+export const TEXT_199 = `${LIST_199} Hay un corte de tráfico en Calle Toro: puede haber desvíos.`;
 
 function soapAnswer(): string {
     const inSix = new Date(Date.now() + 6 * 60_000).toISOString();
@@ -120,7 +140,8 @@ export async function startFakes(): Promise<FakeWorld> {
         const m = url.match(/^\/api\/bus\/stop\/(\d+)\/arrivals$/);
         if (m) {
             if (web.mode === 'siri-down') return json(503, { statusMessage: 'Bus service unavailable' });
-            return json(200, m[1] === '199' ? arrivals199() : m[1] === '300' ? arrivals300() : []);
+            const due: Record<string, () => unknown[]> = { 199: arrivals199, 300: arrivals300, 55: arrivals55, 60: arrivals60 };
+            return json(200, due[m[1]]?.() ?? []);
         }
         json(404, { error: 'not found' });
     });

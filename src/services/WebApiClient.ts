@@ -67,6 +67,8 @@ export interface StopArrival {
     status: ArrivalStatus;
     /** About how far the bus is; only for doubtful and lost. */
     distanceMeters: number | null;
+    /** About how far any bus is, along its route; null when the feed does not say, or said it too long ago. */
+    metersAway: number | null;
 }
 
 /** A bus placed on an Echo Show map picture, in dp from its top-left corner. */
@@ -135,6 +137,7 @@ interface WebArrival {
     isEstimate?: boolean;
     status?: string;
     distanceMeters?: number | null;
+    metersAway?: number | null;
 }
 
 /** SIRI line and direction names arrive HTML-escaped ("Chinchibarra &gt; Buenos Aires"). */
@@ -246,6 +249,7 @@ export class WebApiClient {
                 isEstimate: Boolean(a.isEstimate),
                 status: a.status === 'doubtful' || a.status === 'lost' ? a.status : 'ok',
                 distanceMeters: typeof a.distanceMeters === 'number' ? a.distanceMeters : null,
+                metersAway: typeof a.metersAway === 'number' ? a.metersAway : null,
             }));
     }
 

@@ -58,7 +58,7 @@ describe('answers in the language of the device', () => {
         ['fr-FR', /^Arrêt 199, /, /J’ai enregistré l’arrêt 199/],
         ['de-DE', /^Haltestelle 199, /, /Ich habe Haltestelle 199/],
         ['it-IT', /^Fermata 199, /, /Ho salvato la fermata 199/],
-        ['pt-BR', /^Parada 199, .*A linha/, /Salvei a parada 199/],
+        ['pt-BR', /^Parada 199, .*A linha 2 está chegando, a linha 4 chega em 3 minutos, a linha 1 em 5 a 9 minutos e/, /Salvei a parada 199/],
     ];
     for (const [locale, stop, saved] of cases) {
         test(locale, async () => {
@@ -108,7 +108,7 @@ describe('one line', () => {
         const out = await say('line-d', 'CheckAnyStopIntent', { stopNumber: '199' }, asked.sessionAttributes);
         assert.match(speechOf(out), /Línea 4 /);
         assert.doesNotMatch(speechOf(out), /Línea 13 /);
-        assert.equal(out.sessionAttributes?.line, undefined);
+        assert.equal(out.sessionAttributes?.lines, undefined);
     });
 
     test('name-free: a line with no stop can be answered', async () => {

@@ -95,6 +95,7 @@ export class ArrivalsService {
                 isEstimate: false,
                 status: 'ok',
                 distanceMeters: null,
+                metersAway: null,
             })),
         };
     }

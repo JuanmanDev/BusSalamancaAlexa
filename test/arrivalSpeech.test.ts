@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrivalsSentence, closuresSentence, doubtSentence, rowTiming, whenPhrase, whenShort } from '../src/utils/ArrivalSpeech.ts';
+import { en } from '../src/i18n/en.ts';
+import { arrivalsList, arrivalsSentence, chooseSpoken, closuresSentence, distanceSentence, doubtSentence, rowTiming, whenPhrase, whenShort } from '../src/utils/ArrivalSpeech.ts';
 
 test('exact minutes', () => {
     assert.equal(whenPhrase({ minutesRemaining: 7 }), 'llega en 7 minutos');
@@ -32,7 +33,35 @@ test('no symbols a voice would stumble on', () => {
 
 test('sentence caps the number of buses read out', () => {
     const many = Array.from({ length: 6 }, (_, i) => ({ lineId: String(i + 1), minutesRemaining: i * 3 }));
-    assert.equal(arrivalsSentence(many, 2), 'Línea 1 está llegando. Línea 2 llega en 3 minutos.');
+    assert.equal(arrivalsSentence(many, 2), 'Línea 1 está llegando y línea 2 llega en 3 minutos.');
+});
+
+test('the verb is said once, and never borrowed between a sure bus and an unsure one', () => {
+    const list = [
+        { lineId: '9', minutesRemaining: 2 }, { lineId: '14', minutesRemaining: 4, status: 'doubtful' as const },
+        { lineId: '3', minutesRemaining: 6, status: 'lost' as const }, { lineId: '1', minutesRemaining: 8 }, { lineId: '4', minutesRemaining: 9 },
+    ];
+    assert.equal(arrivalsList(list), 'línea 9 llega en 2 minutos, línea 14 podría llegar en unos 4 minutos, línea 3 en unos 6 minutos, '
+        + 'línea 1 llega en 8 minutos y línea 4 en 9 minutos');
+    assert.equal(arrivalsList(list.slice(3), en), 'line 1 arrives in 8 minutes and line 4 in 9 minutes');
+});
+
+test('up to four buses are all read; with more, the next of each line', () => {
+    const buses = (...lines: string[]) => lines.map(lineId => ({ lineId }));
+    assert.deepEqual(chooseSpoken(buses('9', '14', '9')), { spoken: buses('9', '14', '9'), otherLines: [] });
+    assert.deepEqual(chooseSpoken(buses('9', '9', '14', '9', '14')), { spoken: buses('9', '14'), otherLines: [] });
+    assert.deepEqual(chooseSpoken(buses('9', '9', '1', '2', '3', '4', '4')), { spoken: buses('9', '1', '2', '3'), otherLines: ['4'] });
+});
+
+test('how far the bus is: only what is known and agrees with the minutes', () => {
+    assert.equal(distanceSentence({ minutesRemaining: 2, metersAway: 400 }), 'Ya está cerca, a 400 metros.');
+    assert.equal(distanceSentence({ minutesRemaining: 4, metersAway: 900 }), 'Está a 900 metros.');
+    assert.equal(distanceSentence({ minutesRemaining: 12, metersAway: 3200 }), 'Todavía está lejos, a 3,2 kilómetros.');
+    assert.equal(distanceSentence({ minutesRemaining: 18, metersAway: 200 }), '', 'waiting at the terminus is not near');
+    assert.equal(distanceSentence({ minutesRemaining: 0, metersAway: 100 }), '', '"está llegando" already says it');
+    assert.equal(distanceSentence({ minutesRemaining: 3, metersAway: 400, status: 'doubtful' }), 'Está a 400 metros.');
+    assert.equal(distanceSentence({ minutesRemaining: 2, metersAway: null }), '');
+    assert.equal(distanceSentence({ minutesRemaining: 2 }), '');
 });
 
 test('street closures along the route: named once, at most two', () => {

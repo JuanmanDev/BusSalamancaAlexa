@@ -54,6 +54,7 @@
           "name": "CheckLineIntent",
           "slots": [
             { "name": "lineNumber", "type": "AMAZON.NUMBER" },
+            { "name": "otherLineNumber", "type": "AMAZON.NUMBER" },
             { "name": "stopNumber", "type": "AMAZON.NUMBER" }
           ],
           "samples": [
@@ -65,7 +66,16 @@
             "linea {lineNumber}",
             "autobus {lineNumber}",
             "quando arriva la linea {lineNumber} alla fermata {stopNumber}",
-            "quando passa il {lineNumber} alla fermata {stopNumber}"
+            "quando passa il {lineNumber} alla fermata {stopNumber}",
+            "è vicina la linea {lineNumber}",
+            "è vicino il {lineNumber}",
+            "è lontano il {lineNumber}",
+            "solo la linea {lineNumber}",
+            "dimmi la linea {lineNumber}",
+            "le linee {lineNumber} e {otherLineNumber}",
+            "la linea {lineNumber} e la {otherLineNumber}",
+            "quando arrivano le linee {lineNumber} e {otherLineNumber}",
+            "quando arrivano le linee {lineNumber} e {otherLineNumber} alla fermata {stopNumber}"
           ]
         },
         {

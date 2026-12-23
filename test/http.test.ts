@@ -7,7 +7,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { SPOKEN_199, canFulfill, envelope, intent, speechOf, startFakes, useFakes, type FakeWorld } from './fakes.ts';
+import { SPOKEN_199, TEXT_199, canFulfill, envelope, intent, speechOf, startFakes, useFakes, type FakeWorld } from './fakes.ts';
 
 let world: FakeWorld;
 let server: Server;
@@ -66,7 +66,7 @@ describe('Alexa+ Action API', () => {
         const res = await fetch(base + '/api/action/stop/199');
         assert.equal(res.status, 200);
         const body = await res.json();
-        assert.equal(body.linesText, SPOKEN_199);
+        assert.equal(body.linesText, TEXT_199);
         assert.deepEqual(body.arrivalData.map((a: any) => a.closures), [[], [], [], ['C/ Toro']]);
         assert.deepEqual(body.arrivalData.map((a: any) => a.when), ['llegando', '3 min', '5 a 9 min', 'unos 12 min']);
         assert.equal(body.source, 'web');

@@ -20,16 +20,29 @@ export const es = {
     // --- arrivals -------------------------------------------------------
     unconfirmed: 'sin confirmar',
     arriving: 'está llegando',
-    mightArriveSoon: 'podría llegar en unos minutos',
-    lessThan: (max: number, unsure: boolean) => `${unsure ? 'podría llegar' : 'llega'} en menos de ${max} minutos`,
-    between: (low: number, high: number, unsure: boolean) => `${unsure ? 'podría llegar' : 'llega'} en ${low} a ${high} minutos`,
-    inMinutes: (n: number, approximate: boolean, unsure: boolean) =>
-        `${unsure ? 'podría llegar' : 'llega'} en ${approximate ? (n === 1 ? 'más o menos ' : 'unos ') : ''}${n} ${n === 1 ? 'minuto' : 'minutos'}`,
+    /** Said once in a list: "línea 9 llega en 2 minutos, línea 14 en 10". */
+    arrives: 'llega',
+    mightArrive: 'podría llegar',
+    inAWhile: 'en unos minutos',
+    lessThan: (max: number) => `en menos de ${max} minutos`,
+    between: (low: number, high: number) => `en ${low} a ${high} minutos`,
+    inMinutes: (n: number, approximate: boolean) =>
+        `en ${approximate ? (n === 1 ? 'más o menos ' : 'unos ') : ''}${n} ${n === 1 ? 'minuto' : 'minutos'}`,
     shortArriving: 'llegando',
     shortLessThan: (max: number) => `menos de ${max} min`,
     shortBetween: (low: number, high: number) => `${low} a ${high} min`,
     shortMinutes: (n: number, approximate: boolean) => `${approximate ? 'unos ' : ''}${n} min`,
-    lineSentence: (line: string, phrase: string) => `Línea ${line} ${phrase}.`,
+    lineLabel: (line: string) => `línea ${line}`,
+    atMyStop: (name: string) => `En ${name}, `,
+    nextBus: (phrase: string) => `El siguiente ${phrase}.`,
+    near: (distance: string) => `Ya está cerca, ${distance}.`,
+    away: (distance: string) => `Está ${distance}.`,
+    far: (distance: string) => `Todavía está lejos, ${distance}.`,
+    mayNotCome: (lines: string[]) => lines.length === 1 ? `La línea ${lines[0]} puede no pasar.` : `Las líneas ${list(lines, 'y')} pueden no pasar.`,
+    diversions: (lines: string[]) => `Puede haber desvíos en ${lines.length === 1 ? 'la línea' : 'las líneas'} ${list(lines, 'y')}.`,
+    moreLines: (lines: string[]) => lines.length === 1 ? `También viene la línea ${lines[0]}.` : `También vienen las líneas ${list(lines, 'y')}.`,
+    offerLines: (count: number): string => count === 1 ? '¿Te la digo?' : '¿Te digo alguna?',
+    offerLinesReprompt: (line: string) => `Di el número de una línea, por ejemplo ${line}, o di sí para oír el resto.`,
     closures(streets: string[]): string {
         if (streets.length === 1) return `Hay un corte de tráfico en ${streets[0]}: puede haber desvíos.`;
         const more = streets.length > 2 ? ` y ${streets.length - 2} más` : '';
@@ -99,7 +112,7 @@ export const es = {
     badNumberRepeat: 'No he entendido el número de parada. ¿Puedes repetirlo?',
     help: (offer: string, mapPart: string, url: string) =>
         'Puedo consultar los próximos autobuses de Salamanca y ayudarte a elegir la parada. ' + offer + ' '
-        + 'También puedes preguntar por una línea: "cuándo llega el 4". '
+        + 'También puedes preguntar por una línea: "cuándo llega el 4", y te digo si está cerca. '
         + 'Para recordarla, di "guarda la parada 199", o, después de consultarla, "Alexa, dile a Bus Salamanca que guarde esta parada". '
         + mapPart + `Los números están en el poste y en ${url}. ¿Qué quieres hacer?`,
     helpMap: 'En esta pantalla también puedo enseñarte el mapa con los autobuses en directo: di "muéstrame el mapa" o "mapa de la línea 4". ',

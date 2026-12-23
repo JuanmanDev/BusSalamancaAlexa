@@ -114,7 +114,7 @@ describe('classic flow: "abre Bus Salamanca"', () => {
 
         const launch = await invoke(envelope({ type: 'LaunchRequest' }, { userId }));
         assertWellFormed(launch);
-        assert.equal(speechOf(launch), `Parada 199, Plaza Mayor. ${SPOKEN_199}`);
+        assert.equal(speechOf(launch), `En Plaza Mayor, ${SPOKEN_199[0].toLowerCase()}${SPOKEN_199.slice(1)}`);
 
         const mine = await invoke(envelope(intent('CheckMyStopIntent'), { userId }));
         assert.match(speechOf(mine), /Tu parada guardada es la número 199\. Está en Plaza Mayor\./);
@@ -369,8 +369,8 @@ describe('ghost buses', () => {
     test('never said to be arriving, warned about, and no clock time on screen', async () => {
         const out = await invoke(envelope(intent('CheckAnyStopIntent', { stopNumber: '300' }), { apl: true }));
         const speech = speechOf(out);
-        assert.match(speech, /Línea 14 podría llegar en unos minutos\./);
-        assert.match(speech, /Ojo con la línea 14: .* La línea 3 ha desaparecido/);
+        assert.match(speech, /Línea 14 podría llegar en unos minutos, línea 3 en 3 a 6 minutos y línea 7 llega en/);
+        assert.match(speech, /La línea 3 puede no pasar\./);
         assert.doesNotMatch(speech, /llegando/);
         const apl = JSON.stringify(out.response.directives[0].document);
         assert.ok(apl.includes('sin confirmar') && !apl.includes('llegando'));
@@ -431,5 +431,71 @@ describe('"mi parada es esta"', () => {
         const list = await say(userId, 'SearchStreetIntent', { street: 'avenida de portugal' });
         assert.match(speechOf(list), /varias paradas/);
         assert.match(speechOf(await say(userId, 'SaveThisStopIntent')), /Qué número de parada/);
+    });
+});
+
+describe('short answers, and choosing a line', () => {
+    const at = async (userId: string, name: string, slots: Record<string, string> = {}, previous?: any, opts: object = {}) => {
+        const out = await invoke(envelope(name === 'launch' ? { type: 'LaunchRequest' } : intent(name, slots),
+            { userId, ...opts, ...(previous ? { newSession: false, attributes: previous.sessionAttributes } : {}) }));
+        return { ...out, said: speechOf(out), open: out.response.shouldEndSession === false };
+    };
+    const ALL_60 = 'Parada 60, Plaza España. Línea 9 llega en 2 minutos, línea 14 en 7 minutos, línea 1 podría llegar en unos 8 minutos '
+        + 'y línea 4 llega en 9 minutos. La línea 1 puede no pasar. También vienen las líneas 7 y 11. ¿Te digo alguna?';
+
+    test('my stop: its name and the buses, nothing else', async () => {
+        await at('short-a', 'AddStopIntent', { stopNumber: '55' });
+        const out = await at('short-a', 'launch');
+        assert.equal(out.said, 'En Camino Miranda 55, línea 9 llega en 2 minutos, línea 14 en 10 minutos y línea 9 en 23 minutos.');
+        assert.equal(out.open, false);
+    });
+
+    test('one line at my stop: when, how near, and the one after', async () => {
+        const out = await at('short-a', 'CheckLineIntent', { lineNumber: '9' });
+        assert.equal(out.said, 'En Camino Miranda 55, línea 9 llega en 2 minutos. Ya está cerca, a 400 metros. El siguiente llega en 23 minutos.');
+        const where = await at('short-a', 'ShowMapIntent', { lineNumber: '9' });
+        assert.equal(where.said, out.said, '"por dónde va el 9" on a speaker');
+    });
+
+    test('two lines, one of them not due', async () => {
+        const both = await at('short-a', 'CheckLineIntent', { lineNumber: '9', otherLineNumber: '14' });
+        assert.equal(both.said, 'En Camino Miranda 55, línea 9 llega en 2 minutos, línea 14 en 10 minutos y línea 9 en 23 minutos.');
+        const one = await at('short-a', 'CheckLineIntent', { lineNumber: '14', otherLineNumber: '4' });
+        assert.match(one.said, /línea 14 llega en 10 minutos\. .*ningún autobús de la línea 4 previsto/);
+    });
+
+    test('many lines: the next bus of four, the rest by name, and a question', async () => {
+        const out = await at('short-b', 'CheckAnyStopIntent', { stopNumber: '60' });
+        assertWellFormed(out);
+        assert.equal(out.said, ALL_60);
+        assert.equal(out.open, true);
+    });
+
+    test('"la 7" after the question is the line, "la 199" the stop', async () => {
+        const asked = await at('short-b', 'CheckAnyStopIntent', { stopNumber: '60' });
+        const line = await at('short-b', 'StopNumberOnlyIntent', { stopNumber: '7' }, asked);
+        assert.equal(line.said, 'Línea 7 llega en 12 minutos. El siguiente llega en 30 minutos.');
+        assert.equal(line.open, false);
+        const lost = await at('short-b', 'StopNumberOnlyIntent', { stopNumber: '1' }, asked);
+        assert.match(lost.said, /^Línea 1 podría llegar en unos 8 minutos\. Todavía está lejos, a 2,3 kilómetros\. La línea 1 ha desaparecido/);
+        const stop = await at('short-b', 'StopNumberOnlyIntent', { stopNumber: '199' }, asked);
+        assert.match(stop.said, /^Parada 199, Plaza Mayor\./);
+        assert.equal(stop.sessionAttributes.pendingAction, undefined);
+    });
+
+    test('"sí" reads the rest; "la línea 7" is about the stop just said, not the saved one', async () => {
+        const asked = await at('short-a', 'CheckAnyStopIntent', { stopNumber: '60' });
+        const yes = await at('short-a', 'AMAZON.YesIntent', {}, asked);
+        assert.equal(yes.said, 'Línea 7 llega en 12 minutos, línea 11 en 15 minutos y línea 7 en 30 minutos.');
+        assert.equal(yes.open, false);
+        const line = await at('short-a', 'CheckLineIntent', { lineNumber: '7' }, asked);
+        assert.match(line.said, /^Línea 7 llega en 12 minutos/);
+    });
+
+    test('on the live map the rest is on the screen: named, not asked', async () => {
+        const out = await at('short-c', 'CheckAnyStopIntent', { stopNumber: '60' }, undefined, { apl: true, viewport: { pixelWidth: 1280, pixelHeight: 800, dpi: 160 } });
+        assert.equal(out.said, ALL_60.replace(' ¿Te digo alguna?', ''));
+        assert.equal(out.response.shouldEndSession, undefined);
+        assert.equal(out.sessionAttributes.pendingAction, undefined);
     });
 });
