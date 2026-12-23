@@ -11,14 +11,15 @@
  * - BinaryHeapPQ: O(n·log(n)) priority queue (replaces O(n²) array sort)
  */
 
-import type { BusStop, BusLine, BusArrival, RouteOption, RouteSegment } from '~/types/bus'
+import type { BusLine, BusVehicle, RouteOption, RouteSegment } from '~/types/bus'
 import type { GraphEdge, ArrivalMap, RoutingConfig, SegmentStats, RouteConfidence } from '~/types/routing'
 import { DEFAULT_ROUTING_CONFIG } from '~/types/routing'
 import { getTransitGraph, BinaryHeapPQ } from '~/utils/TransitGraph'
 import { haversineDistance } from '~/utils/geo'
+import { linesBetween } from '~/utils/routeLines'
 
 export function useRouting() {
-    const { fetchStops, fetchLines, fetchArrivals } = useBusService()
+    const { fetchStops, fetchLines, fetchArrivalTimes, fetchVehicles } = useBusService()
     const graph = getTransitGraph()
     const config = DEFAULT_ROUTING_CONFIG
 
@@ -37,15 +38,10 @@ export function useRouting() {
 
         graph.build(stops, lines, config)
 
-        // Fetch and apply historical stats (non-blocking enhancement)
-        try {
-            const response = await $fetch<{ stats: SegmentStats[] }>('/api/bus/arrival-stats')
-            if (response?.stats?.length > 0) {
-                graph.applyHistoricalStats(response.stats)
-            }
-        } catch (e) {
-            console.warn('[Routing] Could not load historical stats, using default weights')
-        }
+        // Measured travel times improve the weights, but the first search does not wait for them.
+        void $fetch<{ stats: SegmentStats[] }>('/api/bus/arrival-stats')
+            .then((response) => { if (response?.stats?.length) graph.applyHistoricalStats(response.stats) })
+            .catch(() => console.warn('[Routing] Could not load historical stats, using default weights'))
     }
 
     /**
@@ -57,7 +53,11 @@ export function useRouting() {
         departureTime: Date = new Date()
     ): Promise<RouteOption[]> {
 
-        await ensureGraph()
+        const [lines, vehicles] = await Promise.all([
+            fetchLines(),
+            fetchVehicles().catch(() => [] as BusVehicle[]),
+            ensureGraph(),
+        ])
 
         const startId = 'ORIGIN'
         const endId = 'DESTINATION'
@@ -111,27 +111,18 @@ export function useRouting() {
         }
 
         // --- Fetch real-time arrivals for nearby stops ---
-        const arrivalCache: ArrivalMap = new Map()
-
         const stopsToQuery = startNeighbors
             .filter(e => e.to !== endId)
             .sort((a, b) => a.distance - b.distance)
-            .slice(0, 8) // Expanded from 5 to 8 for better coverage
+            .slice(0, 12)
+            .map(e => e.to)
+        const arrivalCache: ArrivalMap = await fetchArrivalTimes(stopsToQuery).catch(() => new Map())
 
-        await Promise.all(stopsToQuery.map(async (edge) => {
-            try {
-                const arr = await fetchArrivals(edge.to)
-                const map = new Map<string, number>()
-
-                arr.forEach((a: BusArrival) => {
-                    const ts = a.expectedArrivalTime ? new Date(a.expectedArrivalTime).getTime() : 0
-                    if (ts > 0 && (!map.has(a.lineId) || ts < map.get(a.lineId)!)) {
-                        map.set(a.lineId, ts)
-                    }
-                })
-                arrivalCache.set(edge.to, map)
-            } catch (_e) { /* ignore */ }
-        }))
+        // Lines with a bus on the street or announced at a stop. With the live feed down the set
+        // is empty and every line counts; positions worked out from a few stops miss lines, so they
+        // do not count.
+        const running = new Set(vehicles.some(v => !v.isEstimate) ? vehicles.map(v => v.lineId) : [])
+        if (running.size) for (const byLine of arrivalCache.values()) for (const line of byLine.keys()) running.add(line)
 
         // --- Neighbor lookup combining graph + local edges ---
         const getNeighbors = (id: string): GraphEdge[] => {
@@ -145,65 +136,44 @@ export function useRouting() {
         const foundPaths: DijkstraResult[] = []
         const penalizedEdges = new Map<string, number>()
 
-        for (let k = 0; k < K; k++) {
+        const legsOf = (p: DijkstraResult) => rides(p.path).map(r => `${r.type}:${r.from}>${r.to}`).join(',')
+        const seen = new Set<string>()
+        // Two ways that board and get off at the same stops are one option with several lines.
+        for (let attempt = 0; attempt < K * 3 && foundPaths.length < K; attempt++) {
             const pathData = dijkstra(
                 startId, endId,
                 getNeighbors, penalizedEdges,
-                departureTime.getTime(), arrivalCache, config
+                departureTime.getTime(), arrivalCache, config, running
             )
-
             if (!pathData) break
 
-            // Uniqueness check
-            const pathKey = pathData.path.map(e => `${e.from}|${e.to}`).join(',')
-            const isDuplicate = foundPaths.some(p =>
-                p.path.map(e => `${e.from}|${e.to}`).join(',') === pathKey
-            )
-
-            if (!isDuplicate) {
+            const repeated = seen.has(legsOf(pathData))
+            if (!repeated) {
+                seen.add(legsOf(pathData))
                 foundPaths.push(pathData)
-            } else {
-                k-- // Retry
-                pathData.path.forEach(edge => {
-                    const key = `${edge.from}|${edge.to}`
-                    penalizedEdges.set(key, (penalizedEdges.get(key) || 0) + 5000)
-                })
-                if (k < -5) break // Safety valve
-                continue
             }
-
-            // Standard penalty for next iteration
-            pathData.path.forEach(edge => {
-                if (edge.type === 'bus') {
-                    const key = `${edge.from}|${edge.to}`
-                    penalizedEdges.set(key, (penalizedEdges.get(key) || 0) + (edge.weight * 2))
-                }
-            })
+            for (const edge of pathData.path) {
+                if (edge.type !== 'bus' && !repeated) continue
+                const key = `${edge.from}|${edge.to}`
+                penalizedEdges.set(key, (penalizedEdges.get(key) || 0) + (repeated ? 5000 : edge.weight * 2))
+            }
         }
 
         // --- Run one explicitly minimizing walking (preferBus) ---
         const preferBusPath = dijkstra(
             startId, endId,
             getNeighbors, new Map(),
-            departureTime.getTime(), arrivalCache, config, true
+            departureTime.getTime(), arrivalCache, config, running, true
         )
-        if (preferBusPath) {
-            const pathKey = preferBusPath.path.map(e => `${e.from}|${e.to}`).join(',')
-            const isDuplicate = foundPaths.some(p =>
-                p.path.map(e => `${e.from}|${e.to}`).join(',') === pathKey
-            )
-            if (!isDuplicate) {
-                foundPaths.push(preferBusPath)
-            }
-        }
+        if (preferBusPath && !seen.has(legsOf(preferBusPath))) foundPaths.push(preferBusPath)
 
         // Determine confidence level
         const hasRealTimeData = arrivalCache.size > 0
         const hasHistoricalData = graph.getTotalObservations() > 0
 
-        return foundPaths.map((p, i) =>
-            convertToRouteOption(p, departureTime, origin, destination, i, hasRealTimeData, hasHistoricalData)
-        )
+        return foundPaths
+            .map((p, i) => convertToRouteOption(p, departureTime, origin, destination, i, hasRealTimeData, hasHistoricalData, { lines, running, arrivals: arrivalCache }))
+            .sort((a, b) => a.totalDuration - b.totalDuration)
     }
 
     return {
@@ -212,10 +182,26 @@ export function useRouting() {
     }
 }
 
+/** The path's legs: consecutive stops on the same line are one ride. */
+function rides(path: GraphEdge[]) {
+    const legs: { type: string, line?: string, from: string, to: string }[] = []
+    for (const edge of path) {
+        const last = legs[legs.length - 1]
+        if (last && edge.type === 'bus' && last.type === 'bus' && last.line === edge.lineId) last.to = edge.to
+        else legs.push({ type: edge.type, line: edge.lineId, from: edge.from, to: edge.to })
+    }
+    return legs
+}
+
 // --- Dijkstra ---
+
+/** A line with no bus on the street now (a night bus by day): only if there is nothing else. */
+const NOT_RUNNING_WAIT_S = 60 * 60
 
 interface DijkstraResult {
     path: GraphEdge[]
+    /** Seconds waited before each edge of `path`. */
+    waits: number[]
     cost: number
     arrivalTime: number
 }
@@ -228,11 +214,12 @@ function dijkstra(
     startTimeMs: number,
     arrivals: ArrivalMap,
     config: RoutingConfig,
+    running: Set<string>,
     preferBus: boolean = false
 ): DijkstraResult | null {
 
     const dist = new Map<string, number>()
-    const prev = new Map<string, { edge: GraphEdge; from: string; arrivalTime: number }>()
+    const prev = new Map<string, { edge: GraphEdge; from: string; wait: number }>()
 
     const pq = new BinaryHeapPQ<{ id: string; cost: number; time: number }>(
         (a, b) => a.cost - b.cost
@@ -249,15 +236,17 @@ function dijkstra(
         if (id === endId) {
             // Reconstruct path
             const path: GraphEdge[] = []
+            const waits: number[] = []
             let curr = endId
 
             while (curr !== startId) {
                 const rec = prev.get(curr)
                 if (!rec) return null
-                path.unshift(rec.edge)
+                path.push(rec.edge)
+                waits.push(rec.wait)
                 curr = rec.from
             }
-            return { path, cost, arrivalTime: currentTime }
+            return { path: path.reverse(), waits: waits.reverse(), cost, arrivalTime: currentTime }
         }
 
         for (const edge of getNeighbors(id)) {
@@ -282,7 +271,9 @@ function dijkstra(
                     const stopArrivals = arrivals.get(edge.from)
                     const nextArrivalTs = stopArrivals?.get(edge.lineId || '')
 
-                    if (nextArrivalTs !== undefined) {
+                    if (running.size && !running.has(edge.lineId || '')) {
+                        waitTime = NOT_RUNNING_WAIT_S
+                    } else if (nextArrivalTs !== undefined) {
                         if (nextArrivalTs > currentTime) {
                             waitTime = (nextArrivalTs - currentTime) / 1000
                         } else {
@@ -291,17 +282,19 @@ function dijkstra(
                         }
                     } else {
                         // No real-time data — use defaults
-                        const isFirstLeg = !lastRecord || lastRecord.edge.type === 'walk'
                         const isTransfer = lastRecord && lastRecord.edge.type === 'bus'
 
-                        if (isFirstLeg) waitTime = config.initialWaitSeconds
-                        else if (isTransfer) waitTime = config.transferPenaltySeconds
+                        // The stop's list is known and this line is not on it: its bus is far.
+                        if (stopArrivals?.size) waitTime = 20 * 60
+                        else if (!isTransfer) waitTime = config.initialWaitSeconds
+                        else waitTime = config.transferPenaltySeconds
                     }
                 }
             }
 
             // Artificial cost adjustments
             let artificialEdgeDuration = edgeDuration
+            let waitCost = waitTime
             if (edge.type === 'walk') {
                 if (preferBus) {
                     artificialEdgeDuration *= 5 // 5x walk cost
@@ -311,19 +304,15 @@ function dijkstra(
                 if (lastRecord && lastRecord.edge.type === 'walk' && !isFirstLeg && !isLastLeg) {
                     artificialEdgeDuration += 600 // 10 min penalty for multiple walks in the middle
                 }
-                if (preferBus && waitTime > config.initialWaitSeconds) {
-                    // If we prefer bus, wait time also shouldn't block us from taking the bus over walking
-                    // but we want waitTime intact, we just don't multiply it.
-                }
             } else if (edge.type === 'bus' && preferBus) {
                 // Ignore large wait times to prefer bus anyway
-                waitTime = waitTime * 0.2
+                waitCost = waitTime * 0.2
             }
 
             const penalty = penalties.get(`${edge.from}|${edge.to}`) || 0
 
             // COST: includes artificial penalties
-            const totalEdgeCost = artificialEdgeDuration + waitTime + penalty + boardingPenalty
+            const totalEdgeCost = artificialEdgeDuration + waitCost + penalty + boardingPenalty
 
             // TIME: real elapsed time
             const totalEdgeTime = edgeDuration + waitTime
@@ -333,7 +322,7 @@ function dijkstra(
 
             if (newCost < (dist.get(edge.to) ?? Infinity)) {
                 dist.set(edge.to, newCost)
-                prev.set(edge.to, { edge, from: id, arrivalTime: newTime })
+                prev.set(edge.to, { edge, from: id, wait: waitTime })
                 pq.enqueue({ id: edge.to, cost: newCost, time: newTime })
             }
         }
@@ -352,13 +341,14 @@ function convertToRouteOption(
     index: number,
     hasRealTimeData: boolean,
     hasHistoricalData: boolean,
+    live: { lines: BusLine[], running: Set<string>, arrivals: ArrivalMap },
 ): RouteOption {
     const graph = getTransitGraph()
-    const { path, arrivalTime } = pathData
+    const { path, waits, arrivalTime } = pathData
     const segments: RouteSegment[] = []
     let currentSeg: RouteSegment | null = null
 
-    path.forEach(edge => {
+    path.forEach((edge, i) => {
         const getNode = (id: string, fallback: { lat: number; lng: number; name?: string }) => {
             if (id === 'ORIGIN' || id === 'DESTINATION') return fallback
             const n = graph.getNode(id)
@@ -377,6 +367,11 @@ function convertToRouteOption(
         } else {
             if (currentSeg) segments.push(currentSeg)
 
+    // Leaving from the stop itself: no walk to speak of.
+    for (let i = segments.length - 1; i >= 0; i--) {
+        if (segments[i]!.type === 'walk' && segments[i]!.distance < 15 && segments.length > 1) segments.splice(i, 1)
+    }
+
             // Use i18n-ready instruction keys instead of hardcoded Spanish
             const instructions = edge.type === 'walk'
                 ? 'route.instruction_walk'
@@ -389,6 +384,7 @@ function convertToRouteOption(
                 duration: edge.weight / 60,
                 distance: edge.distance,
                 lineId: edge.lineId,
+                wait: waits[i]! / 60,
                 instructions,
                 geometry: [
                     { lat: fromNode.lat, lng: fromNode.lng },
@@ -399,7 +395,47 @@ function convertToRouteOption(
     })
     if (currentSeg) segments.push(currentSeg)
 
-    const totalDurationMinutes = (arrivalTime - startTime.getTime()) / 1000 / 60
+    // Leaving from the stop itself: no walk to speak of.
+    for (let i = segments.length - 1; i >= 0; i--) {
+        if (segments[i]!.type === 'walk' && segments[i]!.distance < 15 && segments.length > 1) segments.splice(i, 1)
+    }
+
+    // The search changes bus freely between lines sharing a street; when one line does both rides,
+    // staying on it is the same trip without the change.
+    let saved = 0
+    for (let i = 1; i < segments.length; i++) {
+        const [a, b] = [segments[i - 1]!, segments[i]!]
+        if (a.type !== 'bus' || b.type !== 'bus') continue
+        const through = linesBetween(live.lines, a.from.id, b.to.id, live.running)[0]
+        const hops = (s: RouteSegment) => linesBetween(live.lines.filter(l => l.id === s.lineId), s.from.id, s.to.id)[0]?.stops ?? 0
+        if (!through || through.stops > hops(a) + hops(b) + 1) continue
+        const next = live.arrivals.get(a.from.id)
+        const boarded = startTime.getTime() + (segments.slice(0, i - 1).reduce((sum, s) => sum + (s.wait ?? 0) + s.duration, 0)) * 60_000
+        const due = next?.get(through.id)
+        // Its bus may come later than the one planned first.
+        const wait = through.id === a.lineId || !due || due < boarded ? Math.max(a.wait ?? 0, 0) : (due - boarded) / 60_000
+        if (wait > (a.wait ?? 0) + (b.wait ?? 0)) continue
+        saved += (a.wait ?? 0) + (b.wait ?? 0) - wait
+        segments.splice(i - 1, 2, {
+            ...a, to: b.to, lineId: through.id, wait,
+            duration: a.duration + b.duration, distance: a.distance + b.distance,
+            geometry: [...(a.geometry ?? []), ...(b.geometry ?? [])],
+        })
+        i--
+    }
+
+    for (const segment of segments) {
+        if (segment.type !== 'bus') continue
+        const next = live.arrivals.get(segment.from.id)
+        const lines = linesBetween(live.lines, segment.from.id, segment.to.id, live.running)
+            .map(line => ({ ...line, nextAt: next?.get(line.id) }))
+        // The planned line first, even when it is not known to be running.
+        const planned = lines.find(l => l.id === segment.lineId)
+            ?? linesBetween(live.lines.filter(l => l.id === segment.lineId), segment.from.id, segment.to.id)[0]
+        segment.lines = [...(planned ? [planned] : []), ...lines.filter(l => l !== planned)]
+    }
+
+    const totalDurationMinutes = (arrivalTime - startTime.getTime()) / 1000 / 60 - saved
 
     // Determine confidence based on data quality
     let confidence: RouteConfidence = 'low'
@@ -416,7 +452,7 @@ function convertToRouteOption(
         walkingDistance: Math.round(segments.filter(s => s.type === 'walk').reduce((a, b) => a + b.distance, 0)),
         transfers: Math.max(0, segments.filter(s => s.type === 'bus').length - 1),
         departureTime: startTime,
-        arrivalTime: new Date(arrivalTime),
+        arrivalTime: new Date(arrivalTime - saved * 60_000),
         tags,
         confidence,
         historicalBasis: getTransitGraph().getTotalObservations(),

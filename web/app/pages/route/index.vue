@@ -8,6 +8,8 @@ const { fetchStops } = useBusService()
 const { userLocation } = useGeolocation()
 const mapStore = useMapStore()
 const { t } = useI18n()
+
+usePageSeo({ title: () => t('seo.route_title'), description: () => t('seo.route_description') })
 const localePath = useLocalePath()
 
 // State - Now using mapStore
@@ -430,11 +432,11 @@ function swappoints() {
       class="md:flex-1 md:sticky md:top-16 md:h-[calc(100vh-4rem)] shrink-0 md:order-first z-0"
       :class="{ 'hidden md:block': activeField !== null }"
     >
-      <MapPreview height="h-[50vh] md:h-full" />
+      <MapPreview height="h-[34vh] md:h-full" />
     </div>
 
     <!-- Content (right side on desktop) -->
-    <div class="w-full md:w-[400px] lg:w-[450px] shrink-0 p-3 sm:p-4 md:py-6 space-y-4 pointer-events-auto flex flex-col relative z-10">
+    <div class="w-full md:w-[400px] lg:w-[450px] shrink-0 p-2.5 sm:p-4 md:py-6 space-y-2.5 md:space-y-4 pointer-events-auto flex flex-col relative z-10 page-column">
       <!-- Beta Warning -->
       <UAlert
         icon="i-lucide-flask-conical"
@@ -442,16 +444,16 @@ function swappoints() {
         variant="subtle"
         :title="$t('route.beta_warning')"
         :description="$t('route.beta_desc')"
-        class="mb-4 relative z-10 shadow-lg bg-white/50 dark:bg-gray-900/50 backdrop-blur-md"
+        class="mb-2 md:mb-4 p-2.5 md:p-4 relative z-10 shadow-lg bg-white/50 dark:bg-gray-900/50 backdrop-blur-md"
       />
       
       <!-- Main visible content wrapper -->
       <div class="h-full flex flex-col relative z-10">
           
           <!-- Header Card -->
-          <div class="glass-card p-4 pt-4">
+          <div class="glass-card p-3 md:p-4">
              <div class="max-w-md mx-auto relative">
-                <div class="flex items-center gap-2 mb-4">
+                <div class="flex items-center gap-2 mb-2 md:mb-4">
                     <UButton icon="i-lucide-arrow-left" variant="ghost" color="neutral" @click="router.back()" />
                     <h1 class="text-lg font-bold text-gray-900 dark:text-white">{{ $t('route.title') }}</h1>
                 </div>
@@ -517,7 +519,7 @@ function swappoints() {
         <div class="hidden md:block flex-1 overflow-y-auto max-w-md mx-auto w-full p-2 mt-4 glass-card" v-if="activeField || suggestions.length > 0">
             
             <!-- Loading -->
-            <div v-if="isSearching" class="py-4 text-center text-gray-500">
+            <div v-if="isSearching" class="py-4 text-center text-gray-500 dark:text-gray-400">
                 <UIcon name="i-lucide-loader-2" class="w-6 h-6 animate-spin mx-auto mb-2" />
                 <p class="text-sm">{{ $t('route.searching') }}</p>
             </div>
@@ -527,22 +529,22 @@ function swappoints() {
                 <button 
                     v-for="item in suggestions" 
                     :key="item.id"
-                    class="w-full text-left p-3 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-3 transition-colors active:bg-black/10 dark:active:bg-white/20"
+                    class="flush-row w-full text-left hover:bg-black/5 dark:hover:bg-white/10 transition-colors active:bg-black/10 dark:active:bg-white/20"
                     v-track-click="{ id: 'route_select_suggestion', data: { type: item.type } }"
                     @click="selectResult(item)"
                 >
-                    <div class="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center shrink-0">
+                    <div class="flush-badge bg-gray-100 dark:bg-gray-800">
                         <UIcon :name="item.icon" class="w-5 h-5 text-gray-500 dark:text-gray-400" />
                     </div>
-                    <div>
-                        <p class="font-medium text-gray-900 dark:text-white">{{ item.name }}</p>
-                        <p class="text-xs text-gray-500" v-if="item.secondary">{{ item.secondary }}</p>
+                    <div class="flush-body">
+                        <p class="text-sm font-medium text-gray-900 dark:text-white">{{ item.name }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400" v-if="item.secondary">{{ item.secondary }}</p>
                     </div>
                 </button>
             </div>
             
             <!-- No results -->
-            <div v-else-if="activeField && !isSearching && suggestions.length === 0 && (activeField === 'origin' ? originQuery : destQuery).length > 2" class="py-10 text-center text-gray-500">
+            <div v-else-if="activeField && !isSearching && suggestions.length === 0 && (activeField === 'origin' ? originQuery : destQuery).length > 2" class="py-10 text-center text-gray-500 dark:text-gray-400">
                 <p>No se encontraron resultados</p>
             </div>
         </div>
@@ -555,7 +557,7 @@ function swappoints() {
                          <UIcon name="i-lucide-bus" class="w-5 h-5 text-primary-500" />
                          <div>
                              <h3 class="font-bold text-gray-900 dark:text-white leading-none">{{ selectedOverlayStop.name }}</h3>
-                             <p class="text-xs text-gray-500 mt-1">{{ $t('search_modal.stop') }} {{ selectedOverlayStop.id }}</p>
+                             <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ $t('search_modal.stop') }} {{ selectedOverlayStop.id }}</p>
                          </div>
                      </div>
                      <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" @click="selectedOverlayStop = null" />
@@ -635,7 +637,7 @@ function swappoints() {
             <!-- Suggestions List (Mobile Reverse Stacking) -->
             <div class="flex-1 overflow-y-auto flex flex-col-reverse p-3 gap-2">
                 <!-- No results -->
-                <div v-if="!isSearching && suggestions.length === 0 && (activeField === 'origin' ? originQuery : destQuery).length > 2" class="py-10 text-center text-gray-500">
+                <div v-if="!isSearching && suggestions.length === 0 && (activeField === 'origin' ? originQuery : destQuery).length > 2" class="py-10 text-center text-gray-500 dark:text-gray-400">
                     <p>No se encontraron resultados</p>
                 </div>
 
@@ -644,22 +646,22 @@ function swappoints() {
                     <button 
                         v-for="item in suggestions" 
                         :key="item.id"
-                        class="w-full text-left p-3 rounded-lg bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-800 flex items-center gap-3 transition-colors active:bg-gray-100 dark:active:bg-gray-800"
+                        class="flush-row w-full shrink-0 text-left bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-800 transition-colors active:bg-gray-100 dark:active:bg-gray-800"
                         v-track-click="{ id: 'route_select_suggestion', data: { type: item.type } }"
                         @click="selectResult(item)"
                     >
-                        <div class="w-10 h-10 rounded-full bg-gray-50 dark:bg-gray-800 flex items-center justify-center shrink-0">
+                        <div class="flush-badge bg-gray-100 dark:bg-gray-800">
                             <UIcon :name="item.icon" class="w-5 h-5 text-gray-500 dark:text-gray-400" />
                         </div>
-                        <div>
-                            <p class="font-medium text-gray-900 dark:text-white">{{ item.name }}</p>
-                            <p class="text-xs text-gray-500" v-if="item.secondary">{{ item.secondary }}</p>
+                        <div class="flush-body">
+                            <p class="text-sm font-medium text-gray-900 dark:text-white">{{ item.name }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400" v-if="item.secondary">{{ item.secondary }}</p>
                         </div>
                     </button>
                 </div>
 
                 <!-- Loading -->
-                <div v-if="isSearching" class="py-4 text-center text-gray-500">
+                <div v-if="isSearching" class="py-4 text-center text-gray-500 dark:text-gray-400">
                     <UIcon name="i-lucide-loader-2" class="w-6 h-6 animate-spin mx-auto mb-2" />
                     <p class="text-sm">{{ $t('route.searching') }}</p>
                 </div>

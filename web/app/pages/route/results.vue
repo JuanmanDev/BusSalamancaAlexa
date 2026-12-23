@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { RouteOption } from '~/types/bus'
-import type { BusStop } from '~/types/bus'
+import type { BusStop, RouteLine, RouteOption, RouteSegment } from '~/types/bus'
 
 const route = useRoute()
 const router = useRouter()
@@ -8,11 +7,15 @@ const { findRoutes } = useRouting()
 const { fetchStops } = useBusService()
 const { userLocation } = useGeolocation()
 const mapStore = useMapStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+useRobotsRule('noindex, follow')
+usePageSeo({ title: () => `${t('route.title')} - ${t('index.title')}`, description: () => t('seo.route_description') })
+const localePath = useLocalePath()
 
 const isLoading = ref(true)
 const error = ref<string | null>(null)
-const routes = ref<RouteOption[]>([])
+const routes = shallowRef<RouteOption[]>([])
 const selectedRouteId = ref<string | null>(null)
 
 // Computed for the currently selected route
@@ -134,9 +137,19 @@ function getSegmentIcon(type: string) {
 }
 
 function getSegmentColor(type: string, lineId?: string) {
-    if (type === 'walk') return 'text-gray-500 bg-gray-100 dark:bg-gray-800'
+    if (type === 'walk') return 'text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800'
     if (type === 'bus' && lineId) return 'text-white ' + getLineColor(lineId)
-    return 'text-gray-500'
+    return 'text-gray-500 dark:text-gray-400'
+}
+
+/** Lines that do a bus leg, the planned one first. */
+function linesOf(segment: RouteSegment): RouteLine[] {
+    return segment.lines?.length ? segment.lines : segment.lineId ? [{ id: segment.lineId, stops: 0 }] : []
+}
+
+const clock = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }))
+function formatTime(at: number | Date) {
+    return clock.value.format(at)
 }
 
 function formatDistance(meters: number) {
@@ -152,16 +165,16 @@ function formatDistance(meters: number) {
   <div class="md:flex md:min-h-full">
     <!-- MapPreview: inline on mobile, left sticky on desktop -->
     <div class="md:flex-1 md:sticky md:top-16 md:h-[calc(100vh-4rem)] shrink-0 md:order-first z-0">
-      <MapPreview height="h-[50vh] md:h-full" />
+      <MapPreview height="h-[38vh] md:h-full" />
     </div>
 
     <!-- Content (right side on desktop) -->
-    <div class="w-full md:w-[400px] lg:w-[450px] shrink-0 px-4 py-6 md:px-0 md:py-0 md:h-[calc(100vh-4rem)] flex flex-col pointer-events-auto relative z-10">
-      <UCard :ui="{ body: 'flex-1 overflow-hidden flex flex-col h-full p-4 sm:p-4' }" class="shadow-xl ring-1 ring-gray-200 dark:ring-gray-700 backdrop-blur-md bg-white/90 dark:bg-gray-900/90 w-full max-w-md mx-auto flex flex-col mt-0 h-fit max-h-[calc(100vh-6rem)] md:h-full md:max-h-none md:max-w-none md:rounded-none">
+    <div class="w-full md:w-[400px] lg:w-[450px] shrink-0 p-2.5 md:p-0 md:h-[calc(100vh-4rem)] flex flex-col pointer-events-auto relative z-10">
+      <UCard :ui="{ body: 'flex-1 overflow-hidden flex flex-col h-full p-2.5 sm:p-4', header: 'px-2.5 py-1.5 sm:px-4 sm:py-3' }" class="shadow-xl ring-1 ring-gray-200 dark:ring-gray-700 backdrop-blur-md bg-white/90 dark:bg-gray-900/90 w-full max-w-md mx-auto flex flex-col mt-0 h-fit md:h-full md:max-h-none md:max-w-none md:rounded-none">
                 <template #header>
                     <div class="flex items-center gap-3">
-                        <UButton icon="i-lucide-arrow-left" variant="ghost" color="neutral" @click="router.back()" />
-                        <h2 class="font-bold text-lg">{{ $t('route_results.options') }}</h2>
+                        <UButton icon="i-lucide-arrow-left" variant="ghost" color="neutral" :aria-label="$t('estimates.back')" @click="router.back()" />
+                        <h1 class="font-bold text-lg">{{ $t('route_results.options') }}</h1>
                     </div>
                 </template>
                 
@@ -180,7 +193,7 @@ function formatDistance(meters: number) {
                     <UButton :label="$t('route_results.try_again')" variant="ghost" class="mt-2" @click="calculateRoutes" />
                 </div>
                 
-                <div v-else class="space-y-4 max-h-[60vh] md:max-h-none md:flex-1 overflow-y-auto pr-2 custom-scrollbar">
+                <div v-else class="space-y-2.5 md:space-y-4 md:flex-1 md:overflow-y-auto md:pr-2 custom-scrollbar">
                     <div 
                         v-for="option in routes" 
                         :key="option.id"
@@ -192,25 +205,34 @@ function formatDistance(meters: number) {
                         <div class="flex justify-between items-baseline mb-2">
                              <div class="flex items-center gap-2">
                                 <span class="text-xl font-bold dark:text-white">{{ Math.ceil(option.totalDuration) }} min</span>
-                                <span class="text-xs text-gray-400">({{ option.arrivalTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }})</span>
+                                <span class="text-xs text-gray-400">({{ formatTime(option.arrivalTime) }})</span>
                              </div>
-                             <div class="flex items-center gap-2 text-sm text-gray-500">
+                             <div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                                 <span>{{ formatDistance(option.walkingDistance) }}</span>
                                 <UIcon name="i-lucide-footprints" class="w-3 h-3" />
                              </div>
                         </div>
                         
-                        <!-- Visual Timeline Summary -->
-                        <div class="flex items-center gap-1 mb-3">
-                            <template v-for="(segment, idx) in option.segments" :key="idx">
-                                <div 
-                                    class="h-1.5 rounded-full flex-1"
-                                    :class="segment.type === 'walk' ? 'bg-gray-300 dark:bg-gray-600' : getLineColor(segment.lineId || '1')"
-                                ></div>
-                                <div v-if="idx < option.segments.length - 1" class="w-1 h-1 rounded-full bg-gray-300"></div>
-                            </template>
-                        </div>
-                        
+                        <!-- The whole trip at a glance: walks, and every line that does each ride -->
+                        <ol class="flex flex-wrap items-center gap-x-1 gap-y-1.5">
+                            <li v-for="(segment, idx) in option.segments" :key="idx" class="flex items-center gap-1">
+                                <UIcon v-if="idx > 0" name="i-lucide-chevron-right" class="w-3.5 h-3.5 text-gray-400 rtl:rotate-180" aria-hidden="true" />
+                                <span v-if="segment.type === 'walk'" class="inline-flex items-center gap-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                    <UIcon name="i-lucide-footprints" class="w-4 h-4" :aria-label="$t('route.instruction_walk')" />
+                                    {{ Math.max(1, Math.round(segment.duration)) }}'
+                                </span>
+                                <span v-else class="inline-flex items-center gap-1">
+                                    <span
+                                        v-for="line in linesOf(segment)"
+                                        :key="line.id"
+                                        class="min-w-7 h-7 px-1.5 rounded-md inline-flex items-center justify-center text-white text-sm font-bold"
+                                        :class="[getLineColor(line.id), { 'opacity-75': line.id !== segment.lineId }]"
+                                        :aria-label="$t('map.line_single', { id: line.id })"
+                                    >{{ line.id }}</span>
+                                </span>
+                            </li>
+                        </ol>
+
                         <!-- Detailed Steps (Only if selected) -->
                         <div v-if="selectedRouteId === option.id" class="mt-4 space-y-3 relative">
                             <!-- Vertical line connector -->
@@ -237,12 +259,31 @@ function formatDistance(meters: number) {
                                 
                                 <div class="pb-1">
                                     <p class="font-medium dark:text-white">
-                                        {{ segment.type === 'walk' ? $t('route.instruction_walk') : $t('route.instruction_bus') + ' ' + segment.lineId }}
+                                        {{ segment.type === 'walk' ? $t('route.instruction_walk') : $t('map.line_single', { id: segment.lineId }) }}
                                     </p>
-                                    <p class="text-xs text-gray-500">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">
                                         {{ segment.duration.toFixed(0) }} min · {{ formatDistance(segment.distance) }}
-                                        <span v-if="segment.type === 'bus'">· {{ $t('route_results.from_to', { from: segment.from.name, to: segment.to.name }) }}</span>
+                                        <span v-if="segment.type === 'bus' && segment.lines?.length">{{ ` · ${$t('line_detail.stops_n', segment.lines[0]!.stops)}` }}</span>
+                                        <span v-if="segment.type === 'bus' && (segment.wait ?? 0) >= 1">{{ ` · ${$t('route_results.wait', { min: Math.round(segment.wait!) })}` }}</span>
                                     </p>
+                                    <p v-if="segment.type === 'bus'" class="text-xs text-gray-500 dark:text-gray-400">
+                                        <span>{{ $t('route_results.from_to', { from: segment.from.name, to: segment.to.name }) }}</span>
+                                    </p>
+                                    <div v-if="linesOf(segment).length > 1" class="mt-1.5">
+                                        <p class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ $t('route_results.any_line') }}</p>
+                                        <ul class="mt-1 flex flex-wrap gap-1.5">
+                                            <li v-for="line in linesOf(segment)" :key="line.id">
+                                                <NuxtLink
+                                                    :to="localePath(`/line/${line.id}`)"
+                                                    class="inline-flex items-center gap-1.5 rounded-md bg-white/80 dark:bg-gray-800/80 pe-2 text-xs text-gray-600 dark:text-gray-300 ring-1 ring-gray-200 dark:ring-gray-700"
+                                                    @click.stop
+                                                >
+                                                    <span class="min-w-7 h-7 px-1.5 rounded-md inline-flex items-center justify-center text-white text-sm font-bold" :class="getLineColor(line.id)" :data-vt-badge="`line:${line.id}`">{{ line.id }}</span>
+                                                    <span class="tabular-nums">{{ line.nextAt ? formatTime(line.nextAt) : $t('line_detail.stops_n', line.stops) }}</span>
+                                                </NuxtLink>
+                                            </li>
+                                        </ul>
+                                    </div>
                                 </div>
                             </div>
                             
@@ -258,8 +299,8 @@ function formatDistance(meters: number) {
                         </div>
                         
                         <!-- Brief Summary (If not selected) -->
-                        <div v-else class="text-sm text-gray-500 flex items-center gap-2">
-                            <span>{{ option.transfers }} {{ $t('route_results.transfers') }}</span>
+                        <div v-else class="mt-1.5 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
+                            <span>{{ option.segments.some(s => s.type === 'bus') ? `${option.transfers} ${$t('route_results.transfers')}` : $t('route_results.walk_only') }}</span>
                         </div>
                     </div>
                 </div>
