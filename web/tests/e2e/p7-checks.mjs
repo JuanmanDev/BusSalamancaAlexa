@@ -32,10 +32,10 @@ const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch
     const ctx = await browser.newContext(mobile)
     const page = await ctx.newPage()
     await page.goto(`${BASE}/stop/${stopId}`, { waitUntil: 'networkidle' })
-    const note = page.getByText(`Corte de tráfico en ${closure.street}`)
+    const note = page.locator('section[aria-labelledby="stop-closures"]').getByText(closure.street)
     await note.first().waitFor({ timeout: 20000 }).catch(() => {})
     const text = await note.first().textContent().catch(() => null)
-    check('la parada avisa del corte en su recorrido', !!text, `/stop/${stopId}: ${text}`)
+    check('la parada lista el corte en el recorrido de sus buses', !!text, `/stop/${stopId}: ${text}`)
     const icons = await page.locator('li [class*="construction"]').count()
     check('las filas de las líneas afectadas llevan el icono', icons >= 1, `${icons} iconos`)
     await page.screenshot({ path: `${OUT}/p7-closure.png` })
@@ -61,7 +61,8 @@ const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch
     await route.fulfill({ response: res, json: shift(body) })
   })
   await page.goto(`${BASE}/stop/41`, { waitUntil: 'networkidle' })
-  const bell = page.locator('li button:has([class*="lucide"][class*="bell"])').first()
+  // The last bus: the first may arrive, which rightly ends its alert, before the next poll.
+  const bell = page.locator('li button:has([class*="lucide"][class*="bell"])').last()
   await bell.waitFor({ timeout: 20000 })
   await bell.click()
   await page.waitForTimeout(800)
@@ -111,10 +112,12 @@ const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch
   check('el service worker se instala', sw)
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(4000)
+  // The stops come inside the page; the line shapes are fetched when the browser is idle (8 s or later).
+  for (let i = 0; i < 35 && !(await page.evaluate(async () => !!(await caches.match('/api/bus/all-lines-geometry?v=3')))); i++) await page.waitForTimeout(1000)
   const caches1 = await page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys()).map(async k => [k, (await (await caches.open(k)).keys()).length]))))
   console.log('INFO caches:', JSON.stringify(caches1))
   check('teselas del mapa en caché', (caches1['map-tiles'] || 0) > 0, `${caches1['map-tiles'] || 0}`)
-  check('catálogo de paradas en caché', (caches1['api-catalogue'] || 0) > 0, `${caches1['api-catalogue'] || 0}`)
+  check('trazados de las líneas en caché', (caches1['api-catalogue'] || 0) > 0, `${caches1['api-catalogue'] || 0}`)
   let tiles = 0, fromSw = 0, live = 0, liveFromSw = 0
   page.on('response', r => {
     const u = new URL(r.url())

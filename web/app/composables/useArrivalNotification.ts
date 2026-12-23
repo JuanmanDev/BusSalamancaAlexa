@@ -5,7 +5,7 @@ import {
     advanceNotice, noticeAlertOptions, noticeTag, progressBar, progressFraction, startNotice,
     NOTICE_TAG_PREFIX, type NoticeState,
 } from '~/utils/arrivalNotice'
-import type { ArrivalStatus } from '~/utils/liveArrivals'
+import type { ArrivalStatus, ArrivalView } from '~/utils/liveArrivals'
 
 export interface TrackedNotification {
     id: string
@@ -435,8 +435,18 @@ export function useArrivalNotification() {
         void closeSystemNotifications(n => tags.has(n.tag))
     }
 
+    /** Starts or stops the alert of a bus on an arrivals list. */
+    function toggleArrival(stopId: string, arrival: ArrivalView) {
+        return toggleTracking(
+            arrival.lineId, stopId, arrival.destination, arrival.siriAt,
+            new Date(arrival.siriAt).toISOString(), arrival.vehicleRef ?? undefined,
+            arrival.status === 'ok' ? undefined : { status: arrival.status, minutesRemaining: arrival.minutes, arrivalAt: new Date(arrival.at).toISOString() },
+        )
+    }
+
     return {
         activeNotifications,
+        toggleArrival,
         isTracking,
         toggleTracking,
         startTracking,
