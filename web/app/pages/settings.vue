@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMapStore } from '~/stores/map'
 
-useSeoMeta({ robots: 'noindex, follow' })
+useRobotsRule('noindex, follow')
 definePageMeta({
   layout: 'simple'
 })
@@ -28,6 +28,11 @@ const languageOptions = computed(() => {
     value: l.code
   }))
 })
+
+const mapStyles = computed(() => MAP_STYLE_IDS.map(id => ({
+  id,
+  name: id === 'osm' ? 'OpenStreetMap' : id === 'dark' ? t('settings.dark') : t(`settings.map_style_${id}`),
+})))
 
 // To avoid hydration mismatch on themes
 const mounted = ref(false)
@@ -110,6 +115,28 @@ const handleLanguageChange = (val: any) => {
           {{ $t('settings.map') }}
         </h2>
         
+        <fieldset v-if="mounted" class="mb-6">
+          <legend class="font-medium text-gray-900 dark:text-white">{{ $t('settings.map_style') }}</legend>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">{{ $t('settings.map_style_desc') }}</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <label
+              v-for="style in mapStyles"
+              :key="style.id"
+              class="relative cursor-pointer rounded-xl border-2 overflow-hidden transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500"
+              :class="mapStore.mapStyle === style.id ? 'border-primary-500' : 'border-gray-200 dark:border-gray-700 hover:border-gray-400'"
+              v-track-click="{ id: 'settings_map_style', data: { style: style.id } }"
+            >
+              <input v-model="mapStore.mapStyle" type="radio" name="map-style" :value="style.id" class="sr-only">
+              <img :src="`/map-styles/${style.id}.webp`" alt="" width="240" height="140" loading="lazy" class="w-full h-auto">
+              <span class="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200">
+                <UIcon v-if="mapStore.mapStyle === style.id" name="i-lucide-check" class="w-3.5 h-3.5 text-primary-500 shrink-0" />
+                {{ style.name }}
+              </span>
+            </label>
+          </div>
+          <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">© OpenMapTiles · © OpenStreetMap</p>
+        </fieldset>
+
         <div class="flex items-center justify-between" v-track-click="'settings_toggle_animations'">
           <div>
             <span class="block font-medium text-gray-900 dark:text-white">{{ $t('settings.smooth_animations') }}</span>
