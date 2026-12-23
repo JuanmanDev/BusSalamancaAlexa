@@ -1,3 +1,27 @@
+# [1.10.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.9.3...v1.10.0) (2026-12-23)
+
+
+### Bug Fixes
+
+* **web:** send clicks and views to Umami ([7003b2d](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/7003b2dec9d6c168158cfa0e46d55c36d6640861))
+
+
+### Features
+
+* **skill:** short answers, a choice of lines and whether the bus is near ([16f0e23](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/16f0e2358d69b220dd7281c6ddec4dcc16c89d8e))
+* **web:** choose the map style ([35ab1b9](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/35ab1b9bd8e1f43caf1880a4282c7acab0f81127))
+* **web:** draw each line along the streets a bus can use ([5f74367](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/5f743679d21f0f7eed322ade77533e1b3c670d6f))
+* **web:** find pages and closed streets in the search ([c4ae527](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/c4ae52790ff0790a18a408a4a63e3f28a0b7e1c8))
+* **web:** follow a bus smoothly, filter the map and re-centre it ([8dbaa76](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/8dbaa76c56e9b4b1914bdc9d007ea00b066b17c3))
+* **web:** list every line that serves each ride in the planner ([4614c6a](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/4614c6af7bc568210e5e138b2c147bcfbf026b29))
+* **web:** new home, compact lists and transitions between pages ([1c86277](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/1c86277f26f6d1a9c97fef327982770b2576b81c))
+* **web:** offer the app's functions to browser agents (WebMCP) ([eb3a26c](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/eb3a26c08dc9d024ca3aad1968b63d0004d8c423))
+* **web:** see where the bus you are waiting for is ([70dee0d](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/70dee0da9dc71ec67adbd1d5fef493e559c8f2d2))
+* **web:** share pictures, page titles, real 404s and compressed answers ([72aba7d](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/72aba7ddd8a748ca4e5d9976ceb127f4717e0e86))
+* **web:** show roadworks and closed streets ([31a1cf5](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/31a1cf5b4c74ab4b459da0cf8fdcd9e29ee4331a))
+* **web:** tell how far away every bus is ([7a05a4d](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/7a05a4dfd5382c05d9127f95c1ba0abff5d4618a))
+* **widget:** redesign with a map, line colours and a button to the skill ([9753f74](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/9753f74988eed80060d331bf695a0513aeb76689))
+
 ## [1.9.3](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.9.2...v1.9.3) (2026-12-22)
 
 
