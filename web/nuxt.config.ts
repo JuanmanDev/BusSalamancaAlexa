@@ -8,7 +8,10 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      version: pkg.version
+      version: pkg.version,
+      // Chrome and Edge origin trial of WebMCP (NUXT_PUBLIC_WEBMCP_TRIAL_TOKEN). Without it the
+      // tools are only there in browsers with the feature switched on by hand.
+      webmcpTrialToken: '',
     }
   },
 
@@ -48,7 +51,15 @@ export default defineNuxtConfig({
   },
 
   robots: {
-    disallow: ['/api/', '/settings', '/notifications', '/route/results'],
+    // Only the picture maps of the Echo Show. The rest of the API stays open so that Google can
+    // render the pages with their data, and carries `noindex` (routeRules). Settings,
+    // notifications and route results are not blocked here either: a crawler has to be able to
+    // read a page to see its `noindex`.
+    disallow: ['/api/alexa/'],
+  },
+
+  routeRules: {
+    '/api/**': { headers: { 'x-robots-tag': 'noindex' } },
   },
 
   i18n: {
@@ -96,21 +107,24 @@ export default defineNuxtConfig({
       name: 'Bus Salamanca',
       short_name: 'BusSalamanca',
       description: 'Autobuses urbanos de Salamanca en tiempo real',
+      id: '/',
+      start_url: '/',
       lang: 'es',
-      theme_color: '#1e40af',
+      categories: ['travel', 'navigation'],
+      theme_color: '#15803d',
       background_color: '#ffffff',
       display: 'standalone',
       icons: [
-        {
-          src: '/favicon.svg',
-          sizes: 'any',
-          type: 'image/svg+xml',
-          purpose: 'any maskable'
-        }
+        { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' },
       ]
     },
     workbox: {
       globPatterns: ['**/*.{js,css,html,png,svg,ico}'],
+      // Pictures for the Alexa skill and its store: no page shows them.
+      globIgnores: ['**/widget-*', '**/alexa-icon-*'],
       // Taps, buttons and dismissals of arrival-alert notifications. The generated worker stays
       // (its caching is all configuration); this small classic script only adds the
       // notificationclick/notificationclose listeners. The version in the URL changes sw.js on
@@ -126,12 +140,12 @@ export default defineNuxtConfig({
       // (arrivals, vehicle positions) is deliberately absent: it must always come from the network.
       runtimeCaching: [
         {
-          // Stop and line catalogues: shown at once from the cache, refreshed behind.
-          urlPattern: ({ url, sameOrigin }) => sameOrigin && (url.pathname === '/api/bus/stops' || url.pathname === '/api/bus/lines'),
+          // Stop and line catalogues, and the line shapes: shown at once from the cache, refreshed behind.
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && ['/api/bus/stops', '/api/bus/lines', '/api/bus/all-lines-geometry'].includes(url.pathname),
           handler: 'StaleWhileRevalidate',
           options: {
             cacheName: 'api-catalogue',
-            expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 7 },
+            expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 7 },
             cacheableResponse: { statuses: [200] },
           },
         },
@@ -183,21 +197,24 @@ export default defineNuxtConfig({
       title: 'Bus Salamanca',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, interactive-widget=resizes-content' },
-        { name: 'theme-color', content: '#1e40af' },
+        { name: 'theme-color', content: '#15803d' },
         ...(process.env.NUXT_PUBLIC_GSC_VERIFICATION ? [{ name: 'google-site-verification', content: process.env.NUXT_PUBLIC_GSC_VERIFICATION }] : []),
         ...(process.env.NUXT_PUBLIC_BING_VERIFICATION ? [{ name: 'msvalidate.01', content: process.env.NUXT_PUBLIC_BING_VERIFICATION }] : []),
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'alternate icon', href: '/favicon.ico' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         // Map style, tiles, glyphs and sprites all come from here: open the connection early.
         { rel: 'preconnect', href: 'https://tiles.openfreemap.org', crossorigin: '' },
       ],
     },
-    pageTransition: { name: 'page', mode: 'out-in' },
-    layoutTransition: { name: 'layout', mode: 'out-in' },
-    viewTransition: true,
   },
+
+  // The browser's own view transition only. A Vue transition on top of it made every navigation
+  // wait for the old page to fade out before the new one was even created. It belongs here and not
+  // in `app`: only this one makes Nuxt load the plugin that runs them.
+  experimental: { viewTransition: true },
 
   // Alias to use the siri service from root
   alias: {

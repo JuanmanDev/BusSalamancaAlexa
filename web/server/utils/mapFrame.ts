@@ -101,6 +101,12 @@ export function unproject(p: Point, zoom: number): LatLng {
     return { lat, lng }
 }
 
+/** The frame of a scene made for the part above the card, grown downwards to the whole picture. */
+export function growDown(frame: MapFrame, height: number): MapFrame {
+    const centre = worldPoint(frame.lat, frame.lng, frame.zoom)
+    return { ...frame, ...unproject({ x: centre.x, y: centre.y + (height - frame.height) / 2 }, frame.zoom), height }
+}
+
 /** Tiles covering the frame, each with where its top-left corner goes on the picture (dp). */
 export function tilesFor(frame: MapFrame): { x: number, y: number, z: number, left: number, top: number }[] {
     const origin = frameOrigin(frame)
