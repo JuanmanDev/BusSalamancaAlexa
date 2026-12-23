@@ -34,22 +34,19 @@ function open() {
 
 <template>
   <article
-    class="bg-white/80 dark:bg-gray-800/80 rounded-xl p-3 cursor-pointer hover:bg-white dark:hover:bg-gray-800 transition-colors"
+    class="bg-white/80 dark:bg-gray-800/80 rounded-xl overflow-hidden cursor-pointer hover:bg-white dark:hover:bg-gray-800 transition-colors"
     @click="open"
   >
-    <div class="flex items-center gap-3">
+    <div class="flush-row rounded-none">
       <NuxtLink
         :to="to"
-        class="flex items-center gap-3 flex-1 min-w-0"
-        :style="{ viewTransitionName: `stop-${stopId}` }"
+        class="flex flex-1 min-w-0"
         v-track-click="{ id: favorite ? 'home_click_favorite_stop' : 'home_click_nearby_stop', data: { stopId } }"
         @click.stop="remember"
       >
-        <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900/50 rounded-lg flex items-center justify-center shrink-0">
-          <span class="font-bold text-primary-600 dark:text-primary-400 text-sm">{{ stopId }}</span>
-        </div>
-        <div class="min-w-0 flex-1">
-          <h3 class="font-semibold text-gray-900 dark:text-white truncate text-sm">{{ name }}</h3>
+        <div class="flush-badge text-sm bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-400" :data-vt-badge="`stop:${stopId}`">{{ stopId }}</div>
+        <div class="flush-body">
+          <h3 class="font-semibold text-gray-900 dark:text-white truncate text-sm" :data-vt="`stop:${stopId}`">{{ name }}</h3>
           <div class="flex items-center gap-2 min-w-0">
             <span v-if="distance" class="text-xs font-medium text-primary-600 dark:text-primary-400 shrink-0">{{ distance }}</span>
             <ArrivalsFreshness :view="view" class="truncate" />
@@ -58,7 +55,7 @@ function open() {
       </NuxtLink>
       <button
         type="button"
-        class="p-2 -m-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shrink-0"
+        class="p-2 self-center rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shrink-0"
         :aria-label="favorite ? $t('index.remove_favorite') : $t('index.add_favorite')"
         :aria-pressed="favorite"
         v-track-click="{ id: 'toggle_favorite_stop', data: { stopId, isFavorite: !favorite, from: 'home' } }"
@@ -73,7 +70,7 @@ function open() {
     </div>
 
     <BusArrivals
-      class="mt-2"
+      class="px-1.5 pt-1 pb-1.5"
       :view="view"
       :stop-id="stopId"
       :limit="limit ?? 3"

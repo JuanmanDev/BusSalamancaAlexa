@@ -1,33 +1,6 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* Page transitions */
-.page-enter-active,
-.page-leave-active {
-  transition: all 0.3s ease;
-}
-
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(20px);
-}
-
-.page-leave-to {
-  opacity: 0;
-  transform: translateY(-20px);
-}
-
-/* Layout transitions */
-.layout-enter-active,
-.layout-leave-active {
-  transition: all 0.3s ease;
-}
-
-.layout-enter-from,
-.layout-leave-to {
-  opacity: 0;
-}
-
 /* Fade transition for components */
 .fade-enter-active,
 .fade-leave-active {
@@ -120,4 +93,45 @@
 
 .hover-scale:active {
   transform: scale(0.98);
+}
+
+/*
+ * A row that starts with a square (a line's number, a stop's, an icon): the square fills the row
+ * from edge to edge, so the row is only as tall as the square, unless its text needs more.
+ */
+@layer components {
+  .flush-row {
+    display: flex;
+    align-items: stretch;
+    overflow: hidden;
+    min-height: 2.75rem;
+    border-radius: 0.5rem;
+    padding-inline-end: 0.5rem;
+  }
+
+  .flush-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    flex-shrink: 0;
+    width: 2.75rem;
+    font-weight: 700;
+  }
+
+  .flush-body {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    padding: 0.25rem 0.625rem;
+  }
+
+  .flush-sm {
+    min-height: 2.25rem;
+  }
+
+  .flush-sm .flush-badge {
+    width: 2.25rem;
+    font-size: 0.875rem;
+  }
 }

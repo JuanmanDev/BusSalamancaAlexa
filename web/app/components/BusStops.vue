@@ -13,11 +13,11 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  (e: 'select', stop: BusStop): void
   (e: 'toggle-favorite', stop: BusStop): void
 }>()
 
 const storage = useStorage()
+const localePath = useLocalePath()
 const geolocation = useGeolocation()
 
 // Sort stops numerically by ID if sortById prop is true
@@ -46,20 +46,18 @@ function getDistance(stop: BusStop): string | null {
 </script>
 
 <template>
-  <div class="space-y-2" v-track-view="'bus_stops_list'">
+  <div class="space-y-1.5" v-track-view="'bus_stops_list'">
     <!-- Loading skeleton -->
     <template v-if="loading">
       <div 
         v-for="i in 5" 
         :key="i"
-        class="bg-white/80 dark:bg-gray-800/80 rounded-lg p-4 animate-pulse-subtle"
+        class="flush-row bg-white/80 dark:bg-gray-800/80 animate-pulse-subtle"
       >
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 bg-gray-200 dark:bg-gray-700 rounded-lg" />
-          <div class="flex-1 space-y-2">
-            <div class="w-3/4 h-4 bg-gray-200 dark:bg-gray-700 rounded" />
-            <div class="w-1/2 h-3 bg-gray-200 dark:bg-gray-700 rounded" />
-          </div>
+        <div class="flush-badge bg-gray-200 dark:bg-gray-700" />
+        <div class="flush-body space-y-2">
+          <div class="w-3/4 h-3 bg-gray-200 dark:bg-gray-700 rounded" />
+          <div class="w-1/2 h-3 bg-gray-200 dark:bg-gray-700 rounded" />
         </div>
       </div>
     </template>
@@ -69,35 +67,36 @@ function getDistance(stop: BusStop): string | null {
       v-else
       v-for="stop in sortedStops"
       :key="stop.id"
-      class="bg-white/80 dark:bg-gray-800/80 rounded-lg p-3 hover:bg-white dark:hover:bg-gray-800 cursor-pointer transition-all"
-      :style="{ viewTransitionName: `stop-${stop.id}` }"
-      v-track-click="{ id: 'select_stop', data: { stopId: stop.id, stopName: stop.name, distance: getDistance(stop), linesCount: stop.lines?.length || 0 } }"
-      @click="emit('select', stop)"
+      class="flush-row relative [content-visibility:auto] [contain-intrinsic-size:auto_2.75rem] bg-white/80 dark:bg-gray-800/80 hover:bg-white dark:hover:bg-gray-800 transition-colors"
     >
-      <div class="flex items-center gap-3">
+        <!-- A real link, for search engines and "open in a new tab"; it covers the whole row. -->
+        <NuxtLink
+          :to="localePath(`/stop/${stop.id}`)"
+          prefetch-on="interaction"
+          class="flex flex-1 min-w-0 after:absolute after:inset-0 after:rounded-lg"
+          v-track-click="{ id: 'select_stop', data: { stopId: stop.id, stopName: stop.name, distance: getDistance(stop), linesCount: stop.lines?.length || 0 } }"
+        >
         <!-- Stop ID badge -->
-        <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900/50 rounded-lg flex items-center justify-center shrink-0">
-          <span class="font-bold text-primary-600 dark:text-primary-400 text-sm">
-            {{ stop.id }}
-          </span>
+        <div class="flush-badge text-sm bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-400" :data-vt-badge="`stop:${stop.id}`">
+          {{ stop.id }}
         </div>
 
         <!-- Stop info -->
-        <div class="flex-1 min-w-0">
+        <div class="flush-body">
           <p 
             class="font-medium text-gray-900 dark:text-white truncate text-sm"
-            :style="{ viewTransitionName: `stop-name-${stop.id}` }"
+            :data-vt="`stop:${stop.id}`"
           >
             {{ stop.name }}
           </p>
-          <div class="flex items-center gap-2 text-xs text-gray-500">
-            <span v-if="getDistance(stop)" class="flex items-center gap-1">
+          <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <span v-if="getDistance(stop)" class="flex items-center gap-1 shrink-0 whitespace-nowrap">
               <UIcon name="i-lucide-navigation" class="w-3 h-3" />
               {{ getDistance(stop) }}
             </span>
             <!-- Lines -->
             <div v-if="showLines && stop.lines?.length" class="flex items-center gap-1">
-              <template v-for="(line, idx) in stop.lines.slice(0, 10)" :key="line">
+              <template v-for="(line, idx) in stop.lines.slice(0, 6)" :key="line">
                 <span 
                   class="px-1.5 py-0.5 rounded text-white text-[10px] font-medium"
                   :class="getLineColor(line)"
@@ -105,20 +104,23 @@ function getDistance(stop: BusStop): string | null {
                   {{ line }}
                 </span>
               </template>
-              <span v-if="stop.lines.length > 10" class="text-gray-400">
-                +{{ stop.lines.length - 10 }}
+              <span v-if="stop.lines.length > 6" class="text-gray-400">
+                +{{ stop.lines.length - 6 }}
               </span>
             </div>
           </div>
         </div>
+        </NuxtLink>
 
         <!-- Favorite button -->
         <button
           v-if="showFavorite"
-          class="p-2 rounded-lg transition-all hover:bg-gray-100 dark:hover:bg-gray-700"
-          :class="isFavorite(stop.id) ? 'text-amber-500' : 'text-gray-300 dark:text-gray-600'"
+          class="relative z-10 self-center p-2 rounded-lg transition-all hover:bg-gray-100 dark:hover:bg-gray-700"
+          :aria-label="`${isFavorite(stop.id) ? $t('index.remove_favorite') : $t('index.add_favorite')}: ${stop.name}`"
+          :aria-pressed="isFavorite(stop.id)"
+          :class="isFavorite(stop.id) ? 'text-amber-500' : 'text-gray-400 dark:text-gray-500'"
           v-track-click="{ id: 'toggle_favorite_stop', data: { stopId: stop.id, isFavorite: !isFavorite(stop.id), stopName: stop.name } }"
-          @click.stop="emit('toggle-favorite', stop)"
+          @click="emit('toggle-favorite', stop)"
         >
           <UIcon 
             name="i-lucide-star" 
@@ -127,8 +129,7 @@ function getDistance(stop: BusStop): string | null {
           />
         </button>
 
-        <UIcon name="i-lucide-chevron-right" class="w-4 h-4 text-gray-400 shrink-0" />
-      </div>
+        <UIcon name="i-lucide-chevron-right" class="w-4 h-4 text-gray-400 shrink-0 self-center" />
     </div>
 
     <!-- Empty state -->

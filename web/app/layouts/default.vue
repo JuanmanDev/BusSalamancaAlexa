@@ -3,9 +3,9 @@ const route = useRoute()
 const searchQuery = ref('')
 const mapStore = useMapStore()
 const colorMode = useColorMode()
-const { watchLocation } = useGeolocation()
 const localePath = useLocalePath()
 const notification = useArrivalNotification()
+const { requestLocationIfAllowed } = useGeolocation()
 
 // Navigation items
 const navItems = [
@@ -42,15 +42,29 @@ const showHeaderAndNav = computed(() => {
   return !mapStore.isFullscreen
 })
 
+// The stop and line lists cover the whole screen of a phone, so the map (the heaviest part of the
+// site) is not started there: the first page that shows it does. Once started, it stays.
+const mapWanted = ref(false)
+watchEffect(() => {
+  if (import.meta.server || mapWanted.value) return
+  const isList = /\/(stops|lines)\/?$/.test(route.path)
+  if (isList && !mapStore.isWide) return
+  // Coming from a list, the page the person asked for is drawn first and the map a moment later.
+  if (useNuxtApp().isHydrating) mapWanted.value = true
+  else setTimeout(() => { mapWanted.value = true }, 350)
+})
+
 const isRunningOnDebug = computed(() => {
   return process.env.NODE_ENV === 'development'
 })
 
 onMounted(() => {
-  watchLocation()
-  // Warm the line shapes the line pages draw (1.3 MB of JSON on a first visit, a big parse from
-  // localStorage after that), but well after start-up, when the browser is idle, and never on a
+  // Stop, line and route pages use the location too, when it was already shared.
+  void requestLocationIfAllowed()
+  // Warm the line shapes, but well after start-up, when the browser is idle, and never on a
   // data-saving or slow connection: the line page fetches its own line when it needs it.
+  // They used to live in localStorage (over 1 MB, read at start-up): free it.
+  for (const v of ['store', 'time']) localStorage.removeItem(`bus-line-geometries-${v}-v10`)
   const connection = (navigator as any).connection
   if (connection?.saveData || /(^|-)2g$|3g/.test(connection?.effectiveType ?? '')) return
   const warm = () => mapStore.preloadAllLineGeometries()
@@ -69,6 +83,7 @@ onMounted(() => {
            lists) hydrate first, and the map follows a moment later. -->
       <ClientOnly>
         <LazyBaseMap
+          v-if="mapWanted"
           :center="mapStore.center"
           :zoom="mapStore.zoom"
           :interactive="mapStore.isInteractive"
@@ -77,7 +92,6 @@ onMounted(() => {
           :vehicles="mapStore.vehicles"
           :highlight-line-id="mapStore.highlightLineId ?? undefined"
           :highlight-vehicle-id="mapStore.highlightVehicleId ?? undefined"
-          :padding="mapStore.padding"
           @map-ready="(map: any) => mapStore.mapInstance = markRaw(map)"
           @vehicle-click="(vehicle: any) => mapStore.vehicleClick(vehicle)"
         />
@@ -89,15 +103,16 @@ onMounted(() => {
         v-show="showHeaderAndNav"
         class="fixed top-0 left-0 right-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 shadow-sm"
       >
-      <div class="mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="mx-auto px-3 md:px-4 h-14 md:h-16 flex items-center justify-between">
         <!-- Logo -->
-        <NuxtLink :to="localePath('/')" class="flex items-center gap-2 font-bold text-xl text-primary-600 dark:text-primary-400" v-track-click="'nav_logo'">
-          <UIcon name="i-lucide-bus" class="w-8 h-8" />
-          <span class="hidden sm:inline md:hidden lg:inline">BusSalamanca</span>
+        <NuxtLink :to="localePath('/')" class="flex items-center gap-1.5 sm:gap-2 font-bold text-xl text-primary-600 dark:text-primary-400" v-track-click="'nav_logo'">
+          <UIcon name="i-lucide-bus" class="w-8 h-8 shrink-0" />
+          <span class="sm:hidden text-[13px] leading-[1.1]">Bus<br>Salamanca</span>
+          <span class="hidden sm:inline md:hidden lg:inline">Bus Salamanca</span>
         </NuxtLink>
 
         <!-- Desktop Nav -->
-        <nav class="hidden md:flex items-center gap-6">
+        <nav class="hidden md:flex items-center gap-6" aria-label="Bus Salamanca">
           <NuxtLink 
             v-for="item in navItems" 
             :key="item.to" 
@@ -114,21 +129,25 @@ onMounted(() => {
         </nav>
 
         <!-- Actions -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-0.5 sm:gap-2">
           <GlobalSearch v-model="searchQuery" />
           <button
             @click="colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark'"
             class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors flex items-center p-2 rounded-lg"
             :title="$t('nav.change_theme')"
+            :aria-label="$t('nav.change_theme')"
             v-track-click="'nav_toggle_theme'"
           >
-            <UIcon :name="colorMode.value === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon'" class="w-5 h-5" />
+            <!-- Both, and CSS shows one: the server cannot know the theme. -->
+            <UIcon name="i-lucide-sun" class="w-5 h-5 hidden dark:block" />
+            <UIcon name="i-lucide-moon" class="w-5 h-5 dark:hidden" />
           </button>
           
           <NuxtLink
             :to="localePath('/notifications')"
             class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors flex items-center p-2 rounded-lg relative"
             :title="$t('notifications.title')"
+            :aria-label="$t('notifications.title')"
             v-track-click="'nav_notifications'"
           >
             <UIcon name="i-lucide-bell" class="w-5 h-5" />
@@ -139,6 +158,7 @@ onMounted(() => {
             :to="localePath('/settings')"
             class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors flex items-center p-2 rounded-lg"
             :title="$t('nav.settings_title')"
+            :aria-label="$t('nav.settings_title')"
             v-track-click="'nav_settings'"
           >
             <UIcon name="i-lucide-settings" class="w-5 h-5" />
@@ -150,9 +170,9 @@ onMounted(() => {
 
     <!-- Main content area -->
       <main 
-        class="relative z-10 flex flex-col flex-1 pointer-events-none transition-all duration-500 ease-in-out"
+        class="relative z-10 flex flex-col flex-1 overflow-x-clip pointer-events-none transition-all duration-500 ease-in-out"
         :class="{
-          'pt-16 pb-20 md:pb-0': showHeaderAndNav,
+          'pt-14 md:pt-16 pb-16 md:pb-0': showHeaderAndNav,
           'pt-0 pb-0': !showHeaderAndNav,
           'opacity-100 translate-y-0 visible': showMainContent,
           'min-h-[100dvh] opacity-0 translate-y-4 invisible overflow-hidden': !showMainContent
@@ -169,19 +189,19 @@ onMounted(() => {
         v-show="showHeaderAndNav"
         class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]"
       >
-      <div class="flex items-center justify-around py-2">
+      <div class="flex items-center justify-around py-1">
         <NuxtLink
           v-for="item in navItems"
           :key="item.to"
           :to="localePath(item.to)"
-          class="flex flex-col items-center gap-1 px-4 py-2 rounded-xl transition-all"
+          class="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-colors"
           :class="isActive(item.to)
             ? 'text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30'
-            : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'"
           v-track-click="{ id: 'nav_mobile_link', data: { to: item.to } }"
         >
           <UIcon :name="item.icon" class="w-6 h-6" />
-          <span class="text-xs font-medium">{{ $t(item.label) }}</span>
+          <span class="text-[11px] leading-4 font-medium">{{ $t(item.label) }}</span>
         </NuxtLink>
       </div>
     </nav>
@@ -220,25 +240,74 @@ html {
 }
 
 /* View Transitions */
-::view-transition-old(root),
-::view-transition-new(root) {
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
   animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
 }
 
-/* Page transitions */
-.page-enter-active,
-.page-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+/* The two ends of a travelling name (plugins/view-transition-names) are as wide as their text,
+   so that it grows instead of stretching. */
+[data-vt] {
+  width: fit-content;
+  max-width: 100%;
 }
 
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(10px);
+/* The number's square and the map's card change shape on the way: filled, not stretched. */
+::view-transition-group(vt-badge),
+::view-transition-group(vt-badge-from),
+::view-transition-group(vt-card),
+::view-transition-group(vt-card-from) {
+  overflow: clip;
+  border-radius: 0.75rem;
+}
+::view-transition-old(vt-badge),
+::view-transition-new(vt-badge),
+::view-transition-old(vt-badge-from),
+::view-transition-new(vt-badge-from),
+::view-transition-old(vt-card),
+::view-transition-new(vt-card),
+::view-transition-old(vt-card-from),
+::view-transition-new(vt-card-from) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+::view-transition-old(vt-card),
+::view-transition-new(vt-card),
+::view-transition-old(vt-card-from),
+::view-transition-new(vt-card-from) {
+  object-position: top;
+}
+/* A photographed card has lost the blur behind it. */
+::view-transition-group(vt-card),
+::view-transition-group(vt-card-from) {
+  backdrop-filter: blur(7px);
 }
 
-.page-leave-to {
-  opacity: 0;
-  transform: translateY(-10px);
+/* The layout's own animations stand aside while the page changes. */
+html[data-page-change] :is(main, header, nav, .slide-up-leave-active) {
+  transition: none !important;
+}
+
+/* The new section comes in from its side of the menu; the map stays where it is. Moved, not faded:
+   the cards lose their blur while they are see-through. */
+html[data-page-from] .page-column {
+  animation: page-column-in 0.3s cubic-bezier(0.2, 0, 0, 1);
+  --page-shift: 2.5rem;
+}
+html[data-page-from='start'] .page-column {
+  --page-shift: -2.5rem;
+}
+html[dir='rtl'][data-page-from='end'] .page-column {
+  --page-shift: -2.5rem;
+}
+html[dir='rtl'][data-page-from='start'] .page-column {
+  --page-shift: 2.5rem;
+}
+@keyframes page-column-in {
+  from { translate: var(--page-shift) 0; }
 }
 
 /* Fade transition */

@@ -4,6 +4,10 @@
 
 import type { BusStop } from '~/types/bus'
 
+/** Set once the person has shared their location: Safari forgets the permission between visits. */
+const SHARED_KEY = 'bus-salamanca-location-shared'
+let watching = false
+
 export function useGeolocation() {
     const userLocation = useState<{ lat: number; lng: number } | null>('userLocation', () => null)
     const isLocating = ref(false)
@@ -14,6 +18,26 @@ export function useGeolocation() {
     // Salamanca Center coordinates
     const SALAMANCA_CENTER = { lat: 40.9650, lng: -5.6640 }
     const MAX_DISTANCE_KM = 15
+
+    /**
+     * Asks for the location only when that is no surprise: the browser already has the permission,
+     * or the person shared it on an earlier visit. For pages that would like it on opening; a
+     * permission prompt nobody asked for is mostly refused, and then it cannot be asked again.
+     */
+    async function requestLocationIfAllowed(options?: PositionOptions): Promise<boolean> {
+        if (import.meta.server || !navigator.geolocation) return false
+        try {
+            const { state } = await navigator.permissions.query({ name: 'geolocation' })
+            if (state === 'denied') {
+                permissionDenied.value = true
+                return false
+            }
+            if (state === 'granted') return requestLocation(options)
+        } catch {
+            // No Permissions API: what is known from earlier visits decides.
+        }
+        return localStorage.getItem(SHARED_KEY) ? requestLocation(options) : false
+    }
 
     async function requestLocation(options?: PositionOptions): Promise<boolean> {
         if (import.meta.server) return false
@@ -31,6 +55,8 @@ export function useGeolocation() {
 
             navigator.geolocation.getCurrentPosition(
                 (position) => {
+                    localStorage.setItem(SHARED_KEY, '1')
+                    watchLocation()
                     const dist = calculateDistance(position.coords.latitude, position.coords.longitude, SALAMANCA_CENTER.lat, SALAMANCA_CENTER.lng)
                     if (dist > MAX_DISTANCE_KM) {
                         isTooFar.value = true
@@ -54,6 +80,7 @@ export function useGeolocation() {
                         case error.PERMISSION_DENIED:
                             locationError.value = 'Permission denied'
                             permissionDenied.value = true
+                            localStorage.removeItem(SHARED_KEY)
                             break
                         case error.POSITION_UNAVAILABLE:
                             locationError.value = 'Position unavailable'
@@ -74,10 +101,10 @@ export function useGeolocation() {
         })
     }
 
+    /** Follows the person from the first time their location is known. */
     function watchLocation() {
-        if (import.meta.server) return
-
-        if (!navigator.geolocation) return
+        if (watching || import.meta.server || !navigator.geolocation) return
+        watching = true
 
         navigator.geolocation.watchPosition(
             (position) => {
@@ -157,7 +184,7 @@ export function useGeolocation() {
         permissionDenied,
         isTooFar,
         requestLocation,
-        watchLocation,
+        requestLocationIfAllowed,
         calculateDistance,
         getDistanceToStop,
         formatDistance,

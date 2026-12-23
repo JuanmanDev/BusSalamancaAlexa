@@ -1,13 +1,8 @@
 <script setup lang="ts">
 const { t } = useI18n()
 
-useSeoMeta({
-  title: computed(() => `${t('lines.title')} - ${t('index.title')}`),
-  description: computed(() => t('lines.description')),
-})
+usePageSeo({ title: () => t('seo.lines_title'), description: () => t('lines.description') })
 
-const router = useRouter()
-const localePath = useLocalePath()
 const storage = useStorage()
 const mapStore = useMapStore()
 
@@ -31,11 +26,6 @@ const filteredLines = computed(() => {
   )
 })
 
-function goToLine(line: { id: string; name: string }) {
-  storage.addRecent('line', line.id, line.name)
-  router.push(localePath(`/line/${line.id}`))
-}
-
 function toggleFavorite(line: { id: string; name: string }) {
   storage.toggleFavorite('line', line.id, line.name)
 }
@@ -54,10 +44,10 @@ onMounted(() => {
     </div>
 
     <!-- Content (right side on desktop, full width on mobile) -->
-    <div class="w-full md:w-[400px] lg:w-[450px] shrink-0 px-4 py-6 space-y-4 pointer-events-auto relative z-10 ml-auto" id="mapPreviewContainer__">
+    <div class="w-full md:w-[400px] lg:w-[450px] shrink-0 px-2.5 py-2.5 md:px-4 md:py-6 space-y-2.5 md:space-y-4 pointer-events-auto relative z-10 page-column" id="mapPreviewContainer__">
     <!-- Header -->
-    <div class="glass-card p-5">
-      <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+    <div class="glass-card p-3 md:p-5">
+      <h1 class="text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-1">
         {{ $t('lines.title') }}
       </h1>
       <p class="text-gray-500 dark:text-gray-400">
@@ -66,20 +56,21 @@ onMounted(() => {
     </div>
 
     <!-- Search -->
-    <div class="glass-card p-4">
+    <div class="glass-card p-3 md:p-4">
       <SearchInput
         v-model="searchQuery"
         :placeholder="$t('lines.search')"
       />
     </div>
 
+    <ClosuresLink />
+
     <!-- Lines list -->
-    <div class="glass-card p-4">
+    <div class="glass-card p-3 md:p-4">
       <BusLines
         :lines="filteredLines"
         :loading="isLoading"
         :show-favorite="true"
-        @select="goToLine"
         @toggle-favorite="toggleFavorite"
       />
     </div>

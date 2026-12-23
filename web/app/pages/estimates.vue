@@ -6,12 +6,7 @@ definePageMeta({
 const { t, locale } = useI18n()
 const router = useRouter()
 
-useSeoMeta({
-  title: computed(() => `${t('estimates.title')} - ${t('index.title')}`),
-  description: computed(() => t('estimates.description')),
-  ogTitle: computed(() => t('estimates.title')),
-  ogDescription: computed(() => t('estimates.description')),
-})
+usePageSeo({ title: () => `${t('estimates.title')} - ${t('index.title')}`, description: () => t('estimates.description') })
 
 // How well the model has done so far, measured by the server on real arrivals. Loaded in the
 // browser only: it is a live figure, not content for search engines, and the page works without it.

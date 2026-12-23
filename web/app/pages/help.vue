@@ -6,6 +6,8 @@ definePageMeta({
 const router = useRouter()
 const localePath = useLocalePath()
 const { t } = useI18n()
+
+usePageSeo({ title: () => `${t('help.title')} - ${t('index.title')}`, description: () => t('help.subtitle') })
 </script>
 
 <template>
@@ -64,6 +66,12 @@ const { t } = useI18n()
         </h2>
         <div class="space-y-4 text-gray-600 dark:text-gray-300" v-html="$t('help.data.p1')"></div>
         <div class="space-y-4 text-gray-600 dark:text-gray-300 mt-4" v-html="$t('help.data.p2')"></div>
+        <p class="text-gray-600 dark:text-gray-300 mt-4">
+          {{ $t('help.data.map') }}
+          <a class="underline" href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>,
+          <a class="underline" href="https://www.openmaptiles.org" target="_blank" rel="noopener">© OpenMapTiles</a>,
+          <a class="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+        </p>
       </section>
 
       <!-- Refreshing Data -->
