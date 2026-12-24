@@ -1,3 +1,15 @@
+# [1.11.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.10.0...v1.11.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* **web:** show a plain map in browsers without WebGL ([445873a](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/445873a63310ef16729d0056c1f1585a8f7cfe4f))
+
+
+### Features
+
+* **web:** draw the city's lines while the map loads ([3ed3a4e](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/3ed3a4e283e2b1a057b3c533b193519db9ee4f57))
+
 # [1.10.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.9.3...v1.10.0) (2026-12-23)
 
 
