@@ -23,6 +23,7 @@ node tests/e2e/p2-camera.mjs                                                    
 | `p11-filter-search.mjs` | The map's filter (every line drawn at first, kinds, one stop, line, closure or bus; other pages stay whole), the search (pages, closures, numbers) and `/closures` |
 | `p12-transitions.mjs` | Page changes (the chosen name travels to the title, also from a scrolled list, and back), pages of the other layout, a bus's card to its line, the line from a stop's title to the map (large screens only), the link to the latest changes, the re-centre button, the folded map credits, the home link to `/closures`. Name parts to run only some: `names,namesWide,map,mapWide,layouts,bus,busWide,rest` |
 | `p13-my-bus.mjs` | "See where the bus is" from a stop, the home screen and the alerts: bus and stop framed together clear of the card, as it comes closer, after moving the map by hand, on closing, and when nobody knows where the bus is. Parts: `phone,small,desktop,home,alerts,missing` |
+| `p14-no-webgl.mjs` | Without WebGL the plain map takes over (tiles, stops, taps, zoom); with it, it is never downloaded; the loader shows and goes. `ONLY=gl` or `ONLY=nogl` runs one half |
 | `p9-umami.mjs` | Page views, clicks, element views and time on page are sent to Umami |
 
 `BASE` (default `http://localhost:3000`), `CHROMIUM_PATH` (any Chromium; default the one Playwright

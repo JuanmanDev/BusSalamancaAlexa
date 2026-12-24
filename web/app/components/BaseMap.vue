@@ -7,6 +7,7 @@ import type { MapPositionEvent } from '~/stores/map'
 import { getLineColor } from '~/utils/bus'
 import { mapStyleOf } from '~/utils/mapStyles'
 import { createChosenBus, type ChosenBus } from '~/utils/chosenBus'
+import type { FlatMap } from '~/utils/flatMap'
 import { clampPadding, computeCamera, type Insets } from '~/utils/mapCamera'
 import {
   closuresCollection, handleMissingImage, installBusLayers, pickFeature, routesCollection, setRouteTheme, setSourceData,
@@ -157,8 +158,65 @@ function getNextArrivalMinutes(lineId: string): number | null {
 let layersReady = false
 
 function currentMap(): MlMap | null {
+  if (noWebgl.value) return flatMap?.map ?? null
   return (mapInstance.map as MlMap | undefined) ?? null
 }
+
+// ===== Without WebGL =====
+// Graphics acceleration off, or a GPU the browser has blocked after a crash: MapLibre throws while
+// it starts. The same data then goes to a plain map (utils/flatMap.ts), downloaded only here.
+const noWebgl = ref(false)
+const flatContainer = ref<HTMLElement | null>(null)
+let flatMap: FlatMap | null = null
+let unmounted = false
+
+onErrorCaptured((error) => {
+  if (noWebgl.value || !/webgl/i.test(error?.message ?? '')) return
+  void startFlatMap()
+  return false
+})
+
+/** MapLibre's component starts again by itself after losing the context; not if the GPU is gone. */
+function onContextLost() {
+  layersReady = false
+  chosenBus?.hide()
+  chosenBus = null
+  setTimeout(() => {
+    if (unmounted || noWebgl.value) return
+    const probe = document.createElement('canvas').getContext('webgl2')
+    if (probe) probe.getExtension('WEBGL_lose_context')?.loseContext()
+    else void startFlatMap()
+  }, 500)
+}
+
+async function startFlatMap() {
+  if (noWebgl.value) return
+  layersReady = false
+  noWebgl.value = true
+  console.info('[map] no WebGL in this browser: using the plain map')
+  try {
+    const { createFlatMap } = await import('~/utils/flatMap')
+    await nextTick()
+    if (unmounted || !flatContainer.value) return
+    flatMap = createFlatMap(flatContainer.value, {
+      center: mapStore.center,
+      zoom: mapStore.zoom,
+      minZoom: MAP_CONFIG.minZoom,
+      maxZoom: MAP_CONFIG.maxZoom,
+      onHit: onMapHit,
+    })
+    flatMap.setDark(isDark.value)
+    flatMap.setCredits(hasCredits.value)
+    onMapLoad()
+  } catch (error) {
+    console.error('[map] the plain map did not start either', error)
+  }
+}
+onBeforeUnmount(() => {
+  unmounted = true
+  flatMap?.remove()
+  flatMap = null
+})
 
 const stopsData = computed(() => stopsCollection(props.stops ?? [], getStopState))
 const userLocation = computed(() => props.showUserLocation ? geolocation.userLocation.value : null)
@@ -184,7 +242,11 @@ watch(stopsData, data => { const m = currentMap(); if (m && layersReady) setSour
 watch(userData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.user, data) })
 watch(closuresData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.closures, data) })
 watch(routesData, data => { const m = currentMap(); if (m && layersReady) setSourceData(m, BUS_SOURCES.routes, data) })
-watch(isDark, dark => { const m = currentMap(); if (m && layersReady) setRouteTheme(m, dark) })
+watch(isDark, dark => {
+  if (noWebgl.value) return flatMap?.setDark(dark)
+  const m = currentMap()
+  if (m && layersReady) setRouteTheme(m, dark)
+})
 
 // Buses glide to each new position instead of jumping (positions arrive every 3 s). One loop for
 // all of them, and only while something visible is moving. Every write re-tiles the source in
@@ -212,7 +274,8 @@ function placed(vehicle: BusVehicle, at: number): PlacedVehicle {
 let chosenBus: ChosenBus | null = null
 function moveChosen(at: number) {
   const m = currentMap()
-  if (!m || !layersReady) return
+  // The plain map draws it with the others.
+  if (!m || !layersReady || noWebgl.value) return
   const label = vehicleLabel.value
   const vehicle = label && activeVehicles.value.find(v => v.id === label.id)
   if (!vehicle) return chosenBus?.hide()
@@ -225,6 +288,7 @@ function moveChosen(at: number) {
 function writeVehicles(at = performance.now()) {
   const m = currentMap()
   if (!m || !layersReady) return
+  flatMap?.setLabel(vehicleLabel.value?.text ?? null)
   setSourceData(m, BUS_SOURCES.vehicles, vehiclesCollection(activeVehicles.value.map(v => placed(v, at)),
     v => v.id === vehicleLabel.value?.id ? 'chosen' : getVehicleState(v)))
   moveChosen(at)
@@ -302,7 +366,7 @@ watch(activeVehicles, (list) => {
 watch(() => [mapStore.selectedVehicle?.id, vehicleLabel.value?.text, mapStore.highlightLineId, mapStore.selectedRoute], () => writeVehicles())
 
 function installLayers(m: MlMap) {
-  installBusLayers(m, { dark: isDark.value })
+  if (!noWebgl.value) installBusLayers(m, { dark: isDark.value })
   layersReady = true
   setSourceData(m, BUS_SOURCES.stops, stopsData.value)
   setSourceData(m, BUS_SOURCES.user, userData.value)
@@ -645,15 +709,17 @@ function onMapLoad() {
 
   installLayers(m)
   void mapStore.loadClosures()
-  // Switching light/dark replaces the style and with it every source and layer we added.
-  m.on('styledata', () => {
-    if (!m.getLayer(BUS_LAYERS.stops)) installLayers(m)
-  })
+  if (!noWebgl.value) {
+    // Switching light/dark replaces the style and with it every source and layer we added.
+    m.on('styledata', () => {
+      if (!m.getLayer(BUS_LAYERS.stops)) installLayers(m)
+    })
 
-  m.on('click', onMapClick)
-  for (const layer of [BUS_LAYERS.stops, BUS_LAYERS.vehicles, BUS_LAYERS.closures]) {
-    m.on('mouseenter', layer, () => { m.getCanvas().style.cursor = 'pointer' })
-    m.on('mouseleave', layer, () => { m.getCanvas().style.cursor = '' })
+    m.on('click', onMapClick)
+    for (const layer of [BUS_LAYERS.stops, BUS_LAYERS.vehicles, BUS_LAYERS.closures]) {
+      m.on('mouseenter', layer, () => { m.getCanvas().style.cursor = 'pointer' })
+      m.on('mouseleave', layer, () => { m.getCanvas().style.cursor = '' })
+    }
   }
 
   m.on('movestart', (e: { originalEvent?: Event }) => {
@@ -691,8 +757,10 @@ function onMapLoad() {
 
 function onMapClick(e: MapMouseEvent) {
   const m = currentMap()
-  if (!m) return
-  const hit = pickFeature(m, e.point)
+  if (m) onMapHit(pickFeature(m, e.point))
+}
+
+function onMapHit(hit: ReturnType<typeof pickFeature>) {
   if (hit?.kind === 'stop') {
     const stop = props.stops?.find(s => s.id === hit.id)
     if (stop) {
@@ -792,10 +860,11 @@ function foldCredits() {
   creditsObserver.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
 }
 const hasCredits = computed(() => props.showControls && props.interactive)
+watch(hasCredits, shown => flatMap?.setCredits(shown))
 watch(() => [hasCredits.value, mapStore.mapInstance], ([shown, map]) => {
   clearTimeout(creditsTimer)
   creditsObserver?.disconnect()
-  if (!shown || !map) return
+  if (!shown || !map || noWebgl.value) return
   if (mapStore.creditsRead) return foldCredits()
   creditsTimer = setTimeout(() => {
     mapStore.creditsRead = true
@@ -815,7 +884,9 @@ defineExpose({
 
 <template>
   <div class="h-dvh w-dvw" :class="{ 'above-nav': !mapStore.isFullscreen }">
+    <div v-if="noWebgl" ref="flatContainer" class="flat-map w-full h-full" />
     <MglMap
+      v-else
       :map-style="mapStyle"
       :center="initialCenter"
       :zoom="initialZoom"
@@ -828,6 +899,7 @@ defineExpose({
       height="100%"
       @map:load="onMapLoad"
       @map:styleimagemissing="onStyleImageMissing"
+      @map:webglcontextlost="onContextLost"
     >
       <MglAttributionControl v-if="hasCredits" position="bottom-left" :compact="true" />
     </MglMap>
@@ -982,12 +1054,14 @@ defineExpose({
 
 /* The credits' "i", over the zoom buttons (MapPreview) instead of under them; on a phone those sit
    on the bottom menu. */
-.maplibregl-ctrl-bottom-left {
+.maplibregl-ctrl-bottom-left,
+.flat-map .leaflet-bottom.leaflet-left {
   bottom: 3.5rem;
   left: 0.375rem;
 }
 @media (width < 48rem) {
-  .above-nav .maplibregl-ctrl-bottom-left {
+  .above-nav .maplibregl-ctrl-bottom-left,
+  .above-nav .flat-map .leaflet-bottom.leaflet-left {
     bottom: 7.5rem;
   }
 }
@@ -995,4 +1069,25 @@ defineExpose({
 .maplibregl-ctrl-logo {
   display: none !important;
 }
+
+/* The plain map (utils/flatMap.ts) */
+.flat-map {
+  background: #f3f4f6;
+  font: inherit;
+}
+.flat-map-dark {
+  background: #111827;
+}
+.flat-map-dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+}
+.flat-map-icon > div {
+  scale: var(--size, 1);
+}
+.flat-map-stop { --size: var(--stop-size); }
+.flat-map-vehicle { --size: var(--vehicle-size); }
+.flat-map-closure { --size: var(--stop-size); }
+.flat-map-icon:is(.is-highlighted, .is-chosen) { --size: 1.1; }
+.flat-map-arrow { pointer-events: none; }
+.flat-map-far .flat-map-icon:not(.is-highlighted, .is-chosen) .flat-map-arrow { display: none; }
 </style>
