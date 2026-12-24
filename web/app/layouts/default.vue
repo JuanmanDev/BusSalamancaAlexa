@@ -45,14 +45,28 @@ const showHeaderAndNav = computed(() => {
 // The stop and line lists cover the whole screen of a phone, so the map (the heaviest part of the
 // site) is not started there: the first page that shows it does. Once started, it stays.
 const mapWanted = ref(false)
+const isListPage = computed(() => /\/(stops|lines)\/?$/.test(route.path))
 watchEffect(() => {
   if (import.meta.server || mapWanted.value) return
-  const isList = /\/(stops|lines)\/?$/.test(route.path)
-  if (isList && !mapStore.isWide) return
+  if (isListPage.value && !mapStore.isWide) return
   // Coming from a list, the page the person asked for is drawn first and the map a moment later.
   if (useNuxtApp().isHydrating) mapWanted.value = true
   else setTimeout(() => { mapWanted.value = true }, 350)
 })
+
+// Lines drawing themselves until the map is there (or until it is clear that it will not be).
+const LOADER_MAX_MS = 20_000
+const mapLoading = ref(true)
+let loaderTimer: ReturnType<typeof setTimeout> | undefined
+watch(mapWanted, (wanted) => {
+  if (wanted) loaderTimer = setTimeout(() => { mapLoading.value = false }, LOADER_MAX_MS)
+}, { immediate: true })
+onBeforeUnmount(() => clearTimeout(loaderTimer))
+
+function onMapReady(map: any) {
+  mapStore.mapInstance = markRaw(map)
+  mapLoading.value = false
+}
 
 const isRunningOnDebug = computed(() => {
   return process.env.NODE_ENV === 'development'
@@ -92,10 +106,14 @@ onMounted(() => {
           :vehicles="mapStore.vehicles"
           :highlight-line-id="mapStore.highlightLineId ?? undefined"
           :highlight-vehicle-id="mapStore.highlightVehicleId ?? undefined"
-          @map-ready="(map: any) => mapStore.mapInstance = markRaw(map)"
+          @map-ready="onMapReady"
           @vehicle-click="(vehicle: any) => mapStore.vehicleClick(vehicle)"
         />
       </ClientOnly>
+      <!-- The lists cover a phone's whole screen: nothing to see, nothing to animate. -->
+      <Transition name="fade">
+        <MapLoader v-if="mapLoading" :class="{ 'max-md:hidden': isListPage }" />
+      </Transition>
     </div>
 
     <Transition name="header-slide">
