@@ -2,7 +2,7 @@ import { Directive, Response, ui } from 'ask-sdk-model';
 import { HandlerInput } from 'ask-sdk-core';
 import * as Alexa from 'ask-sdk-core';
 import { es, plainText, type Messages } from '../i18n/index.js';
-import { TOUCH_OPEN_STOP } from './MapAPL.js';
+import { clockText, TOUCH_OPEN_STOP } from './MapAPL.js';
 
 const IS_DEV = process.env.IS_DEV || '';
 const APL_TOKEN_CARD = "BusSalamancaToken";
@@ -104,6 +104,7 @@ export const APLUtils = {
                                                 "opacity": "@opacityNonResponse",
                                                 "when": "${@viewportProfile == @hubRoundSmall}"
                                             },
+                                            clockText({ "width": "100%", "textAlign": "center", "fontSize": "28dp" }),
                                             {
                                                 "text": t.screen.nextLines,
                                                 "textAlign": "center",
@@ -205,6 +206,7 @@ export const APLUtils = {
                                 "opacity": "@opacityNonResponse",
                                 "when": "${@viewportProfile == @hubRoundSmall}"
                             },
+                            clockText({ "width": "100%", "textAlign": "center", "fontSize": "28dp", "paddingBottom": "8dp" }),
                             {
                                 "items": [
                                     {
@@ -265,14 +267,23 @@ export const APLUtils = {
                             "headerAttributionImage": "https://m.media-amazon.com/images/I/41E21ldSofL.png",
                             "when": "${@viewportProfile != @hubRoundSmall}"
                         },
+                        // A round screen cuts off its top corners: only the time fits there.
+                        clockText({
+                            "when": "${@viewportProfile == @hubRoundSmall}",
+                            "width": "100%", "textAlign": "center", "fontSize": "28dp", "paddingTop": "48dp", "paddingBottom": "12dp"
+                        }),
                         {
-                            "type": "Text",
-                            "text": intro,
-                            "fontSize": "20dp",
-                            "maxLines": 3,
+                            "type": "Container",
+                            "when": "${@viewportProfile != @hubRoundSmall}",
+                            "direction": "row",
+                            "width": "100%",
                             "paddingLeft": "32dp",
                             "paddingRight": "32dp",
-                            "paddingBottom": "8dp"
+                            "paddingBottom": "8dp",
+                            "items": [
+                                { "type": "Text", "text": intro, "fontSize": "20dp", "maxLines": 3, "grow": 1, "shrink": 1 },
+                                clockText({ "fontSize": "24dp", "paddingLeft": "16dp" })
+                            ]
                         },
                         {
                             "type": "Sequence",

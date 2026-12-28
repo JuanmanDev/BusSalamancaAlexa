@@ -377,6 +377,25 @@ export function tickDirective(commands: any[], keepGoing: boolean, map: MapSessi
 // Documents
 // ---------------------------------------------------------------------------------------------
 
+/** How far Salamanca is ahead of UTC at `date`, in milliseconds: one hour, or two in summer. */
+export function salamancaOffset(date = new Date()): number {
+    const wall = new Date(date.toLocaleString('en-US', { timeZone: 'Europe/Madrid' }));
+    const utc = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
+    return wall.getTime() - utc.getTime();
+}
+
+/**
+ * The time now, with seconds. The device moves it on by itself: APL works the text out again as
+ * `utcTime` advances, so nothing is asked to the skill. In Salamanca's time, like the arrival
+ * times beside it, wherever the device is.
+ */
+export function clockText(style: Record<string, unknown> = {}) {
+    return {
+        type: 'Text', id: 'clock', text: `\${Time.format('HH:mm:ss', utcTime + ${salamancaOffset()})}`,
+        fontSize: 20, fontWeight: '700', color: '#FFFFFF', maxLines: 1, ...style,
+    };
+}
+
 /** A rounded button that sends a UserEvent; the skill answers it like the matching voice request. */
 export function touchButton(label: string, args: string[], opts: { background?: string; labelId?: string } = {}) {
     return {
@@ -602,7 +621,13 @@ export function stopMapDirective(opts: {
         paddingTop: 20,
         paddingBottom: 14,
         items: [
-            { type: 'Text', text: text.panelTitle(opts.stopNumber), fontSize: 14, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1.5, maxLines: 1 },
+            {
+                type: 'Container', direction: 'row', alignItems: 'center', width: '100%',
+                items: [
+                    { type: 'Text', text: text.panelTitle(opts.stopNumber), grow: 1, shrink: 1, fontSize: 14, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1.5, maxLines: 1 },
+                    clockText({ paddingLeft: 8 }),
+                ],
+            },
             { type: 'Text', text: opts.stopName || text.stop(opts.stopNumber), fontSize: 26, fontWeight: '700', color: '#FFFFFF', maxLines: 2, paddingTop: 4 },
             { type: 'Text', text: text.nextBuses, fontSize: 14, color: '#9CA3AF', paddingTop: 14, paddingBottom: 4 },
             ...rowItems,
@@ -680,6 +705,15 @@ export function fullMapDirective(opts: {
             ],
         },
     };
+    const clock = {
+        type: 'Frame',
+        position: 'absolute',
+        right: 16,
+        top: 16,
+        background: 'rgba(11,18,32,0.85)',
+        borderRadius: 14,
+        item: clockText({ fontSize: 26, paddingLeft: 16, paddingRight: 16, paddingTop: 8, paddingBottom: 8 }),
+    };
     const empty = {
         type: 'Frame',
         id: 'noBuses',
@@ -704,7 +738,7 @@ export function fullMapDirective(opts: {
             type: 'Container',
             width: '100%',
             height: '100%',
-            items: [mapLayer(opts.imageUrl, width, height, opts.attribution), card, empty],
+            items: [mapLayer(opts.imageUrl, width, height, opts.attribution), card, clock, empty],
         },
     };
     return {

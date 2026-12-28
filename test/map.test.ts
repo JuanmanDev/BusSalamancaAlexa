@@ -6,7 +6,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { envelope, intent, speechOf, startFakes, useFakes, type FakeWorld } from './fakes.ts';
 import {
-    MAP_TICK, MAX_TICKS, initialSlots, mapFromTick, mapScreen, mapStore, panelRows, updateSlots, type Slot,
+    MAP_TICK, MAX_TICKS, initialSlots, mapFromTick, mapScreen, mapStore, panelRows, salamancaOffset, updateSlots, type Slot,
 } from '../src/utils/MapAPL.ts';
 
 let world: FakeWorld;
@@ -54,6 +54,30 @@ describe('which screens get a map', () => {
     test('the side panel fits the rows it promises', () => {
         assert.equal(panelRows(480), 4);
         assert.equal(panelRows(800), 6);
+    });
+});
+
+describe('the clock', () => {
+    const CLOCK = `\${Time.format('HH:mm:ss', utcTime + ${salamancaOffset()})}`;
+
+    test('Salamanca is one hour ahead of UTC in winter and two in summer', () => {
+        assert.equal(salamancaOffset(new Date('2026-12-28T16:37:00Z')), 3_600_000);
+        assert.equal(salamancaOffset(new Date('2026-07-01T23:30:00Z')), 7_200_000);
+    });
+
+    test('every screen shows the time with seconds, worked out by the device', async () => {
+        const screens: [string, unknown, object][] = [
+            ['stop', intent('CheckAnyStopIntent', { stopNumber: '199' }), SHOW_8],
+            ['stop, round', intent('CheckAnyStopIntent', { stopNumber: '199' }), SPOT],
+            ['city', intent('ShowMapIntent'), SHOW_8],
+            ['help', intent('AMAZON.HelpIntent'), SHOW_8],
+            ['stops of a street', intent('SearchStreetIntent', { street: 'Gran Vía' }), SHOW_8],
+        ];
+        for (const [name, request, viewport] of screens) {
+            const out = await invoke(envelope(request as any, { apl: true, viewport } as any));
+            const shown = out.response.directives.find((d: any) => d.type === 'Alexa.Presentation.APL.RenderDocument');
+            assert.ok(JSON.stringify(shown.document).includes(JSON.stringify(CLOCK)), name);
+        }
     });
 });
 
