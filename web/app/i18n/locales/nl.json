@@ -194,7 +194,8 @@
     "locations": {
       "title": "GPS",
       "p1": "GPS is slecht",
-      "p2": "Slecht"
+      "p2": "Slecht",
+      "p3": "Als we de locatie van een bus niet ontvangen, plaatsen we hem op zijn route op basis van de tijd tot de volgende haltes. Je herkent hem aan het witte pictogram met een stippelrand en een klok."
     },
     "data": {
       "map": "Kaart:",
@@ -305,7 +306,8 @@
     "view_line_route": "Lijnroute bekijken",
     "bus_number": "Bus {id}",
     "heading_to": "Richting {name}",
-    "follow": "Bus volgen"
+    "follow": "Bus volgen",
+    "estimated": "Positie geschat op basis van de tijd tot de volgende haltes"
   },
   "support": {
     "title": "Steun het project",

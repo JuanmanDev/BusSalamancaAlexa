@@ -56,6 +56,7 @@ usePageSeo({ title: () => `${t('help.title')} - ${t('index.title')}`, descriptio
         </h2>
         <div class="space-y-4 text-gray-600 dark:text-gray-300" v-html="$t('help.locations.p1')"></div>
         <div class="space-y-4 text-gray-600 dark:text-gray-300 mt-4" v-html="$t('help.locations.p2')"></div>
+        <p class="text-gray-600 dark:text-gray-300 mt-4">{{ $t('help.locations.p3') }}</p>
       </section>
 
       <!-- Data Source -->

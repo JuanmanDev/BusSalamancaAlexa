@@ -49,7 +49,7 @@ export interface BusVehicle {
     delay?: number
     destination?: string
     timestamp?: number
-    /** Worked out from the timetable, not a GPS position. */
+    /** Placed by the time left to its next stops, not by its GPS. */
     isEstimate?: boolean
 }
 

@@ -8,8 +8,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fetchPositions } from './positions'
-import { fetchVehiclesFromHubs, type BusVehicle } from './vehicle_aggregator'
+import { currentVehicles } from './vehicle_aggregator'
 import { loadStops } from './catalogues'
 import { fitFrame, frameQuery, isInside, project, type MapFrame } from './mapFrame'
 import type { MapStop, MapTheme, RouteLine } from './mapRender'
@@ -178,18 +177,11 @@ export function pictureUrl(scene: MapScene, theme: MapTheme): string {
 }
 
 /**
- * Live buses projected onto the frame. Same source and fallback as the website's map, so the
+ * Live buses projected onto the frame. Same source as the website's map, so the
  * screen and the site never disagree about where a bus is.
  */
 export async function frameVehicles(frame: MapFrame, lines: string[]): Promise<MapVehicle[]> {
-    let vehicles: BusVehicle[] = []
-    try {
-        vehicles = await fetchPositions()
-    } catch {
-        // Logged by fetchPositions or the API's brake; the hubs answer instead.
-    }
-    if (!vehicles.length) vehicles = await fetchVehiclesFromHubs()
-
+    const vehicles = await currentVehicles()
     const wanted = new Set(lines)
     const out: MapVehicle[] = []
     for (const v of vehicles) {

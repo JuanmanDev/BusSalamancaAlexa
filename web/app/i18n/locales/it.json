@@ -194,7 +194,8 @@
     "locations": {
       "title": "GPS",
       "p1": "Segnale.",
-      "p2": "Bus spariti."
+      "p2": "Bus spariti.",
+      "p3": "Quando non riceviamo la posizione di un autobus, lo collochiamo sul percorso in base al tempo che manca alle prossime fermate. Si riconosce dall'icona bianca con bordo tratteggiato e un orologio."
     },
     "data": {
       "map": "Mappa:",
@@ -305,7 +306,8 @@
     "view_line_route": "Vedi percorso della linea",
     "bus_number": "Autobus {id}",
     "heading_to": "Verso {name}",
-    "follow": "Segui l'autobus"
+    "follow": "Segui l'autobus",
+    "estimated": "Posizione stimata in base al tempo che manca alle sue fermate"
   },
   "support": {
     "title": "Sostieni il progetto",

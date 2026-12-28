@@ -194,7 +194,8 @@
     "locations": {
       "title": "Gps",
       "p1": "GPS",
-      "p2": "Falha"
+      "p2": "Falha",
+      "p3": "Quando não recebemos a localização de um autocarro, colocamo-lo no percurso segundo o tempo que falta para as próximas paragens. Distingue-se pelo ícone branco com contorno tracejado e um relógio."
     },
     "data": {
       "map": "Mapa:",
@@ -305,7 +306,8 @@
     "view_line_route": "Ver percurso da linha",
     "bus_number": "Autocarro {id}",
     "heading_to": "Para {name}",
-    "follow": "Seguir autocarro"
+    "follow": "Seguir autocarro",
+    "estimated": "Posição estimada pelo tempo que falta para as suas paragens"
   },
   "support": {
     "title": "Apoie o projeto",

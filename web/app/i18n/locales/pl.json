@@ -194,7 +194,8 @@
     "locations": {
       "title": "Lokalizacje GPS",
       "p1": "Słabo",
-      "p2": "Gubi się"
+      "p2": "Gubi się",
+      "p3": "Gdy nie dociera do nas lokalizacja autobusu, umieszczamy go na trasie według czasu pozostałego do kolejnych przystanków. Wyróżnia go biała ikona z przerywaną ramką i zegarem."
     },
     "data": {
       "map": "Mapa:",
@@ -305,7 +306,8 @@
     "view_line_route": "Zobacz trasę linii",
     "bus_number": "Autobus {id}",
     "heading_to": "Kierunek: {name}",
-    "follow": "Śledź autobus"
+    "follow": "Śledź autobus",
+    "estimated": "Pozycja oszacowana na podstawie czasu do kolejnych przystanków"
   },
   "support": {
     "title": "Wesprzyj projekt",

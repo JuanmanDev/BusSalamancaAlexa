@@ -197,7 +197,7 @@ export function createFlatMap(container: HTMLElement, options: {
                 const marker = L.marker([lat, lng], {
                     icon: L.divIcon({ className: `flat-map-icon flat-map-${kind} is-${p.state}`, html, iconSize: [0, 0] }),
                     pane: p.state === 'chosen' ? 'chosen' : pane,
-                    opacity: p.ghost ? 0.55 : OPACITY[p.state] ?? 1,
+                    opacity: OPACITY[p.state] ?? 1,
                     zIndexOffset: p.state === 'highlighted' ? 10_000 : 0,
                     // Hundreds of tab stops nobody could tell apart: the lists are the accessible way.
                     keyboard: false,
@@ -215,7 +215,7 @@ export function createFlatMap(container: HTMLElement, options: {
 
     const drawStops = iconLayer('stop', 'stops', p => [imageElement(pictureOf(p.icon, () => drawStopIcon(p.icon.split(':')[1].split(',').filter(Boolean))))])
     const drawVehicles = iconLayer('vehicle', 'vehicles', (p) => {
-        const parts = [imageElement(pictureOf(p.icon, () => drawVehicleIcon(p.lineId)))]
+        const parts = [imageElement(pictureOf(p.icon, () => drawVehicleIcon(p.lineId, p.ghost)))]
         if (p.bearing) {
             const arrow = imageElement(pictureOf(p.arrow, () => drawArrowIcon(p.lineId)), undefined, p.bearing)
             arrow.className = 'flat-map-arrow'

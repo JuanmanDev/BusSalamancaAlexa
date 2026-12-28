@@ -268,7 +268,13 @@ export async function fetchArrivals(stopId: string) {
     }
 }
 
-async function fetchSoapArrivals(stopId: string) {
+/** "785 m" → 785; null when it is missing or garbage (the feed has said 75 km). */
+function parseMetres(text: unknown): number | null {
+    const metres = parseFloat(String(text ?? ''))
+    return Number.isFinite(metres) && Math.abs(metres) <= 20_000 ? metres : null
+}
+
+export async function fetchSoapArrivals(stopId: string) {
     const innerXml = `
       <n4:PreviewInterval xmlns:n4="http://www.siri.org.uk/siri">PT30M</n4:PreviewInterval>
       <n4:MonitoringRef xmlns:n4="http://www.siri.org.uk/siri">${stopId}</n4:MonitoringRef>
@@ -305,6 +311,13 @@ async function fetchSoapArrivals(stopId: string) {
                 latitude: parseFloat(journey.VehicleLocation.Latitude),
                 longitude: parseFloat(journey.VehicleLocation.Longitude)
             } : undefined,
+            // For the map (vehicleEstimate.ts). Not `distance`: that one feeds arrivalTrust.ts,
+            // which has only been tuned on the JSON source.
+            track: {
+                bearing: parseFloat(journey.Bearing) || 0,
+                directionId: String(journey.DirectionRef || ''),
+                distance: parseMetres(call.DistanceFromStop),
+            },
             isEstimate: !call.ExpectedArrivalTime && !call.ExpectedDepartureTime
         }
     }).sort((a: any, b: any) => a.minutesRemaining - b.minutesRemaining)

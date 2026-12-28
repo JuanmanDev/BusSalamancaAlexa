@@ -1,0 +1,129 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { type BusTrack, ESTIMATE_MAX_MS, metresBetween, placeBus, placeListed, type StopCall, updateTrack } from '../server/utils/vehicleEstimate.ts'
+
+// A street going east, 1 km between stops a–d; the buses come back along the next street north.
+const LAT = 40.96
+const M = 1 / (111_320 * Math.cos(LAT * Math.PI / 180)) // a metre, in degrees east
+const at = (metres: number, north = 0) => ({ lat: LAT + north / 111_320, lng: -5.68 + metres * M })
+const OUT = { id: '11', points: [0, 1000, 2000, 3000].map(m => at(m)), stops: ['a', 'b', 'c', 'd'], at: [0, 1, 2, 3] }
+const BACK = { id: '22', points: [3000, 2000, 1000, 0].map(m => at(m, 100)), stops: ['d2', 'c2', 'b2', 'a2'], at: [0, 1, 2, 3] }
+const SHAPES = [OUT, BACK]
+const STOPS = new Map([...OUT.stops.map((s, i) => [s, OUT.points[i]!] as const), ...BACK.stops.map((s, i) => [s, BACK.points[i]!] as const)])
+
+const T0 = Date.UTC(2026, 11, 28, 16)
+const call = (stopId: string, distance: number | null, seconds: number, directionId = '11', readAt = T0): StopCall =>
+    ({ stopId, directionId, distance, expectedMs: readAt + seconds * 1000, readAt })
+function track(metres: number, calls: StopCall[], more: Partial<BusTrack> = {}, north = 0): BusTrack {
+    const { lat, lng } = at(metres, north)
+    const seen = { id: '7', lineId: '1', lineName: '', destination: 'Delta', latitude: lat, longitude: lng, bearing: 0, seenAt: T0, ...more }
+    return calls.reduce<BusTrack | undefined>((old, c) => updateTrack(old, { ...seen, seenAt: c.readAt }, c), undefined)!
+}
+/** Metres from the start of the street. */
+const placeOf = (bus: { longitude: number } | null) => Math.round((bus!.longitude + 5.68) / M)
+const near = (actual: number, expected: number, by = 5) => assert.ok(Math.abs(actual - expected) <= by, `${actual} should be about ${expected}`)
+
+test('a recent position is kept, and the heading comes from the street', () => {
+    const bus = placeBus(track(500, [call('c', 1500, 300)]), SHAPES, STOPS, T0 + 10_000)!
+    assert.equal(bus.isEstimate, false)
+    near(placeOf(bus), 500)
+    near(bus.bearing, 90, 1)
+    const back = placeBus(track(500, [call('a2', 500, 100, '22')], {}, 100), SHAPES, STOPS, T0)!
+    near(back.bearing, 270, 1)
+})
+
+test('without streets the position and the heading of the feed stand', () => {
+    const bus = placeBus(track(500, [call('c', 1500, 300)], { bearing: 45 }), undefined, STOPS, T0)!
+    assert.deepEqual([bus.bearing, bus.isEstimate], [45, false])
+    assert.equal(placeBus(track(500, [call('c', 1500, 300)]), undefined, STOPS, T0 + 120_000), null)
+})
+
+test('a bus no stop lists any more moves on by the time it has left, and never past the stop', () => {
+    const lost = track(500, [call('c', 1500, 300)])
+    const after = (s: number) => placeBus(lost, SHAPES, STOPS, T0 + s * 1000)
+    assert.equal(after(100)!.isEstimate, true)
+    const places = [60, 100, 200, 299].map(s => placeOf(after(s)))
+    assert.deepEqual(places, [...places].sort((a, b) => a - b))
+    assert.ok(places[0]! > 500 && places.at(-1)! <= 2000)
+    near(places[1]!, 500 + 1500 * 0.75 / 3)
+    assert.equal(after(301), null, 'past the last stop it is known to reach, nobody knows')
+})
+
+test('an estimate does not outlive what is known', () => {
+    const lost = track(0, [call('d', 3000, 1500)])
+    assert.ok(placeBus(lost, SHAPES, STOPS, T0 + ESTIMATE_MAX_MS))
+    assert.equal(placeBus(lost, SHAPES, STOPS, T0 + ESTIMATE_MAX_MS + 1000), null)
+})
+
+test('a stop passed meanwhile moves the bus up to it', () => {
+    const lost = track(500, [call('b', 500, 60), call('d', 2500, 600)])
+    near(placeOf(placeBus(lost, SHAPES, STOPS, T0 + 61_000)), 1000, 10)
+})
+
+test('a position that contradicts the metres left is not believed', () => {
+    // It says it is at the start of the street, 2 km from c in a straight line, with 200 m left.
+    const wrong = placeBus(track(0, [call('c', 200, 40)]), SHAPES, STOPS, T0)!
+    assert.equal(wrong.isEstimate, true)
+    near(placeOf(wrong), 1800)
+    const nowhere = placeBus(track(0, [call('c', 200, 40)], { latitude: 0, longitude: 0 }), SHAPES, STOPS, T0)!
+    near(placeOf(nowhere), 1800)
+})
+
+test('a position stuck while the metres left go down is not believed either', () => {
+    const later = T0 + 20_000
+    const stuck = track(500, [call('c', 1500, 300), call('c', 1200, 240, '11', later)])
+    const bus = placeBus(stuck, SHAPES, STOPS, later)!
+    assert.equal(bus.isEstimate, true)
+    near(placeOf(bus), 800)
+    // Parked: neither changes.
+    assert.equal(placeBus(track(500, [call('c', 1500, 300), call('c', 1500, 300, '11', later)]), SHAPES, STOPS, later)!.isEstimate, false)
+})
+
+test('a bus ending its trip is placed on it, though the stop that lists it is on the way back', () => {
+    // 500 m to the end of the street, and 1 km more back to c2.
+    const turning = track(2500, [call('c2', 1500, 300, '22')])
+    const now = placeBus(turning, SHAPES, STOPS, T0)!
+    near(now.bearing, 90, 1)
+    const soon = placeBus(turning, SHAPES, STOPS, T0 + 100_000)!
+    near(placeOf(soon), 2500 + 1500 * 0.75 / 3, 40)
+    const back = placeBus(turning, SHAPES, STOPS, T0 + 250_000)!
+    near(back.bearing, 270, 1)
+    assert.ok(metresBetween({ lat: back.latitude, lng: back.longitude }, at(placeOf(back), 100)) < 5)
+})
+
+test('a jump is accepted when the metres left agree with it', () => {
+    const later = T0 + 60_000
+    const seen = { id: '7', lineId: '1', lineName: '', destination: '', bearing: 0 }
+    const p = at(0), q = at(2800)
+    let bus = updateTrack(undefined, { ...seen, latitude: p.lat, longitude: p.lng, seenAt: T0 }, call('d', 3000, 600))
+    bus = updateTrack(bus, { ...seen, latitude: q.lat, longitude: q.lng, seenAt: later }, call('d', 200, 40, '11', later))
+    near(placeOf(placeBus(bus, SHAPES, STOPS, later)), 2800)
+})
+
+test('a new line forgets the calls of the one before', () => {
+    const bus = track(500, [call('c', 1500, 300)])
+    const other = updateTrack(bus, { ...bus, lineId: '2', seenAt: T0 + 1000 }, call('b', 500, 60, '11', T0 + 1000))
+    assert.equal(other.calls.length, 1)
+})
+
+test('the operator\'s list: the stops give the heading, and replace a position that cannot be true', () => {
+    const known = track(500, [call('c', 1500, 300)])
+    const listed = (metres: number, north = 0, bearing = 0) => ({ lineId: '1', latitude: at(metres, north).lat, longitude: at(metres, north).lng, bearing })
+    const put = (bus: ReturnType<typeof listed>, seconds = 20, seen: BusTrack | null = known) => placeListed(bus, seen ?? undefined, SHAPES, STOPS, T0 + seconds * 1000)!
+
+    const fine = put(listed(600))
+    assert.equal(fine.isEstimate, false)
+    near(placeOf(fine), 600)
+    near(fine.bearing, 90, 1)
+
+    const lost = put(listed(500, 4000))
+    assert.equal(lost.isEstimate, true, 'four kilometres off the street')
+    near(placeOf(lost), 575, 10)
+    assert.equal(put({ lineId: '1', latitude: 0, longitude: 0, bearing: 0 }, 100).isEstimate, true, 'no position, last listed a while ago')
+
+    // Nothing newer to check it with: the list stands, or the bus is not drawn.
+    assert.deepEqual([put(listed(900, 0, 45), 100).bearing, put(listed(900, 0, 45), 100).isEstimate], [45, false])
+    assert.equal(put(listed(900, 0, 45), 0, null).bearing, 45)
+    assert.equal(put({ lineId: '1', latitude: 0, longitude: 0, bearing: 0 }, 0, null), null)
+    assert.equal(put({ ...listed(500, 4000), lineId: '2' }).isEstimate, false, 'on another line now')
+})

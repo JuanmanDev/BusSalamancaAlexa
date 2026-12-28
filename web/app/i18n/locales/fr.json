@@ -194,7 +194,8 @@
     "locations": {
       "title": "GPS",
       "p1": "Peut être imprécise.",
-      "p2": "Le signal GPS."
+      "p2": "Le signal GPS.",
+      "p3": "Quand la position d'un bus ne nous parvient pas, nous le plaçons sur son trajet d'après le temps restant jusqu'à ses prochains arrêts. Il se reconnaît à l'icône blanche au bord en pointillés avec une horloge."
     },
     "data": {
       "map": "Carte :",
@@ -305,7 +306,8 @@
     "view_line_route": "Voir l'itinéraire de la ligne",
     "bus_number": "Bus {id}",
     "heading_to": "Vers {name}",
-    "follow": "Suivre le bus"
+    "follow": "Suivre le bus",
+    "estimated": "Position estimée d'après le temps restant jusqu'à ses arrêts"
   },
   "support": {
     "title": "Soutenir le projet",

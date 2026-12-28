@@ -194,7 +194,8 @@
     "locations": {
       "title": "GPS",
       "p1": "Signal",
-      "p2": "Verlust"
+      "p2": "Verlust",
+      "p3": "Wenn uns die Position eines Busses nicht erreicht, setzen wir ihn anhand der Zeit bis zu seinen nächsten Haltestellen auf die Strecke. Zu erkennen am weißen Symbol mit gestricheltem Rand und einer Uhr."
     },
     "data": {
       "map": "Karte:",
@@ -305,7 +306,8 @@
     "view_line_route": "Linienroute anzeigen",
     "bus_number": "Bus {id}",
     "heading_to": "Richtung {name}",
-    "follow": "Bus folgen"
+    "follow": "Bus folgen",
+    "estimated": "Position geschätzt nach der Zeit bis zu den nächsten Haltestellen"
   },
   "support": {
     "title": "Projekt unterstützen",

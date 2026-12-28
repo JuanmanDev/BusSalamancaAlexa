@@ -64,6 +64,11 @@ async function goToLine(lineId: string) {
         {{ destination ? $t('map_card.heading_to', { name: destination }) : $t('map_card.en_route') }}
       </p>
 
+      <p v-if="vehicle.isEstimate" class="mt-2 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200" data-estimated>
+        <UIcon name="i-lucide-clock" class="w-5 h-5 shrink-0 text-primary-500" aria-hidden="true" />
+        {{ $t('map_card.estimated') }}
+      </p>
+
       <p v-if="mapStore.waitingStop" class="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
         <UIcon name="i-lucide-map-pin" class="w-5 h-5 shrink-0 text-primary-500" aria-hidden="true" />
         <span class="flex-1 min-w-0 truncate">{{ mapStore.waitingStop.name }}</span>

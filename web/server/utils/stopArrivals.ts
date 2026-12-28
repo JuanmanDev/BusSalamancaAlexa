@@ -5,6 +5,7 @@ import { arrivalModel, learnFromStop, predictArrival } from './arrivalPredictor'
 import { closuresOnLine } from './trafficClosures'
 import { loadLines, loadStops } from './catalogues'
 import { fetchPositions } from './positions'
+import { noteVehicles } from './vehicle_aggregator'
 import {
     type ArrivalStatus, type GeoPoint, type LostBus, type PositionEstimate,
     AT_STOP_M, assessArrival, estimateFromDistance, followLostBus, loseBus, replaces, STILL_TOLERANCE_M, usableDistance, waitForTimetable,
@@ -131,6 +132,7 @@ async function refresh(stopId: string): Promise<StopArrivalsSnapshot> {
     if (fresh.some(a => !a.destination)) await warmDirections()
 
     learnFromStop(stopId, fresh, observedAt)
+    noteVehicles(stopId, fresh, observedAt)
 
     for (const arrival of fresh) {
         if (arrival.vehicleRef && arrival.lineId) {
@@ -330,7 +332,7 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
             // and named; the minutes are not moved, nobody has measured by how much.
             const closures = closuresOnLine(arrival.lineId, now).map(c => ({ street: c.street, until: c.to }))
             const approximate = prediction.approximate || closures.length > 0
-            const { distance: _distance, lost: _lost, stillSince: _since, stillFrom: _from, ...rest } = arrival
+            const { distance: _distance, lost: _lost, stillSince: _since, stillFrom: _from, track: _track, ...rest } = arrival
             // SIRI sometimes leaves the destination empty. Fill it from the line's catalogue for
             // what is shown only: the prediction above keeps keying on what SIRI said, so the
             // history already recorded stays reachable.

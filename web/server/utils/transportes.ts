@@ -136,6 +136,12 @@ export async function fetchTransportesArrivals(stopId: string) {
             location: Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0
                 ? { latitude, longitude }
                 : undefined,
+            // For the map (vehicleEstimate.ts); this source does not say the direction's id.
+            track: {
+                bearing: parseFloat(visit.bearing) || 0,
+                directionId: '',
+                distance: Math.abs(parseFloat(visit.distance)) <= 20_000 ? parseFloat(visit.distance) : null,
+            },
             isEstimate: !expected,
         }
     }).sort((a, b) => a.minutesRemaining - b.minutesRemaining)

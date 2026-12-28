@@ -194,7 +194,8 @@
     "locations": {
       "title": "Locati",
       "p1": "Gps",
-      "p2": "Eroare"
+      "p2": "Eroare",
+      "p3": "Când nu primim locația unui autobuz, îl plasăm pe traseu după timpul rămas până la următoarele stații. Îl recunoști după pictograma albă cu margine întreruptă și un ceas."
     },
     "data": {
       "map": "Hartă:",
@@ -305,7 +306,8 @@
     "view_line_route": "Vezi traseul liniei",
     "bus_number": "Autobuz {id}",
     "heading_to": "Spre {name}",
-    "follow": "Urmărește autobuzul"
+    "follow": "Urmărește autobuzul",
+    "estimated": "Poziție estimată după timpul rămas până la stațiile sale"
   },
   "support": {
     "title": "Susține proiectul",

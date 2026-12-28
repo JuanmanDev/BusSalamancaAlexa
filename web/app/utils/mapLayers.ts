@@ -58,6 +58,7 @@ export type MarkerState = 'highlighted' | 'dimmed' | 'normal' | 'chosen'
 
 const STOP_ICON_PREFIX = 'bus-stop:'
 const VEHICLE_ICON_PREFIX = 'bus-vehicle:'
+const ESTIMATED_ICON_PREFIX = 'bus-estimated:'
 const ARROW_ICON_PREFIX = 'bus-arrow:'
 const CLOSURE_ICON = 'bus-closure'
 const STOP_ICON_SIZE = 24
@@ -67,8 +68,8 @@ export function stopIconId(lines: string[] | undefined): string {
     return STOP_ICON_PREFIX + (lines ?? []).join(',')
 }
 
-export function vehicleIconId(lineId: string): string {
-    return VEHICLE_ICON_PREFIX + lineId
+export function vehicleIconId(lineId: string, estimated = false): string {
+    return (estimated ? ESTIMATED_ICON_PREFIX : VEHICLE_ICON_PREFIX) + lineId
 }
 
 function pixelRatio() {
@@ -125,6 +126,9 @@ const BUS_GLYPH = [
     'M9 18h5', 'M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
 ]
 
+// Lucide "clock": the bus is where its times say, not where its GPS does.
+const CLOCK_GLYPH = ['M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20', 'M12 6v6l4 2']
+
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
     ctx.beginPath()
     ctx.moveTo(x + r, y)
@@ -135,8 +139,11 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.closePath()
 }
 
-/** The old DOM pill: line colour, white border, bus glyph and the line number. */
-export function drawVehicleIcon(lineId: string, ratio = pixelRatio()) {
+/**
+ * The old DOM pill: line colour, white border, bus glyph and the line number. A bus placed by its
+ * times is the other way round, white with a dashed edge and a clock, to be told apart at a glance.
+ */
+export function drawVehicleIcon(lineId: string, estimated = false, ratio = pixelRatio()) {
     const font = `700 14px ${getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'}`
     const measure = document.createElement('canvas').getContext('2d')!
     measure.font = font
@@ -151,27 +158,32 @@ export function drawVehicleIcon(lineId: string, ratio = pixelRatio()) {
     ctx.shadowColor = 'rgba(0,0,0,0.28)'
     ctx.shadowBlur = 4
     ctx.shadowOffsetY = 1.5
-    ctx.fillStyle = getLineColorHex(lineId)
+    ctx.fillStyle = estimated ? '#ffffff' : getLineColorHex(lineId)
     roundRect(ctx, 1, 1, width - 2, height - 2, 12)
     ctx.fill()
     ctx.restore()
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 2
-    roundRect(ctx, 1, 1, width - 2, height - 2, 12)
+    ctx.save()
+    ctx.strokeStyle = estimated ? getLineColorHex(lineId) : '#ffffff'
+    ctx.lineWidth = estimated ? 3 : 2
+    if (estimated) ctx.setLineDash([5, 3])
+    const edge = estimated ? 2.5 : 1
+    roundRect(ctx, edge, edge, width - edge * 2, height - edge * 2, 12 - edge + 1)
     ctx.stroke()
+    ctx.restore()
+    const ink = estimated ? '#111827' : '#ffffff'
 
     const glyphX = (width - (16 + 5 + textWidth)) / 2
     ctx.save()
     ctx.translate(glyphX, (height - 16) / 2)
     ctx.scale(16 / 24, 16 / 24)
-    ctx.strokeStyle = '#ffffff'
+    ctx.strokeStyle = ink
     ctx.lineWidth = 3
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    for (const d of BUS_GLYPH) ctx.stroke(new Path2D(d))
+    for (const d of estimated ? CLOCK_GLYPH : BUS_GLYPH) ctx.stroke(new Path2D(d))
     ctx.restore()
 
-    ctx.fillStyle = '#ffffff'
+    ctx.fillStyle = ink
     ctx.font = font
     ctx.textBaseline = 'middle'
     ctx.fillText(lineId, glyphX + 16 + 5, height / 2 + 1)
@@ -266,6 +278,9 @@ export function handleMissingImage(map: MlMap, id: string) {
             map.addImage(id, image, { pixelRatio: ratio })
         } else if (id.startsWith(VEHICLE_ICON_PREFIX)) {
             const { image, ratio } = drawVehicleIcon(id.slice(VEHICLE_ICON_PREFIX.length))
+            map.addImage(id, image, { pixelRatio: ratio })
+        } else if (id.startsWith(ESTIMATED_ICON_PREFIX)) {
+            const { image, ratio } = drawVehicleIcon(id.slice(ESTIMATED_ICON_PREFIX.length), true)
             map.addImage(id, image, { pixelRatio: ratio })
         } else if (id.startsWith(ARROW_ICON_PREFIX)) {
             const { image, ratio } = drawArrowIcon(id.slice(ARROW_ICON_PREFIX.length))
@@ -389,7 +404,7 @@ export function installBusLayers(map: MlMap, opts: { dark: boolean }) {
                 'symbol-sort-key': sortByState,
             },
             paint: {
-                'icon-opacity': ['case', ['==', ['get', 'state'], 'chosen'], 0, ['==', ['get', 'state'], 'dimmed'], 0.3, ['get', 'ghost'], 0.55, 1],
+                'icon-opacity': ['case', ['==', ['get', 'state'], 'chosen'], 0, ['==', ['get', 'state'], 'dimmed'], 0.3, 1],
             },
         },
         [BUS_LAYERS.stops]: {
@@ -503,7 +518,7 @@ export function vehiclesCollection(
             properties: {
                 id: vehicle.id,
                 lineId: vehicle.lineId,
-                icon: vehicleIconId(vehicle.lineId),
+                icon: vehicleIconId(vehicle.lineId, vehicle.isEstimate),
                 color: getLineColorHex(vehicle.lineId),
                 state: stateOf(vehicle),
                 ghost: !!vehicle.isEstimate,

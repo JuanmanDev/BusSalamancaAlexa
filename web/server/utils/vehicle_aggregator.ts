@@ -1,6 +1,9 @@
-
-import { fetchArrivals } from './siri'
+import { fetchArrivals, fetchSoapArrivals } from './siri'
+import { fetchPositions } from './positions'
 import { learnFromStop } from './arrivalPredictor'
+import { loadStops } from './catalogues'
+import { lineShapes, type LineShapes } from './lineGeometry'
+import { type BusTrack, ESTIMATE_MAX_MS, placeBus, placeListed, updateTrack } from './vehicleEstimate'
 
 export interface BusVehicle {
     id: string
@@ -11,49 +14,45 @@ export interface BusVehicle {
     bearing?: number
     destination: string
     delay?: number
+    /** Placed by the time left to its next stops, not by its GPS. */
     isEstimate?: boolean
     timestamp?: number
 }
 
-// Hub stops chosen based on line coverage analysis (Salamanca)
-// 41: Avda. Mirat, 43 (13 lines)
-// 103: Pº. Canalejas, 12 (9 lines)
-// 100: Avda. De Los Maristas, 1 (5 lines)
-// 36: Pº. San Vicente, 106 (9 lines)
-// 222: C/ Gran Vía, 38 (6 lines)
-// 41: Avda. Mirat, 43 (13 lines)
-// 103: Pº. Canalejas, 12 (9 lines)
-// 100: Avda. De Los Maristas, 1 (5 lines)
-// 36: Pº. San Vicente, 106 (9 lines)
-// 222: C/ Gran Vía, 38 (6 lines)
-// TODO: Replace '99999' with actual Stop ID for Campus Unamuno/Filiberto Villalobos for Line 7
-// Line 7: Campus Unamuno - Prosperidad. Needs a stop that it passes. 
-const HUB_STOPS = ['41', '103', '100', '36', '222', '131'] // Added 312 (Hospital?) as guess, verify.
+// Stops that between them list the buses on the street. Measured on 28 Dec 2026: the first six
+// saw 49 of 61 buses; with the ends of the lines that miss the centre, all of them.
+// 41: Avda. Mirat, 43 · 103: Pº. Canalejas, 12 · 100: Avda. De Los Maristas, 1
+// 36: Pº. San Vicente, 106 · 222: C/ Gran Vía, 38 · 131: line 7
+const HUB_STOPS = ['41', '103', '100', '36', '222', '131', '301', '39', '246', '230', '79']
 
-interface VehicleState {
-    data: BusVehicle
-    lastUpdated: number
-    isEstimate: boolean
-}
+/** What the stops have said of each bus. */
+const tracks = new Map<string, BusTrack>()
 
-// Global state map to persist vehicles across polls
-const vehicleStateMap = new Map<string, VehicleState>()
-const REMOVE_TIMEOUT = 15 * 60 * 1000 // 15 minutes
-
-// Helper to calculate distance in meters between two coordinates
-function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 6371e3; // metres
-    const φ1 = lat1 * Math.PI / 180;
-    const φ2 = lat2 * Math.PI / 180;
-    const Δφ = (lat2 - lat1) * Math.PI / 180;
-    const Δλ = (lon2 - lon1) * Math.PI / 180;
-
-    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-        Math.cos(φ1) * Math.cos(φ2) *
-        Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-    return R * c;
+/**
+ * Learns where the buses are from the arrivals of one stop: the hubs below, and any other stop
+ * someone is looking at, which costs no extra call.
+ */
+export function noteVehicles(stopId: string, arrivals: any[], readAt: number): void {
+    for (const a of arrivals) {
+        if (!a.vehicleRef || !a.lineId) continue
+        const id = String(a.vehicleRef)
+        tracks.set(id, updateTrack(tracks.get(id), {
+            id,
+            lineId: String(a.lineId),
+            lineName: a.lineName,
+            destination: a.destination,
+            latitude: a.location?.latitude ?? NaN,
+            longitude: a.location?.longitude ?? NaN,
+            bearing: a.track?.bearing || 0,
+            seenAt: readAt,
+        }, {
+            stopId,
+            directionId: a.track?.directionId || null,
+            distance: a.track?.distance ?? null,
+            expectedMs: Date.parse(a.expectedArrivalTime),
+            readAt,
+        }))
+    }
 }
 
 /**
@@ -62,112 +61,86 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
  * thousands of calls an hour. One run serves everyone for HUBS_TTL_MS.
  */
 const HUBS_TTL_MS = 20_000
-let hubsCache: { data: BusVehicle[], timestamp: number } | null = null
-let hubsInflight: Promise<BusVehicle[]> | null = null
+/** With the operator's list of positions working, the stops only check it: half as often will do. */
+const HUBS_CHECK_TTL_MS = 40_000
+let hubsReadAt = 0
+let hubsInflight: Promise<void> | null = null
 
-export async function fetchVehiclesFromHubs(): Promise<BusVehicle[]> {
-    if (hubsCache && Date.now() - hubsCache.timestamp < HUBS_TTL_MS) return hubsCache.data
-    hubsInflight ??= aggregateHubs()
-        .then((data) => { hubsCache = { data, timestamp: Date.now() }; return data })
-        .finally(() => { hubsInflight = null })
-    return await hubsInflight
+async function readHubs(read: typeof fetchArrivals): Promise<void> {
+    const results = await Promise.allSettled(HUB_STOPS.map(id => read(id)))
+    const now = Date.now()
+    // Failed or not: the next run waits its turn, and the buses already known are estimated.
+    hubsReadAt = now
+    const failed = results.filter(r => r.status === 'rejected')
+    if (failed.length) console.warn(`[vehicles] ${failed.length} of ${HUB_STOPS.length} stops did not answer:`, (failed[0]!.reason as Error)?.message)
+    results.forEach((result, i) => {
+        if (result.status !== 'fulfilled') return
+        // The same answers teach the arrival model, at no extra cost to SIRI.
+        learnFromStop(HUB_STOPS[i]!, result.value, now)
+        noteVehicles(HUB_STOPS[i]!, result.value, now)
+    })
 }
 
-async function aggregateHubs(): Promise<BusVehicle[]> {
+/** The streets and stops buses are placed on; without them, GPS positions still work. */
+const STREETS_TTL_MS = 60_000
+let streets: { shapes: LineShapes, stops: Map<string, { lat: number, lng: number }>, at: number } | null = null
+async function loadStreets() {
+    if (streets && Date.now() - streets.at < STREETS_TTL_MS) return streets
     try {
-        const promises = HUB_STOPS.map(id => fetchArrivals(id))
-        const results = await Promise.all(promises)
-
-        const now = Date.now()
-        // The same answers teach the arrival model, at no extra cost to SIRI.
-        results.forEach((arrivals, i) => learnFromStop(HUB_STOPS[i]!, arrivals, now))
-        const seenVehicleIds = new Set<string>()
-
-        // 1. Process new arrivals
-        results.flat().forEach(arrival => {
-            if (arrival.vehicleRef && arrival.location) {
-                seenVehicleIds.add(arrival.vehicleRef)
-
-                const existing = vehicleStateMap.get(arrival.vehicleRef)
-                let itemTimestamp = now
-
-                let finalLat = arrival.location.latitude
-                let finalLng = arrival.location.longitude
-
-                if (existing) {
-                    const sameLocation = existing.data.latitude === arrival.location.latitude &&
-                        existing.data.longitude === arrival.location.longitude;
-
-                    if (sameLocation) {
-                        itemTimestamp = existing.data.timestamp || existing.lastUpdated
-                    } else if (existing.data.lineId === arrival.lineId) {
-                        // Check for GPS glitches (buses jumping wildly on the same line)
-                        const distMeters = calculateDistance(existing.data.latitude, existing.data.longitude, arrival.location.latitude, arrival.location.longitude)
-
-                        // If it jumped more than 1500 meters (1.5km) in a single update, it's likely a GPS error.
-                        // We reject the new coordinate and keep the old one, but we still update the timestamp so it stays alive
-                        if (distMeters > 1500) {
-                            // console.warn(`[Aggregator] GPS Glitch on ${arrival.vehicleRef}: jumped ${Math.round(distMeters)}m. Ignoring new coordinate.`);
-                            finalLat = existing.data.latitude
-                            finalLng = existing.data.longitude
-                            itemTimestamp = existing.data.timestamp || existing.lastUpdated
-                        }
-                    }
-                }
-
-                // Update State
-                vehicleStateMap.set(arrival.vehicleRef, {
-                    data: {
-                        id: arrival.vehicleRef,
-                        lineId: arrival.lineId,
-                        lineName: arrival.lineName,
-                        latitude: finalLat,
-                        longitude: finalLng,
-                        destination: arrival.destination,
-                        bearing: 0,
-                        delay: 0,
-                        isEstimate: false, // Fresh data
-                        timestamp: itemTimestamp
-                    },
-                    lastUpdated: now,
-                    isEstimate: false
-                })
-            }
-        })
-
-        // 2. Prune and Estimate
-        const activeVehicles: BusVehicle[] = []
-
-        for (const [id, state] of vehicleStateMap.entries()) {
-            if (seenVehicleIds.has(id)) {
-                // Was just updated
-                activeVehicles.push(state.data)
-            } else {
-                // Missing in this fetch
-                const age = now - state.lastUpdated
-
-                if (age > REMOVE_TIMEOUT) {
-                    // Remove stale
-                    vehicleStateMap.delete(id)
-                } else {
-                    // Key "Alive" as Estimate
-                    state.isEstimate = true
-                    state.data.isEstimate = true
-                    // Ideally we would update position based on velocity/path, 
-                    // but for now we just hold position.
-                    // The user mentioned "update based on expectedArrivalTime".
-                    // But we don't store the full arrival object here easily.
-                    // Doing simple "ghost" mode.
-                    activeVehicles.push(state.data)
-                }
-            }
+        const [shapes, stops] = await Promise.all([lineShapes(), loadStops()])
+        streets = {
+            shapes,
+            stops: new Map((stops as any[]).filter(s => s.latitude && s.longitude).map(s => [String(s.id), { lat: s.latitude, lng: s.longitude }])),
+            at: Date.now(),
         }
-
-        // console.log(`[Aggregator] Serving ${activeVehicles.length} vehicles (${activeVehicles.filter(v => v.isEstimate).length} estimated).`)
-
-        return activeVehicles
     } catch (e) {
-        console.error('[Aggregator] detailed error', e)
-        return []
+        console.warn('[vehicles] no streets to place buses on:', (e as Error).message)
     }
+    return streets
+}
+
+function refreshHubs(ttl: number, read: typeof fetchArrivals): Promise<void> {
+    if (Date.now() - hubsReadAt < ttl) return Promise.resolve()
+    return hubsInflight ??= readHubs(read).finally(() => { hubsInflight = null })
+}
+
+/**
+ * Every bus on the street, for the web's map and the Echo Show's: the operator's list of positions
+ * when it answers, and what the stops say. Buses without a position that can be true are placed by
+ * the time left to their stops.
+ */
+export async function currentVehicles(): Promise<BusVehicle[]> {
+    let listed: BusVehicle[] = []
+    try {
+        listed = await fetchPositions()
+    } catch {
+        // fetchPositions (or the API's brake) has logged it; the stops answer instead.
+    }
+    // The list is enough to draw the map, so nobody waits for the stops then. They are asked at the
+    // other service (SOAP), not to add calls to the one that is giving the list.
+    if (listed.length) void refreshHubs(HUBS_CHECK_TTL_MS, fetchSoapArrivals)
+    else await refreshHubs(HUBS_TTL_MS, fetchArrivals)
+
+    const known = await loadStreets()
+    const stops = known?.stops ?? new Map()
+    // Placed on every request, not once per reading: estimated buses keep moving in between.
+    const now = Date.now()
+    const vehicles: BusVehicle[] = []
+    for (const bus of listed) {
+        const track = tracks.get(bus.id)
+        const placed = placeListed(bus, track, known?.shapes[bus.lineId], stops, now)
+        if (placed) vehicles.push({ ...bus, destination: bus.destination || track?.destination || '', ...placed, timestamp: placed.isEstimate ? now : bus.timestamp })
+    }
+    const done = new Set(vehicles.map(v => v.id))
+    for (const [id, track] of tracks) {
+        if (now - track.seenAt > ESTIMATE_MAX_MS) {
+            tracks.delete(id)
+            continue
+        }
+        const placed = done.has(id) ? null : placeBus(track, known?.shapes[track.lineId], stops, now)
+        if (!placed) continue
+        const { lineId, lineName, destination } = track
+        vehicles.push({ id, lineId, lineName, destination, delay: 0, ...placed, timestamp: placed.isEstimate ? now : track.seenAt })
+    }
+    return vehicles
 }

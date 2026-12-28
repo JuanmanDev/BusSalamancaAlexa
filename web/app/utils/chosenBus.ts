@@ -64,7 +64,7 @@ export function createChosenBus(map: MlMap): ChosenBus {
     return {
         show(vehicle, label) {
             bearing = vehicle.bearing ?? 0
-            const key = [vehicle.id, vehicle.lineId, label, !!bearing].join('|')
+            const key = [vehicle.id, vehicle.lineId, label, !!bearing, !!vehicle.isEstimate].join('|')
             if (key !== drawn) {
                 drawn = key
                 el.dataset.chosenBus = vehicle.id
@@ -76,7 +76,7 @@ export function createChosenBus(map: MlMap): ChosenBus {
                 })
                 // The server sends 0 when it does not know which way the bus is heading (north is 360).
                 arrow = bearing ? pictureOf(drawArrowIcon(vehicle.lineId)) : null
-                body.replaceChildren(halo, ...(arrow ? [arrow] : []), pictureOf(drawVehicleIcon(vehicle.lineId)))
+                body.replaceChildren(halo, ...(arrow ? [arrow] : []), pictureOf(drawVehicleIcon(vehicle.lineId, vehicle.isEstimate)))
                 el.replaceChildren(body, pictureOf(drawLabelIcon(label), 46))
             }
             fit()
