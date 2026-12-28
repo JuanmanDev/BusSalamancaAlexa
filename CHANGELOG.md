@@ -1,3 +1,12 @@
+# [1.12.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.11.0...v1.12.0) (2026-12-28)
+
+
+### Features
+
+* privacy policy and terms of use on their own pages ([0b2fca2](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/0b2fca24988e675f05ac4e7f2028f91e7d7ba974))
+* **skill:** show the time with seconds on the Echo Show screens ([1cb434d](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/1cb434db5fea1950438d1aa1e32a96b31a667b9d))
+* **web:** place buses by the time to their stops when their position fails ([d92f028](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/d92f02865f51cfd3ac698517c5f5bdbb4c63e5b5))
+
 # [1.11.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.10.0...v1.11.0) (2026-12-24)
 
 
