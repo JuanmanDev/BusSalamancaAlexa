@@ -109,6 +109,8 @@
     "legal_notice": "Rechtlicher Hinweis:",
     "legal_text_1": "Dieses Projekt ist Open Source und rechtlich nicht mit dem öffentlichen Verkehrsunternehmen von Salamanca, dem Stadtrat oder einer offiziellen Einrichtung verbunden oder unterstützt.",
     "legal_text_2": "Die angezeigten Daten werden über öffentliche APIs abgerufen und können Ungenauigkeiten enthalten. Nur zu Informationszwecken.",
+    "privacy": "Datenschutzerklärung",
+    "terms": "Nutzungsbedingungen",
     "map_style": "Kartenstil",
     "map_style_desc": "Wählen Sie das Aussehen der Karte. Automatisch ist sie je nach Design weiß oder schwarz.",
     "map_style_auto": "Automatisch",

@@ -280,6 +280,10 @@ const handleLanguageChange = (val: any) => {
       <div class="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4 text-xs text-gray-500 dark:text-gray-400 max-w-xl mx-auto text-left">
         <p class="mb-2"><strong class="text-gray-700 dark:text-gray-300">{{ $t('settings.legal_notice') }}</strong> {{ $t('settings.legal_text_1') }}</p>
         <p>{{ $t('settings.legal_text_2') }}</p>
+        <p class="mt-2 flex gap-4">
+          <NuxtLink :to="localePath('/privacy')" class="underline" v-track-click="'settings_privacy'">{{ $t('settings.privacy') }}</NuxtLink>
+          <NuxtLink :to="localePath('/terms')" class="underline" v-track-click="'settings_terms'">{{ $t('settings.terms') }}</NuxtLink>
+        </p>
       </div>
     </footer>
   </div>

@@ -109,6 +109,8 @@
     "legal_notice": "Nota Prawna:",
     "legal_text_1": "Projekt ten jest oprogramowaniem open source i nie został w żaden sposób stworzony przez wydział transportu publicznego, nie jest również przez nich oficjalnie powiązany ani sponsorowany.",
     "legal_text_2": "Wyświetlane dane są zbierane przy użyciu publicznie zrównanego źródła API i mogą zawierać błędy. Użycie jedynie poglądowe.",
+    "privacy": "Polityka prywatności",
+    "terms": "Warunki korzystania",
     "map_style": "Styl mapy",
     "map_style_desc": "Wybierz wygląd mapy. Tryb automatyczny jest biały lub czarny zależnie od motywu.",
     "map_style_auto": "Automatyczny",

@@ -109,6 +109,8 @@
     "legal_notice": "Notavjurială:",
     "legal_text_1": "Acest proiect este de cod sursă deschis și nu este afiliat din punct de vedere legal cu, aprobat sau asociat în mod direct cu compania de transport publică din Salamanca, un Consiliu Local, sau orice altă afacilitate oficială a cetenilor de orice tip.",
     "legal_text_2": "Toate datele trimise s-au obținut prin publicarea și consultarea de API. Nu ne angajăm dacă există anumite date ce conțin erori. Acestea au un scop exclusiv legat de natură informațională.",
+    "privacy": "Politica de confidențialitate",
+    "terms": "Condiții de utilizare",
     "map_style": "Stilul hărții",
     "map_style_desc": "Alegeți aspectul hărții. Automat este albă sau neagră, în funcție de temă.",
     "map_style_auto": "Automat",

@@ -181,32 +181,32 @@
       "containsAds": false,
       "locales": {
         "es-ES": {
-          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
-          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+          "privacyPolicyUrl": "https://bussalamanca.juanman.tech/privacy",
+          "termsOfUseUrl": "https://bussalamanca.juanman.tech/terms"
         },
         "en-GB": {
-          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
-          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+          "privacyPolicyUrl": "https://bussalamanca.juanman.tech/en/privacy",
+          "termsOfUseUrl": "https://bussalamanca.juanman.tech/en/terms"
         },
         "en-US": {
-          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
-          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+          "privacyPolicyUrl": "https://bussalamanca.juanman.tech/en/privacy",
+          "termsOfUseUrl": "https://bussalamanca.juanman.tech/en/terms"
         },
         "fr-FR": {
-          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
-          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+          "privacyPolicyUrl": "https://bussalamanca.juanman.tech/en/privacy",
+          "termsOfUseUrl": "https://bussalamanca.juanman.tech/en/terms"
         },
         "de-DE": {
-          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
-          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+          "privacyPolicyUrl": "https://bussalamanca.juanman.tech/en/privacy",
+          "termsOfUseUrl": "https://bussalamanca.juanman.tech/en/terms"
         },
         "it-IT": {
-          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
-          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+          "privacyPolicyUrl": "https://bussalamanca.juanman.tech/en/privacy",
+          "termsOfUseUrl": "https://bussalamanca.juanman.tech/en/terms"
         },
         "pt-BR": {
-          "privacyPolicyUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#privacidad",
-          "termsOfUseUrl": "https://github.com/JuanmanDev/BusSalamancaAlexa#disclaimer"
+          "privacyPolicyUrl": "https://bussalamanca.juanman.tech/en/privacy",
+          "termsOfUseUrl": "https://bussalamanca.juanman.tech/en/terms"
         }
       }
     }

@@ -242,14 +242,19 @@ Arrival times are estimations provided by the operator's public service.
 
 ## 🔒 Privacidad
 
+La política completa está en https://bussalamanca.juanman.tech/privacy.
+
 La skill guarda los números de parada favoritos asociados al identificador anónimo de
 usuario que proporciona Alexa. Como mucho guarda cinco. No guarda el nombre, la dirección
 ni el correo.
 
-Para "paradas cercanas" pide el permiso de ubicación del dispositivo. Esa coordenada se usa
-solo en esa petición, para ordenar las paradas del catálogo, y no se escribe en la base de
-datos ni se comparte con nadie. Si no se concede el permiso, la skill ofrece buscar por
-calle o por número.
+Para "paradas cercanas" pide permiso para usar la ubicación o la dirección del dispositivo que
+hay en la app de Alexa. Se usan solo en esa petición, para encontrar las paradas del catálogo, y
+no se escriben en la base de datos ni se comparten con nadie. Si no se concede el permiso, la
+skill ofrece buscar por calle o por número.
+
+Si añades el widget del Echo Show, la skill guarda también el identificador anónimo que Alexa da
+a ese dispositivo, para enviarle los próximos autobuses. Se borra al quitar el widget.
 
 ## 📄 License
 

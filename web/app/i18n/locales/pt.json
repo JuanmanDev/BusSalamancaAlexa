@@ -109,6 +109,8 @@
     "legal_notice": "Aviso Legal:",
     "legal_text_1": "Este projeto é de código aberto e não é afiliado legalmente, aprovado ou relacionado de qualquer forma com a empresa de transportes públicos de Salamanca, com o Município, ou com qualquer outra entidade oficial.",
     "legal_text_2": "Os dados apresentados são obtidos através de APIs públicas e podem conter imprecisões. Apenas para fins informativos.",
+    "privacy": "Política de privacidade",
+    "terms": "Condições de utilização",
     "map_style": "Estilo do mapa",
     "map_style_desc": "Escolha o aspeto do mapa. Em automático é branco ou preto conforme o tema.",
     "map_style_auto": "Automático",

@@ -109,6 +109,8 @@
     "legal_notice": "Mentions légales :",
     "legal_text_1": "Ce projet est open source et n'est pas affilié, soutenu ou lié légalement de quelque manière que ce soit à la compagnie de transport public de Salamanque, à la Mairie ou à toute entité officielle.",
     "legal_text_2": "Les données affichées sont obtenues via des API publiques et peuvent contenir des inexactitudes. À des fins d'information uniquement.",
+    "privacy": "Politique de confidentialité",
+    "terms": "Conditions d'utilisation",
     "map_style": "Style de la carte",
     "map_style_desc": "Choisissez l'apparence de la carte. En automatique, elle est blanche ou noire selon le thème.",
     "map_style_auto": "Automatique",
