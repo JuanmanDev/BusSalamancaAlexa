@@ -6,10 +6,11 @@
  */
 import { after, before, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 
 registerHooks({
     resolve(specifier, context, next) {
@@ -83,6 +84,16 @@ test('a bus waiting at the end of the line is not learned as an arrival, and its
     await look('16:22:00', '16:23:30', 500)
     await look('16:23:00', '16:23:50', 200)
     await look('16:24:00', '16:24:00', 5)
+    const { archiveStats, flushArchive } = await import('../server/utils/observationArchive.ts')
+    await flushArchive()
+    assert.equal((await archiveStats()).error, null)
+    const history = join(process.env.NUXT_DATA_DIR!, 'history')
+    const kept = gunzipSync(readFileSync(join(history, readdirSync(history)[0]!))).toString().trim().split('\n').map(l => JSON.parse(l))
+    assert.equal(kept.filter(r => r.k === 'read').length, 14, 'every answer is kept')
+    assert.equal(kept.filter(r => r.k === 'read' && !r.a.length).length, 3, 'also the empty ones')
+    assert.equal(kept.filter(r => r.k === 'arrival').length, 1)
+    assert.deepEqual([...new Set(kept.filter(r => r.k === 'ghost').map(r => r.event))], ['doubtful', 'lost', 'back'])
+
     assert.ok(learned().length > 0, 'the real arrival is learned')
     assert.ok(learned().every(e => Math.abs(e) < 200), `errors ${learned()}`)
 })

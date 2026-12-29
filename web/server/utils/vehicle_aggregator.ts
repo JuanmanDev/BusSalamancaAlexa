@@ -23,7 +23,7 @@ export interface BusVehicle {
 // saw 49 of 61 buses; with the ends of the lines that miss the centre, all of them.
 // 41: Avda. Mirat, 43 · 103: Pº. Canalejas, 12 · 100: Avda. De Los Maristas, 1
 // 36: Pº. San Vicente, 106 · 222: C/ Gran Vía, 38 · 131: line 7
-const HUB_STOPS = ['41', '103', '100', '36', '222', '131', '301', '39', '246', '230', '79']
+export const HUB_STOPS = ['41', '103', '100', '36', '222', '131', '301', '39', '246', '230', '79']
 
 /** What the stops have said of each bus. */
 const tracks = new Map<string, BusTrack>()
@@ -75,10 +75,14 @@ async function readHubs(read: typeof fetchArrivals): Promise<void> {
     if (failed.length) console.warn(`[vehicles] ${failed.length} of ${HUB_STOPS.length} stops did not answer:`, (failed[0]!.reason as Error)?.message)
     results.forEach((result, i) => {
         if (result.status !== 'fulfilled') return
-        // The same answers teach the arrival model, at no extra cost to SIRI.
-        learnFromStop(HUB_STOPS[i]!, result.value, now)
-        noteVehicles(HUB_STOPS[i]!, result.value, now)
+        learnFromReading(HUB_STOPS[i]!, result.value, now)
     })
+}
+
+/** What one answer of a stop teaches: where its buses are and, at no extra cost to SIRI, when they get there. */
+export function learnFromReading(stopId: string, arrivals: any[], readAt: number): void {
+    learnFromStop(stopId, arrivals, readAt)
+    noteVehicles(stopId, arrivals, readAt)
 }
 
 /** The streets and stops buses are placed on; without them, GPS positions still work. */

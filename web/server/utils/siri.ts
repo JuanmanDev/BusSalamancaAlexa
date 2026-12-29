@@ -3,6 +3,7 @@
  * Ported from siri/siri_service.ts for use in Nuxt server routes
  */
 
+import { archive } from './observationArchive.ts'
 import { fetchTransportesArrivals, TransportesPaused, withOffsetOf } from './transportes'
 
 const SIRI_ENDPOINT = 'http://95.63.53.46:8015/SIRI/SiriWS.asmx'
@@ -274,6 +275,33 @@ function parseMetres(text: unknown): number | null {
     return Number.isFinite(metres) && Math.abs(metres) <= 20_000 ? metres : null
 }
 
+const soapReads = new Map<string, number>()
+/** When this stop was last read, by anyone: the background reader does not ask again. */
+export function soapReadAt(stopId: string): number {
+    return soapReads.get(stopId) ?? 0
+}
+
+/** The answer as it came, for the history: also what nothing here uses yet. */
+function archiveSoapRead(stopId: string, visits: any[], t: number) {
+    const seconds = (time: Date | null) => (time && !isNaN(time.getTime()) ? Math.round(time.getTime() / 1000) : null)
+    const number = (text: unknown) => (Number.isFinite(parseFloat(String(text))) ? parseFloat(String(text)) : null)
+    archive('read', {
+        t, s: stopId, src: 'soap', a: visits.map((visit: any) => {
+            const journey = visit.MonitoredVehicleJourney || {}
+            const call = journey.MonitoredCall || {}
+            const expected = call.ExpectedArrivalTime || call.ExpectedDepartureTime
+            const degrees = (text: unknown) => { const n = number(text); return n === null ? null : Math.round(n * 1e6) / 1e6 }
+            return [
+                journey.LineRef ?? null, journey.VehicleRef ?? null,
+                seconds(withOffsetOf(expected, expected)), seconds(withOffsetOf(call.AimedArrivalTime, expected)),
+                number(call.DistanceFromStop), degrees(journey.VehicleLocation?.Latitude), degrees(journey.VehicleLocation?.Longitude),
+                number(journey.Bearing), journey.DirectionRef ?? null, journey.DestinationName ?? null,
+                seconds(withOffsetOf(visit.RecordedAtTime, expected)), number(journey.Velocity), journey.Delay ?? null, journey.CourseOfJourneyRef ?? null,
+            ]
+        }),
+    })
+}
+
 export async function fetchSoapArrivals(stopId: string) {
     const innerXml = `
       <n4:PreviewInterval xmlns:n4="http://www.siri.org.uk/siri">PT30M</n4:PreviewInterval>
@@ -288,6 +316,9 @@ export async function fetchSoapArrivals(stopId: string) {
     const visits = delivery.MonitoredStopVisit
     const visitsArray = Array.isArray(visits) ? visits : visits ? [visits] : []
     const now = new Date()
+    // Also when it lists nothing: that is how a bus disappears.
+    archiveSoapRead(stopId, visitsArray, now.getTime())
+    soapReads.set(stopId, now.getTime())
 
     return visitsArray.map((visit: any) => {
         const journey = visit.MonitoredVehicleJourney || {}

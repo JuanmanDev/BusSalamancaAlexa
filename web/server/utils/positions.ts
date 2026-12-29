@@ -1,4 +1,5 @@
 import type { BusVehicle } from './vehicle_aggregator'
+import { archive } from './observationArchive.ts'
 import { getTransportesData, TransportesPaused } from './transportes'
 
 let positionsCache: { data: BusVehicle[], timestamp: number } | null = null
@@ -38,6 +39,7 @@ async function loadPositions(): Promise<BusVehicle[]> {
             timestamp: now
         }))
 
+        archive('positions', { t: now, a: vehicles.map((v: any) => [v.id, v.lineId, v.latitude, v.longitude, v.bearing, v.speed]) })
         positionsCache = { data: vehicles, timestamp: now }
         return vehicles
 

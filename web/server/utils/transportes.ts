@@ -8,6 +8,8 @@
  * default User-Agent gets a 403), hence the browser-like headers.
  */
 
+import { archive } from './observationArchive.ts'
+
 const SITE_URL = 'https://salamancadetransportes.com'
 /**
  * Where the API is called. Defaults to the site itself; TRANSPORTES_BASE_URL can point at a relay
@@ -115,6 +117,16 @@ function fixRomanNumerals(name: string): string {
 export async function fetchTransportesArrivals(stopId: string) {
     const data = await getTransportesData(`/api/siri/arrivals?stop=${encodeURIComponent(stopId)}`)
     const now = Date.now()
+    const seconds = (time: Date | null) => (time && !isNaN(time.getTime()) ? Math.round(time.getTime() / 1000) : null)
+    const number = (text: unknown) => (Number.isFinite(parseFloat(String(text))) ? parseFloat(String(text)) : null)
+    archive('read', {
+        t: now, s: stopId, src: 'json', a: data.map((visit: any) => [
+            visit.lineCode ?? null, visit.vehicleId ?? null,
+            seconds(withOffsetOf(visit.expectedArrival, visit.expectedArrival)), seconds(withOffsetOf(visit.aimedArrival, visit.expectedArrival)),
+            number(visit.distance), number(visit.latitude), number(visit.longitude), number(visit.bearing),
+            null, destinationOf(visit.directionName), null, number(visit.speed), visit.delay ?? null, null,
+        ]),
+    })
 
     return data.map((visit: any) => {
         const expected = withOffsetOf(visit.expectedArrival, visit.expectedArrival)

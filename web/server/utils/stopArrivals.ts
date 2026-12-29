@@ -11,6 +11,7 @@ import {
     AT_STOP_M, assessArrival, estimateFromDistance, followLostBus, loseBus, lostWhileHalted, replaces, STILL_TOLERANCE_M, usableDistance, waitForTimetable,
 } from './arrivalTrust'
 import { logGhost } from './ghostLog'
+import { archive } from './observationArchive.ts'
 import { type CatalogueDirection, fallbackDestination } from './destinationFallback'
 
 // The line catalogue's directions, indexed for presentArrivals() (which is synchronous). Filled
@@ -163,6 +164,12 @@ async function refresh(stopId: string): Promise<StopArrivalsSnapshot> {
 
     const snapshot = { stopId, arrivals, observedAt }
     logDoubts(snapshot)
+    archive('said', {
+        t: observedAt, s: stopId,
+        a: presentArrivals(snapshot, observedAt).map(a => [
+            a.lineId, a.vehicleRef, a.minutesRemaining, a.minutesLow, a.minutesHigh, a.approximate ? 1 : 0, a.status, a.prediction.basis,
+        ]),
+    })
     cache.set(stopId, snapshot)
     scheduleFollowUp(stopId)
     return snapshot

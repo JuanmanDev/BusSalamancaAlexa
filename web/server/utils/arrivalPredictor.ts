@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { archive } from './observationArchive.ts'
 import { ArrivalModel, type ArrivalPrediction, type ObservedArrival, type PredictQuery } from './arrivalModel.ts'
 
 /**
@@ -65,6 +66,12 @@ export function arrivalModel(): ArrivalModel {
 
 export function learnFromStop(stopId: string, arrivals: ObservedArrival[], observedAt: number): void {
     const detections = arrivalModel().observe(stopId, arrivals, observedAt)
+    for (const d of detections) {
+        archive('arrival', {
+            t: Math.round(d.arrivedAt), s: d.stopId, l: d.lineId, v: d.vehicleRef, d: d.samples[0]?.direction, how: d.how,
+            e: d.samples.map(s => [Math.round(s.horizonMin * 10) / 10, Math.round(s.errorS)]),
+        })
+    }
     if (detections.some(d => d.samples.length)) dirty = true
 }
 
