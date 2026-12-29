@@ -1,3 +1,16 @@
+# [1.13.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.12.0...v1.13.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* **web:** keep estimates precise when a bus waits at the end of the line ([31644f8](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/31644f83f1ad42ed301b894e3846eac0727da0e4))
+
+
+### Features
+
+* **web:** keep everything read from the feed, compressed, for good ([d011021](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/d011021c0432dbca3a74e6ad78005356fbaf5b10))
+* **web:** say now and then that bus positions come late ([1e381d1](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/1e381d1e86e62d5c9bb1e6f27d8c244dba698d59))
+
 # [1.12.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.11.0...v1.12.0) (2026-12-28)
 
 
