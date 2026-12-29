@@ -309,7 +309,8 @@
     "bus_number": "Bus {id}",
     "heading_to": "Richting {name}",
     "follow": "Bus volgen",
-    "estimated": "Positie geschat op basis van de tijd tot de volgende haltes"
+    "estimated": "Positie geschat op basis van de tijd tot de volgende haltes",
+    "position_delay": "De positie van de bussen loopt meestal 1–3 min achter"
   },
   "support": {
     "title": "Steun het project",

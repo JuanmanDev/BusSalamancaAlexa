@@ -309,7 +309,8 @@
     "bus_number": "Autobus {id}",
     "heading_to": "Verso {name}",
     "follow": "Segui l'autobus",
-    "estimated": "Posizione stimata in base al tempo che manca alle sue fermate"
+    "estimated": "Posizione stimata in base al tempo che manca alle sue fermate",
+    "position_delay": "La posizione dei bus arriva di solito con 1–3 min di ritardo"
   },
   "support": {
     "title": "Sostieni il progetto",

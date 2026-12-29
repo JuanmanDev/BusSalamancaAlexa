@@ -309,7 +309,8 @@
     "bus_number": "Bus {id}",
     "heading_to": "Towards {name}",
     "follow": "Follow bus",
-    "estimated": "Position estimated from the time left to its stops"
+    "estimated": "Position estimated from the time left to its stops",
+    "position_delay": "Positions usually run 1–3 min late"
   },
   "support": {
     "title": "Support the project",

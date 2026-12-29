@@ -309,7 +309,8 @@
     "bus_number": "Autobuz {id}",
     "heading_to": "Spre {name}",
     "follow": "Urmărește autobuzul",
-    "estimated": "Poziție estimată după timpul rămas până la stațiile sale"
+    "estimated": "Poziție estimată după timpul rămas până la stațiile sale",
+    "position_delay": "Poziția autobuzelor sosește de obicei cu 1–3 min întârziere"
   },
   "support": {
     "title": "Susține proiectul",

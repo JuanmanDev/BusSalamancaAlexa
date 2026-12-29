@@ -22,6 +22,18 @@ const awaited = computed(() => {
 /** Turned with the map, so that it points the way the bus moves on screen. */
 const arrowAngle = computed(() => vehicle.value?.bearing ? vehicle.value.bearing - mapStore.rotation : null)
 
+// Now and then, a note on how late positions come. Decided once per bus opened (the bus itself is
+// replaced on every reading), and shown when the card has finished sliding in.
+const NOTE_DELAY_MS = 600
+const showNote = ref(false)
+let noteTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => vehicle.value?.id, (id) => {
+  clearTimeout(noteTimer)
+  showNote.value = false
+  if (import.meta.client && id && busNoteDue()) noteTimer = setTimeout(() => { showNote.value = true }, NOTE_DELAY_MS)
+}, { immediate: true })
+onBeforeUnmount(() => clearTimeout(noteTimer))
+
 async function goToLine(lineId: string) {
   // The page first: this card has to be there still when its line's name leaves for the title.
   await router.push(localePath(`/line/${lineId}`))
@@ -100,6 +112,17 @@ async function goToLine(lineId: string) {
         </span>
       </div>
 
+      <Transition name="bus-note">
+        <div v-if="showNote" class="bus-note" data-bus-note>
+          <p class="min-h-0 overflow-hidden text-xs text-gray-500 dark:text-gray-400">
+            <span class="flex items-start gap-1.5 pb-3">
+              <UIcon name="i-lucide-info" class="w-4 h-4 shrink-0" aria-hidden="true" />
+              {{ $t('map_card.position_delay') }}
+            </span>
+          </p>
+        </div>
+      </Transition>
+
       <UButton
         block
         color="primary"
@@ -112,3 +135,29 @@ async function goToLine(lineId: string) {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Grows from nothing: 0fr to 1fr animates to the text's own height in every browser. */
+.bus-note {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.bus-note-enter-active,
+.bus-note-leave-active {
+  transition: grid-template-rows 0.4s ease-out, opacity 0.5s ease-out;
+}
+
+.bus-note-enter-from,
+.bus-note-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bus-note-enter-active,
+  .bus-note-leave-active {
+    transition: opacity 0.2s;
+  }
+}
+</style>

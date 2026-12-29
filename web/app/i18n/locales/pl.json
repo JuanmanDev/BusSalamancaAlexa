@@ -309,7 +309,8 @@
     "bus_number": "Autobus {id}",
     "heading_to": "Kierunek: {name}",
     "follow": "Śledź autobus",
-    "estimated": "Pozycja oszacowana na podstawie czasu do kolejnych przystanków"
+    "estimated": "Pozycja oszacowana na podstawie czasu do kolejnych przystanków",
+    "position_delay": "Pozycja autobusów jest zwykle opóźniona o 1–3 min"
   },
   "support": {
     "title": "Wesprzyj projekt",

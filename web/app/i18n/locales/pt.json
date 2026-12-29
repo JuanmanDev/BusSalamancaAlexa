@@ -309,7 +309,8 @@
     "bus_number": "Autocarro {id}",
     "heading_to": "Para {name}",
     "follow": "Seguir autocarro",
-    "estimated": "Posição estimada pelo tempo que falta para as suas paragens"
+    "estimated": "Posição estimada pelo tempo que falta para as suas paragens",
+    "position_delay": "A posição dos autocarros costuma chegar com 1–3 min de atraso"
   },
   "support": {
     "title": "Apoie o projeto",

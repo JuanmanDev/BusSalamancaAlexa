@@ -309,7 +309,8 @@
     "bus_number": "バス {id}",
     "heading_to": "{name} 方面",
     "follow": "バスを追跡",
-    "estimated": "次の停留所までの残り時間から推定した位置です"
+    "estimated": "次の停留所までの残り時間から推定した位置です",
+    "position_delay": "バスの位置情報は通常 1～3 分遅れて届きます"
   },
   "support": {
     "title": "プロジェクトを支援する",

@@ -309,7 +309,8 @@
     "bus_number": "Bus {id}",
     "heading_to": "Richtung {name}",
     "follow": "Bus folgen",
-    "estimated": "Position geschätzt nach der Zeit bis zu den nächsten Haltestellen"
+    "estimated": "Position geschätzt nach der Zeit bis zu den nächsten Haltestellen",
+    "position_delay": "Position meist 1–3 Min. verzögert"
   },
   "support": {
     "title": "Projekt unterstützen",

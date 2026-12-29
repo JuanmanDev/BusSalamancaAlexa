@@ -309,7 +309,8 @@
     "bus_number": "버스 {id}",
     "heading_to": "{name} 방면",
     "follow": "버스 따라가기",
-    "estimated": "다음 정류장까지 남은 시간으로 추정한 위치입니다"
+    "estimated": "다음 정류장까지 남은 시간으로 추정한 위치입니다",
+    "position_delay": "버스 위치는 보통 1~3분 늦게 표시됩니다"
   },
   "support": {
     "title": "프로젝트 후원하기",
