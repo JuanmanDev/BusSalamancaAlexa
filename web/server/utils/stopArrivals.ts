@@ -8,7 +8,7 @@ import { fetchPositions } from './positions'
 import { noteVehicles } from './vehicle_aggregator'
 import {
     type ArrivalStatus, type GeoPoint, type LostBus, type PositionEstimate,
-    AT_STOP_M, assessArrival, estimateFromDistance, followLostBus, loseBus, replaces, STILL_TOLERANCE_M, usableDistance, waitForTimetable,
+    AT_STOP_M, assessArrival, estimateFromDistance, followLostBus, loseBus, lostWhileHalted, replaces, STILL_TOLERANCE_M, usableDistance, waitForTimetable,
 } from './arrivalTrust'
 import { logGhost } from './ghostLog'
 import { type CatalogueDirection, fallbackDestination } from './destinationFallback'
@@ -268,7 +268,8 @@ function trustOf(arrival: any, observedAt: number) {
     const pace = arrivalModel().paceOf(arrival.lineId)
     if (arrival.lost) {
         const bus = arrival.lost as LostBus
-        return { status: 'lost' as const, estimate: waitForTimetable(estimateFromDistance(bus.distance, bus.at, pace), bus.at, aimedOf(arrival)), distance: bus.distance }
+        const estimate = waitForTimetable(estimateFromDistance(bus.distance, bus.at, pace), bus.at, aimedOf(arrival), lostWhileHalted(bus, arrival.stillSince))
+        return { status: 'lost' as const, estimate, distance: bus.distance }
     }
     // Kept from an earlier answer: its distance is from then, and says nothing about now.
     if (arrival.isEstimate) return { status: 'ok' as const, estimate: null, distance: null }

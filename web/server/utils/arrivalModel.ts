@@ -98,6 +98,11 @@ export const DEFAULT_CONFIG: ModelConfig = {
 
 // --- Arrival detection -------------------------------------------------------------------
 
+/**
+ * A bus at the stop and announced for later than this has not come: it waits there for its time
+ * (seen on 29 Dec 2026: 0 m away and due in 348 s), or it is another turn's.
+ */
+const AT_STOP_DUE_MS = 60_000
 /** Speed used to date an arrival from how far past the stop the bus already is (m/s). */
 const PASSING_SPEED_MS = 5
 /** A bus that drops off the stop's list counts as arrived only if it was due this soon... */
@@ -144,6 +149,9 @@ const PACE_HALT_MS = 75_000
 const PUT_BACK_MS = 4 * 60_000
 const PACE_MIN_SAMPLES = 12
 const ALL_LINES = '*'
+
+/** Brought forward by this much and then "on time": see removeFalseArrivals(). */
+const FALSE_ARRIVAL_EARLY_S = 240
 
 /** Horizon buckets, upper bounds in minutes. */
 const HORIZONS = [2, 5, 10, 20, Infinity]
@@ -251,6 +259,7 @@ export class ArrivalModel {
 
             let track = this.tracks.get(key)
             const atStop = typeof a.distance === 'number' && Number.isFinite(a.distance) && a.distance <= AT_STOP_M
+                && (a.distance < 0 || predicted - observedAt <= AT_STOP_DUE_MS)
             if (!track && atStop) {
                 // First seen already at the stop: no prediction was ever tested, nothing to learn.
                 this.rearm.set(key, observedAt + REARM_MS)
@@ -564,7 +573,47 @@ export class ArrivalModel {
     toJSON() {
         const groups: Record<string, [number[], number[]]> = {}
         for (const [key, r] of this.groups) groups[key] = [r.t.map(t => Math.round(t / 1000)), r.e]
-        return { version: 1, savedAt: new Date().toISOString(), evaluation: this.evaluation, groups, paces: Object.fromEntries(this.paces) }
+        return { version: 1, falseArrivalsRemoved: true, savedAt: new Date().toISOString(), evaluation: this.evaluation, groups, paces: Object.fromEntries(this.paces) }
+    }
+
+    /**
+     * Until 29 Dec 2026 the SOAP source came without distances, and a bus waiting at the end of the
+     * line whose announced time was brought forward and ran out counted as arrived: minutes early
+     * for what had been said of it before, on time for the last thing said. A couple of those among
+     * a stop's good arrivals turn "9 min" into "1-11 min". Files saved since are not touched: with
+     * the distance known, a bus that really comes that early is worth learning from.
+     */
+    private removeFalseArrivals(): number {
+        const arrivals = new Map<string, { h: number, at: number, e: number }[]>()
+        for (const [key, r] of this.groups) {
+            const [h, ...rest] = key.split('|')
+            if (rest.length !== 5) continue // only the groups of one stop tell arrivals apart
+            r.t.forEach((at, i) => {
+                const id = `${rest.join('|')}|${at}`
+                const list = arrivals.get(id) ?? []
+                list.push({ h: Number(h!.slice(1)), at, e: r.e[i]! })
+                arrivals.set(id, list)
+            })
+        }
+        const drop = new Set<string>()
+        let removed = 0
+        for (const samples of arrivals.values()) {
+            const nearest = samples.reduce((a, b) => (b.h < a.h ? b : a))
+            const earliest = Math.min(...samples.map(s => s.e))
+            if (earliest > -FALSE_ARRIVAL_EARLY_S || nearest.e - earliest < FALSE_ARRIVAL_EARLY_S) continue
+            removed++
+            for (const s of samples) drop.add(`h${s.h}|${s.at}|${s.e}`)
+        }
+        if (!drop.size) return 0
+        for (const [key, r] of this.groups) {
+            const h = key.split('|')[0]
+            const keep = r.t.map((at, i) => !drop.has(`${h}|${at}|${r.e[i]}`))
+            if (keep.every(Boolean)) continue
+            r.t = r.t.filter((_, i) => keep[i])
+            r.e = r.e.filter((_, i) => keep[i])
+        }
+        console.log(`[ArrivalModel] Forgot ${removed} arrivals that never were`)
+        return removed
     }
 
     static fromJSON(data: any, config: ModelConfig = DEFAULT_CONFIG): ArrivalModel {
@@ -575,6 +624,7 @@ export class ArrivalModel {
             if (!Array.isArray(t) || !Array.isArray(e) || t.length !== e.length) continue
             model.groups.set(key, { t: t.map(s => s * 1000), e: [...e] })
         }
+        if (!data.falseArrivalsRemoved) model.removeFalseArrivals()
         for (const [key, list] of Object.entries<any>(data.paces ?? {})) {
             if (Array.isArray(list)) model.paces.set(key, list.filter(p => typeof p === 'number' && Number.isFinite(p)).slice(-PACE_CAP))
         }

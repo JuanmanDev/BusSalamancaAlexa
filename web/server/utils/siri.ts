@@ -3,7 +3,7 @@
  * Ported from siri/siri_service.ts for use in Nuxt server routes
  */
 
-import { fetchTransportesArrivals, TransportesPaused } from './transportes'
+import { fetchTransportesArrivals, TransportesPaused, withOffsetOf } from './transportes'
 
 const SIRI_ENDPOINT = 'http://95.63.53.46:8015/SIRI/SiriWS.asmx'
 const ACCOUNT_ID = 'siritest'
@@ -286,9 +286,7 @@ export async function fetchSoapArrivals(stopId: string) {
     if (!delivery) return []
 
     const visits = delivery.MonitoredStopVisit
-    if (!visits) return []
-
-    const visitsArray = Array.isArray(visits) ? visits : [visits]
+    const visitsArray = Array.isArray(visits) ? visits : visits ? [visits] : []
     const now = new Date()
 
     return visitsArray.map((visit: any) => {
@@ -304,15 +302,19 @@ export async function fetchSoapArrivals(stopId: string) {
             lineName: journey.PublishedLineName || journey.LineRef || '',
             destination: journey.DestinationName || '',
             expectedArrivalTime: expectedDate.toISOString(),
-            aimedArrivalTime: call.AimedArrivalTime || null,
+            // Local time without an offset ("16:44:00"), unlike the expected one: read as it comes,
+            // a server running in UTC is an hour or two off.
+            aimedArrivalTime: withOffsetOf(call.AimedArrivalTime, expectedTime)?.toISOString() ?? null,
             minutesRemaining,
             vehicleRef: journey.VehicleRef || null,
             location: journey.VehicleLocation ? {
                 latitude: parseFloat(journey.VehicleLocation.Latitude),
                 longitude: parseFloat(journey.VehicleLocation.Longitude)
             } : undefined,
-            // For the map (vehicleEstimate.ts). Not `distance`: that one feeds arrivalTrust.ts,
-            // which has only been tuned on the JSON source.
+            // Without it a bus waiting at the end of the line passes for one that arrived early, and
+            // the arrival model learns arrivals that never were (see arrivalTrust.ts).
+            distance: parseMetres(call.DistanceFromStop),
+            // For the map (vehicleEstimate.ts).
             track: {
                 bearing: parseFloat(journey.Bearing) || 0,
                 directionId: String(journey.DirectionRef || ''),

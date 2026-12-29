@@ -91,7 +91,7 @@ export async function getTransportesData(path: string): Promise<any[]> {
  * while `expectedArrival` carries one ("…+01:00"). Borrowing the latter's offset reads the
  * former correctly, and both always fall on the same side of a DST change in practice.
  */
-function withOffsetOf(local: string | undefined, reference: string | undefined): Date | null {
+export function withOffsetOf(local: string | undefined, reference: string | undefined): Date | null {
     if (!local) return null
     if (/[zZ]|[+-]\d\d:?\d\d$/.test(local)) return new Date(local)
     const offset = reference?.match(/[+-]\d\d:\d\d$/)?.[0] ?? 'Z'

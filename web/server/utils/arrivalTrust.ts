@@ -18,7 +18,7 @@
  *
  * A bus standing still ahead of its timetable is taken to be waiting for it.
  *
- * Without a distance (the SOAP source has none) nothing is claimed. Pure, tested with plain Node.
+ * Without a distance nothing is claimed. Pure, tested with plain Node.
  */
 
 export type ArrivalStatus = 'ok' | 'doubtful' | 'lost'
@@ -47,12 +47,17 @@ const AHEAD_MS = 5 * 60_000
 /** A timetable time further ahead than this is not believed to be this trip's. */
 const TIMETABLE_MAX_MS = 20 * 60_000
 const TIMETABLE_LATE_MS = 2 * 60_000
+/**
+ * A bus halted ahead of its timetable does not leave much before it: of 62 arrivals of line 14 at
+ * stop 199 (28 and 29 Dec 2026) the earliest came 1.9 min before the timetable, 90% within -1 and +2.
+ */
+const TIMETABLE_EARLY_MS = 2 * 60_000
 /** Standing still this long while announced as due: doubtful at any distance. */
 const STILL_MS = 150_000
 const STILL_MIN_DISTANCE_M = 60
 const DUE_MS = 30_000
-/** Moving less than this between looks is standing still. */
-export const STILL_TOLERANCE_M = 25
+/** Moving less than this between looks is standing still: parked, the distance wanders by some 35 m. */
+export const STILL_TOLERANCE_M = 50
 
 /** Only a bus due this soon is missed when it disappears; further ahead the feed reshuffles trips. */
 const LOST_DUE_WITHIN_MS = 10 * 60_000
@@ -76,10 +81,12 @@ export function estimateFromDistance(distanceM: number, from: number, pace: Pace
 /**
  * The estimate of a doubtful or lost bus that is ahead of its timetable: it will probably wait, so
  * the timetable is the best guess; it may also leave at once, so its distance is the soonest.
+ * One already halted is waiting: then the soonest is little before the timetable.
  */
-export function waitForTimetable(estimate: PositionEstimate, from: number, aimedMs: number | null | undefined): PositionEstimate {
+export function waitForTimetable(estimate: PositionEstimate, from: number, aimedMs: number | null | undefined, halted = false): PositionEstimate {
     if (!aimedMs || !Number.isFinite(aimedMs) || aimedMs <= estimate.at || aimedMs - from > TIMETABLE_MAX_MS) return estimate
-    return { at: aimedMs, earliest: estimate.at, latest: Math.max(estimate.latest, aimedMs + TIMETABLE_LATE_MS) }
+    const earliest = halted ? Math.max(estimate.at, aimedMs - TIMETABLE_EARLY_MS) : estimate.at
+    return { at: aimedMs, earliest, latest: Math.max(estimate.latest, aimedMs + TIMETABLE_LATE_MS) }
 }
 
 export interface Assessment {
@@ -110,7 +117,7 @@ export function assessArrival(q: {
     if (!impossible && !still && !waiting) return STANDS
     const shortfall = estimate.at - q.expectedMs
     if (still || waiting || shortfall >= (stillMs >= HALTED_MS ? DOUBTFUL_SHORTFALL_MS : DOUBTFUL_SHORTFALL_MOVING_MS)) {
-        return { status: 'doubtful', estimate: waitForTimetable(estimate, q.observedAt, q.aimedMs) }
+        return { status: 'doubtful', estimate: waitForTimetable(estimate, q.observedAt, q.aimedMs, stillMs >= HALTED_MS) }
     }
     // Only held back to the soonest it can be here.
     return { status: 'ok', estimate: { ...estimate, at: estimate.earliest } }
@@ -132,6 +139,12 @@ export interface LostBus {
     closestM: number | null
     /** Metres left and time of its last listing: how soon it can be here at all. */
     origin: { distance: number, at: number }
+}
+
+/** It was standing still when last listed, and has not moved since as far as is known. */
+export function lostWhileHalted(bus: LostBus, stillSince: number | undefined): boolean {
+    return stillSince !== undefined && bus.origin.at - stillSince >= HALTED_MS
+        && Math.abs(bus.distance - bus.origin.distance) < STILL_TOLERANCE_M
 }
 
 export function straightMetres(a: GeoPoint, b: GeoPoint): number {

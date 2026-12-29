@@ -100,6 +100,9 @@ test('the timetable only counts for a bus ahead of it, and only the near one', (
     assert.equal(waitForTimetable(e, T0, T0 + 30 * MIN), e) // another trip
     assert.equal(waitForTimetable(e, T0, null), e)
     assert.deepEqual(waitForTimetable(e, T0, T0 + 8 * MIN), { at: T0 + 8 * MIN, earliest: e.at, latest: T0 + 10 * MIN })
+    // Halted: it is waiting, and will not leave long before.
+    assert.deepEqual(waitForTimetable(e, T0, T0 + 8 * MIN, true), { at: T0 + 8 * MIN, earliest: T0 + 6 * MIN, latest: T0 + 10 * MIN })
+    assert.equal(waitForTimetable(e, T0, T0 + 4 * MIN, true).earliest, e.at) // never sooner than it can drive here
 })
 
 test('a bus that shows up where the lost one was is the same bus', () => {
@@ -132,6 +135,16 @@ test('a ghost that recovers without leaving the list teaches only its good time'
     m.observe('199', bus(T0 + 10 * MIN, 885), T0 + 2.5 * MIN)
     const [d] = m.observe('199', bus(T0 + 10 * MIN, 0), T0 + 10 * MIN)
     assert.ok(d!.samples.length && d!.samples.every(s => s.errorS === 0), JSON.stringify(d!.samples))
+})
+
+test('a bus waiting at the stop itself has not come until it is about to leave', () => {
+    const m = new ArrivalModel()
+    m.observe('79', bus(T0 + 10 * MIN, 1200), T0)
+    assert.deepEqual(m.observe('79', bus(T0 + 10 * MIN, 0), T0 + 4 * MIN), [], 'there, and due in 6 min')
+    assert.deepEqual(m.observe('79', bus(T0 + 10 * MIN, 0), T0 + 8 * MIN), [])
+    const [d] = m.observe('79', bus(T0 + 10 * MIN, 0), T0 + 9.5 * MIN)
+    assert.equal(d?.how, 'at-stop')
+    assert.ok(d!.samples.every(s => Math.abs(s.errorS) <= 30), JSON.stringify(d!.samples))
 })
 
 test('a wait on the way is not pace', () => {

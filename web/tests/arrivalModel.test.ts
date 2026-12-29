@@ -229,3 +229,28 @@ test('today: only the drift beyond the usual counts', () => {
     assert.ok(Math.abs(p.liveSeconds) <= 5, `live ${p.liveSeconds}`)
     assert.ok(p.correctionSeconds >= 100 && p.correctionSeconds <= 125, `correction ${p.correctionSeconds}`)
 })
+
+test('arrivals that never were are forgotten once, at every level, and the rest stays', () => {
+    const m = new ArrivalModel()
+    // Fourteen good arrivals two minutes late; two "arrivals" of a bus still waiting at the terminus.
+    for (let i = 0; i < 16; i++) {
+        const ghost = i % 8 === 7
+        for (const horizonMin of [1, 7, 15]) {
+            m.record({ at: T0 + i * 3 * MIN, lineId: '14', stopId: '199', direction: 'huerta otea', horizonMin, errorS: ghost ? (horizonMin === 1 ? -20 : -480) : 110 + i })
+        }
+    }
+    const ask = (model: ArrivalModel) => model.predict({ stopId: '199', lineId: '14', destination: 'Huerta Otea', expectedMs: T0 + 57 * MIN, now: T0 + 50 * MIN })
+    assert.ok(ask(m).earliest, 'two of them are enough for a range of ten minutes')
+
+    const old = JSON.parse(JSON.stringify(m.toJSON()))
+    delete old.falseArrivalsRemoved
+    const cleaned = ArrivalModel.fromJSON(old)
+    for (const [key, [, errors]] of Object.entries(cleaned.toJSON().groups)) {
+        assert.equal(errors.length, 14, key)
+        assert.ok(errors.every(e => e > 0), key)
+    }
+    assert.equal(ask(cleaned).earliest, null)
+
+    // Saved since: what is in it was seen with distances, and stays.
+    assert.ok(ask(ArrivalModel.fromJSON(JSON.parse(JSON.stringify(m.toJSON())))).earliest)
+})
