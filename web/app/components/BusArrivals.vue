@@ -155,7 +155,7 @@ function formatClock(at: number): string {
                   class="w-3.5 h-3.5 mr-0.5 align-[-2px] text-amber-600 dark:text-amber-400"
                   :aria-label="$t('arrivals.road_closure', { street: arrival.closures[0]!.street, date: formatDay(arrival.closures[0]!.until) })"
                 />
-                {{ arrival.destination || (arrival.terminus ? $t('arrivals.end_of_line') : $t('arrivals.unknown_destination')) }}
+                {{ arrival.terminus ? $t('arrivals.end_of_line') : arrival.destination || $t('arrivals.unknown_destination') }}
               </p>
               <p v-if="!compact" class="text-xs text-gray-500 dark:text-gray-400 truncate">
                 {{ $t('map.line_single', { id: arrival.lineId }) }} · {{ arrival.status === 'ok' ? '' : '≈' }}{{ formatClock(arrival.at) }}

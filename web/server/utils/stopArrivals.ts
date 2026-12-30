@@ -11,11 +11,12 @@ import {
     AT_STOP_M, assessArrival, estimateFromDistance, followLostBus, loseBus, lostWhileHalted, replaces, STILL_TOLERANCE_M, usableDistance, waitForTimetable,
 } from './arrivalTrust'
 import { logGhost } from './ghostLog'
+import { markLineEnds } from './lineEnds.ts'
 import { archive } from './observationArchive.ts'
 import { type CatalogueDirection, fallbackDestination } from './destinationFallback'
 
 // The line catalogue's directions, indexed for presentArrivals() (which is synchronous). Filled
-// by refresh() only when SIRI left a destination empty, rebuilt when the catalogue is replaced.
+// by refresh(), rebuilt when the catalogue is replaced.
 let directionsSource: unknown = null
 let directionsByLine = new Map<string, CatalogueDirection[]>()
 
@@ -25,7 +26,7 @@ async function warmDirections() {
         if (lines === directionsSource) return
         directionsByLine = new Map((lines as any[]).map(l => [String(l.id), l.directions ?? []]))
         directionsSource = lines
-    } catch { /* the fallback is a nicety: without the catalogue the destination stays empty */ }
+    } catch { /* a nicety: without the catalogue an empty destination stays so, and line ends go unmarked */ }
 }
 
 /**
@@ -130,7 +131,8 @@ async function refresh(stopId: string): Promise<StopArrivalsSnapshot> {
 
     const observedAt = Date.now()
 
-    if (fresh.some(a => !a.destination)) await warmDirections()
+    await warmDirections()
+    markLineEnds(fresh, { stopId, stop: await stopPoint(stopId), now: observedAt, directionsOf: line => directionsByLine.get(line) })
 
     learnFromStop(stopId, fresh, observedAt)
     noteVehicles(stopId, fresh, observedAt)
@@ -318,6 +320,7 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
     const placed = now - snapshot.observedAt <= DISTANCE_TTL
     const minutesTo = (iso: string) => Math.max(0, Math.round((Date.parse(iso) - now) / 60000))
     return snapshot.arrivals
+        .filter(arrival => !arrival.finished)
         .map(arrival => ({ arrival, trust: trustOf(arrival, snapshot.observedAt) }))
         // Gone by the time we say, not by the feed's: a bus it counts as past may still be far.
         .filter(({ arrival, trust }) => trust.status !== 'ok'
@@ -332,7 +335,9 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
                 now,
                 isEstimate: !!arrival.isEstimate,
             })
-            const prediction = trust.estimate ? withPosition(model, trust.estimate, status, now) : model
+            const prediction = arrival.leavesAt && status === 'ok' && !arrival.isEstimate
+                ? { ...model, arrivalTime: new Date(Math.max(arrival.leavesAt, now)).toISOString(), earliest: null, latest: null, approximate: false, basis: 'timetable' as const }
+                : trust.estimate ? withPosition(model, trust.estimate, status, now) : model
             const low = prediction.earliest ? minutesTo(prediction.earliest) : null
             const high = prediction.latest ? minutesTo(prediction.latest) : null
             const ranged = low !== null && high !== null && high > low
@@ -340,12 +345,13 @@ export function presentArrivals(snapshot: StopArrivalsSnapshot, now = Date.now()
             // and named; the minutes are not moved, nobody has measured by how much.
             const closures = closuresOnLine(arrival.lineId, now).map(c => ({ street: c.street, until: c.to }))
             const approximate = prediction.approximate || closures.length > 0
-            const { distance: _distance, lost: _lost, stillSince: _since, stillFrom: _from, track: _track, ...rest } = arrival
+            const { distance: _distance, lost: _lost, stillSince: _since, stillFrom: _from, track: _track,
+                endsHere, finished: _finished, leavesAt: _leaves, ...rest } = arrival
             // SIRI sometimes leaves the destination empty. Fill it from the line's catalogue for
             // what is shown only: the prediction above keeps keying on what SIRI said, so the
             // history already recorded stays reachable.
             const filled = arrival.destination
-                ? { destination: arrival.destination, terminus: false }
+                ? { destination: arrival.destination, terminus: !!endsHere }
                 : fallbackDestination(directionsByLine.get(String(arrival.lineId)), snapshot.stopId)
             return {
                 ...rest,

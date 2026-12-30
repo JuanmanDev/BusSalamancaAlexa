@@ -44,7 +44,7 @@ export interface ArrivalPrediction {
     approximate: boolean
     /** siri: no history to correct with; history: corrected; estimate: the bus dropped out of the feed;
      *  position: worked out from how far the bus is (set by presentArrivals, see arrivalTrust.ts). */
-    basis: 'siri' | 'history' | 'estimate' | 'position'
+    basis: 'siri' | 'history' | 'estimate' | 'position' | 'timetable'
     /** Past arrivals behind the correction (most specific group used). */
     samples: number
     /** Seconds added to SIRI's time. */
