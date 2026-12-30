@@ -143,8 +143,6 @@
     "loading": "Cargando línea...",
     "stops_count": "paradas",
     "stops_n": "{n} parada | {n} paradas",
-    "active_bus": "bus activo",
-    "active_buses": "buses activos",
     "stops_list": "Paradas de la línea",
     "no_stops": "No se encontraron paradas para esta línea",
     "closures_title": "Cortes de tráfico en la línea",
@@ -197,7 +195,7 @@
       "title": "Ubicación de los Autobuses",
       "p1": "La ubicación de los autobuses en el mapa también puede tener un margen de error. En ocasiones, el GPS de los vehículos pierde señal o no se actualiza con la frecuencia deseada.",
       "p2": "Esto puede provocar que veas que un autobús 'salta' de forma brusca en el mapa, o que parezca estar detenido cuando en realidad sigue en movimiento.",
-      "p3": "Cuando no llega la ubicación de un autobús, lo colocamos en su recorrido según el tiempo que falta para sus próximas paradas. Lo distinguirás por el icono blanco con borde discontinuo y un reloj."
+      "p3": "Cuando no llega la ubicación de un autobús, la calculamos desde la última conocida, con el tiempo que suele tardar su línea entre paradas. Lo distinguirás por el icono blanco con borde discontinuo y un reloj."
     },
     "data": {
       "map": "Mapa:",
@@ -309,7 +307,8 @@
     "bus_number": "Bus {id}",
     "heading_to": "Hacia {name}",
     "follow": "Seguir bus",
-    "estimated": "Posición estimada por el tiempo que falta para sus paradas",
+    "estimated": "Posición estimada",
+    "estimated_how": "La calculamos desde su última ubicación conocida, con el tiempo que suele tardar esta línea entre paradas.",
     "position_delay": "La posición suele ir con 1–3 min de retraso"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – Autobuses urbanos de Salamanca en tiempo real",
     "description": "Consulta en tiempo real cuándo llega el autobús a tu parada en Salamanca: horarios, líneas, mapa con los buses en directo, rutas y avisos. Gratis, sin anuncios y sin instalar nada.",
     "closures_title": "Obras y cortes de tráfico en Salamanca hoy",
-    "closures_description": "Calles cortadas hoy en Salamanca por obras, hasta cuándo y qué líneas de autobús pasan por ellas, con el mapa de cada corte."
+    "closures_description": "Calles cortadas hoy en Salamanca por obras, hasta cuándo y qué líneas de autobús pasan por ellas, con el mapa de cada corte.",
+    "line_buses_title": "Línea {id} en directo: dónde están los buses, Salamanca",
+    "line_buses_description": "Mira en directo dónde está cada autobús de la línea {id} de Salamanca, {name}: entre qué paradas va y cuánto suele tardar de una a otra.",
+    "mcp_title": "MCP y WebMCP: autobuses de Salamanca para asistentes de IA",
+    "mcp_description": "Conecta Claude, ChatGPT u otro asistente de IA a los autobuses de Salamanca en tiempo real con el servidor MCP gratuito de Bus Salamanca, o usa WebMCP en el navegador."
   },
   "estimates": {
     "title": "¿Cómo se calculan los tiempos?",
@@ -386,5 +389,58 @@
     "at_stop": "Cortes que afectan a esta parada",
     "detours": "Puede haber desvíos y los tiempos de llegada pueden ser aproximados.",
     "unavailable": "Ahora no podemos consultar los cortes. Inténtalo en unos minutos."
+  },
+  "line_buses": {
+    "live": "Buses en directo",
+    "count": "Buses en la calle: {n}",
+    "none": "Ahora no hay buses en esta línea",
+    "hint": "Mira por dónde va cada uno",
+    "none_hint": "Mira cuánto se tarda entre paradas",
+    "title": "Buses de la línea {id} en directo",
+    "looking": "Buscando buses…",
+    "elsewhere": "Otros buses de la línea",
+    "next_stop": "Próxima parada: {name}",
+    "spacing": "Cuanto más separadas están dos paradas, más suele tardar el bus entre ellas. Con ≈, el tiempo está calculado por la distancia.",
+    "silent": "Ahora no llega la posición de ningún bus"
+  },
+  "mcp": {
+    "title": "MCP y WebMCP",
+    "subtitle": "Los autobuses de Salamanca, en tu asistente de IA",
+    "what_title": "¿Qué es esto?",
+    "what_text": "MCP es una forma estándar de dar herramientas a un asistente de IA. Conecta el tuyo a Bus Salamanca y pregúntale cuándo llega tu autobús: consultará los mismos datos en directo que esta web.",
+    "free": "Gratis, sin cuenta ni clave, y solo de lectura.",
+    "connect_title": "Conecta tu asistente",
+    "address": "Dirección del servidor",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copy_failed": "No se pudo copiar",
+    "apps_text": "En Claude, ChatGPT y otras aplicaciones que admiten conectores propios: añade un conector nuevo y pega esta dirección. No hace falta iniciar sesión.",
+    "code_text": "En Claude Code, con esta orden:",
+    "editor_text": "En {app}, en el archivo {file}:",
+    "tools_title": "Qué puede hacer",
+    "tool_get_stop_arrivals": "Próximos autobuses de una parada, con los minutos que faltan",
+    "tool_search_stops": "Buscar paradas por calle, nombre o número",
+    "tool_nearby_stops": "Paradas cerca de una ubicación",
+    "tool_list_lines": "Todas las líneas, con su recorrido",
+    "tool_get_line_stops": "Las paradas de una línea, en orden y por sentido",
+    "ask_title": "Prueba a preguntar",
+    "ask_1": "¿Cuándo llega el próximo autobús a la parada 41?",
+    "ask_2": "¿Qué paradas hay en el paseo de Canalejas?",
+    "ask_3": "¿Por dónde pasa la línea 5?",
+    "spanish_note": "El servidor responde en español; tu asistente te lo cuenta en tu idioma.",
+    "web_title": "WebMCP: el agente de tu navegador",
+    "web_text": "Esta web también ofrece sus funciones como herramientas al agente del navegador, sin instalar nada: trabaja en la página que tienes abierta.",
+    "web_1": "Buscar paradas, líneas y lugares",
+    "web_2": "Ver las próximas llegadas y los buses en directo",
+    "web_3": "Planear una ruta y mostrarla en el mapa",
+    "web_4": "Guardar favoritos y poner avisos de llegada",
+    "web_5": "Consultar cortes de tráfico, tarifas y el estado del servicio",
+    "web_state": "WebMCP es experimental y pocos navegadores lo tienen. Para probarlo en Chrome, activa esta opción:",
+    "limits_title": "Antes de usarlo",
+    "limits_text": "Es un proyecto independiente, no un servicio oficial de Salamanca de Transportes. Los tiempos son estimaciones y pueden fallar. Úsalo con moderación, para que funcione para todos.",
+    "source": "Código en GitHub",
+    "docs_mcp": "Qué es MCP",
+    "docs_webmcp": "Qué es WebMCP",
+    "help_link": "Úsalo con tu asistente de IA (MCP)"
   }
 }

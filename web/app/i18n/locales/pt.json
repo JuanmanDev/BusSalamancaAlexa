@@ -143,8 +143,6 @@
     "loading": "Lendo...",
     "stops_count": "paradas",
     "stops_n": "{n} parada | {n} paradas",
-    "active_bus": "ônibus",
-    "active_buses": "buses",
     "stops_list": "Paradas",
     "no_stops": "Nenhuma",
     "closures_title": "Cortes de trânsito nesta linha",
@@ -197,7 +195,7 @@
       "title": "Gps",
       "p1": "GPS",
       "p2": "Falha",
-      "p3": "Quando não recebemos a localização de um autocarro, colocamo-lo no percurso segundo o tempo que falta para as próximas paragens. Distingue-se pelo ícone branco com contorno tracejado e um relógio."
+      "p3": "Quando não recebemos a localização de um autocarro, calculamo-la a partir da última conhecida, com o tempo que a sua linha costuma demorar entre paragens. Distingue-se pelo ícone branco com contorno tracejado e um relógio."
     },
     "data": {
       "map": "Mapa:",
@@ -309,7 +307,8 @@
     "bus_number": "Autocarro {id}",
     "heading_to": "Para {name}",
     "follow": "Seguir autocarro",
-    "estimated": "Posição estimada pelo tempo que falta para as suas paragens",
+    "estimated": "Posição estimada",
+    "estimated_how": "Calculada a partir da última localização conhecida, com o tempo que esta linha costuma demorar entre paragens.",
     "position_delay": "A posição dos autocarros costuma chegar com 1–3 min de atraso"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – Autocarros urbanos de Salamanca em tempo real",
     "description": "Horários de chegada em tempo real para todas as paragens de Salamanca (Espanha): linhas, mapa com autocarros ao vivo, rotas e alertas. Grátis e sem anúncios.",
     "closures_title": "Obras e cortes de trânsito em Salamanca hoje",
-    "closures_description": "Ruas cortadas hoje em Salamanca, até quando e que linhas de autocarro passam por elas, com o mapa de cada corte."
+    "closures_description": "Ruas cortadas hoje em Salamanca, até quando e que linhas de autocarro passam por elas, com o mapa de cada corte.",
+    "line_buses_title": "Linha {id} em direto: onde estão os autocarros, Salamanca",
+    "line_buses_description": "Veja em direto onde está cada autocarro da linha {id} de Salamanca, {name}: entre que paragens vai e quanto costuma demorar de uma a outra.",
+    "mcp_title": "MCP e WebMCP: autocarros de Salamanca para assistentes de IA",
+    "mcp_description": "Ligue o Claude, o ChatGPT ou outro assistente de IA aos autocarros de Salamanca em tempo real com o servidor MCP gratuito do Bus Salamanca, ou use o WebMCP no navegador."
   },
   "estimates": {
     "title": "Como se calculam os tempos?",
@@ -386,5 +389,58 @@
     "at_stop": "Cortes que afetam esta paragem",
     "detours": "Pode haver desvios e os tempos de chegada podem ser aproximados.",
     "unavailable": "De momento não é possível consultar os cortes. Tente daqui a uns minutos."
+  },
+  "line_buses": {
+    "live": "Autocarros em direto",
+    "count": "Autocarros na rua: {n}",
+    "none": "Agora não há autocarros nesta linha",
+    "hint": "Veja por onde anda cada um",
+    "none_hint": "Veja quanto se demora entre paragens",
+    "title": "Autocarros da linha {id} em direto",
+    "looking": "À procura de autocarros…",
+    "elsewhere": "Outros autocarros da linha",
+    "next_stop": "Próxima paragem: {name}",
+    "spacing": "Quanto mais afastadas estão duas paragens, mais costuma demorar o autocarro entre elas. Com ≈, o tempo é calculado pela distância.",
+    "silent": "Agora não nos chega a posição de nenhum autocarro"
+  },
+  "mcp": {
+    "title": "MCP e WebMCP",
+    "subtitle": "Os autocarros de Salamanca, no seu assistente de IA",
+    "what_title": "O que é isto?",
+    "what_text": "O MCP é uma forma padrão de dar ferramentas a um assistente de IA. Ligue o seu ao Bus Salamanca e pergunte-lhe quando chega o seu autocarro: consultará os mesmos dados em direto que este site.",
+    "free": "Grátis, sem conta nem chave, e só de leitura.",
+    "connect_title": "Ligue o seu assistente",
+    "address": "Endereço do servidor",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copy_failed": "Não foi possível copiar",
+    "apps_text": "No Claude, no ChatGPT e noutras aplicações que aceitam conectores próprios: adicione um conector novo e cole este endereço. Não é preciso iniciar sessão.",
+    "code_text": "No Claude Code, com este comando:",
+    "editor_text": "No {app}, no ficheiro {file}:",
+    "tools_title": "O que pode fazer",
+    "tool_get_stop_arrivals": "Próximos autocarros de uma paragem, com os minutos que faltam",
+    "tool_search_stops": "Procurar paragens por rua, nome ou número",
+    "tool_nearby_stops": "Paragens perto de uma localização",
+    "tool_list_lines": "Todas as linhas, com o seu percurso",
+    "tool_get_line_stops": "As paragens de uma linha, por ordem e por sentido",
+    "ask_title": "Experimente perguntar",
+    "ask_1": "Quando chega o próximo autocarro à paragem 41?",
+    "ask_2": "Que paragens há no paseo de Canalejas?",
+    "ask_3": "Por onde passa a linha 5?",
+    "spanish_note": "O servidor responde em espanhol; o seu assistente diz-lho na sua língua.",
+    "web_title": "WebMCP: o agente do seu navegador",
+    "web_text": "Este site também oferece as suas funções como ferramentas ao agente do navegador, sem instalar nada: trabalha na página que tem aberta.",
+    "web_1": "Procurar paragens, linhas e lugares",
+    "web_2": "Ver as próximas chegadas e os autocarros em direto",
+    "web_3": "Planear um trajeto e mostrá-lo no mapa",
+    "web_4": "Guardar favoritos e criar avisos de chegada",
+    "web_5": "Consultar cortes de trânsito, tarifas e o estado do serviço",
+    "web_state": "O WebMCP é experimental e poucos navegadores o têm. Para o experimentar no Chrome, ative esta opção:",
+    "limits_title": "Antes de usar",
+    "limits_text": "É um projeto independente, não um serviço oficial da Salamanca de Transportes. Os tempos são estimativas e podem falhar. Use-o com moderação, para que funcione para todos.",
+    "source": "Código no GitHub",
+    "docs_mcp": "O que é o MCP",
+    "docs_webmcp": "O que é o WebMCP",
+    "help_link": "Use-o com o seu assistente de IA (MCP)"
   }
 }

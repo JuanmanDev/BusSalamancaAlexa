@@ -18,17 +18,17 @@ check('la lista de líneas enlaza a sus páginas', count((await get('/lines')).h
 check('una línea enlaza a sus paradas', count((await get('/line/9')).html, /href="\/stop\//g) > 10)
 
 const titles = new Set()
-for (const path of ['/', '/stops', '/lines', '/map', '/route', '/help', '/estimates', '/stop/41', '/line/9']) {
+for (const path of ['/', '/stops', '/lines', '/map', '/route', '/help', '/estimates', '/mcp', '/stop/41', '/line/9', '/line/9/buses']) {
   const { html } = await get(path)
   titles.add(/<title>([^<]*)/.exec(html)?.[1])
   check(`${path}: un h1, canónica e imagen para compartir`, count(html, /<h1/g) === 1 && /rel="canonical"/.test(html) && !!og(html), og(html))
 }
-check('cada página tiene su propio título', titles.size === 9, `${titles.size}`)
-for (const path of ['/og/home.jpg', og((await get('/stop/41')).html), og((await get('/line/9')).html)]) {
+check('cada página tiene su propio título', titles.size === 11, `${titles.size}`)
+for (const path of ['/og/home.jpg', '/og/mcp.jpg', og((await get('/stop/41')).html), og((await get('/line/9')).html)]) {
   const r = await get(path)
   check(`imagen ${path}`, r.status === 200 && r.type === 'image/jpeg')
 }
-for (const path of ['/stop/99999', '/line/zz', '/og/stop/99999.jpg']) check(`${path} responde 404`, (await get(path)).status === 404)
+for (const path of ['/stop/99999', '/line/zz', '/line/zz/buses', '/og/stop/99999.jpg']) check(`${path} responde 404`, (await get(path)).status === 404)
 for (const path of ['/settings', '/notifications', '/route/results']) check(`${path} no se indexa`, /name="robots" content="noindex/.test((await get(path)).html))
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })

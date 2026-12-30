@@ -143,8 +143,6 @@
     "loading": "Ładuje...",
     "stops_count": "przystanki",
     "stops_n": "przystanki: {n}",
-    "active_bus": "autobus",
-    "active_buses": "autobusy",
     "stops_list": "Przystanki",
     "no_stops": "Brak",
     "closures_title": "Zamknięcia dróg na tej linii",
@@ -197,7 +195,7 @@
       "title": "Lokalizacje GPS",
       "p1": "Słabo",
       "p2": "Gubi się",
-      "p3": "Gdy nie dociera do nas lokalizacja autobusu, umieszczamy go na trasie według czasu pozostałego do kolejnych przystanków. Wyróżnia go biała ikona z przerywaną ramką i zegarem."
+      "p3": "Gdy nie dociera do nas lokalizacja autobusu, obliczamy ją od ostatniej znanej, na podstawie czasu, jaki jego linia zwykle jedzie między przystankami. Wyróżnia go biała ikona z przerywaną ramką i zegarem."
     },
     "data": {
       "map": "Mapa:",
@@ -309,7 +307,8 @@
     "bus_number": "Autobus {id}",
     "heading_to": "Kierunek: {name}",
     "follow": "Śledź autobus",
-    "estimated": "Pozycja oszacowana na podstawie czasu do kolejnych przystanków",
+    "estimated": "Pozycja szacunkowa",
+    "estimated_how": "Obliczona od ostatniej znanej lokalizacji, na podstawie czasu, jaki ta linia zwykle jedzie między przystankami.",
     "position_delay": "Pozycja autobusów jest zwykle opóźniona o 1–3 min"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – Autobusy miejskie w Salamance w czasie rzeczywistym",
     "description": "Czasy przyjazdu w czasie rzeczywistym dla każdego przystanku w Salamance (Hiszpania): linie, mapa na żywo, planer tras i powiadomienia. Bezpłatnie i bez reklam.",
     "closures_title": "Roboty drogowe i zamknięte ulice w Salamance dzisiaj",
-    "closures_description": "Ulice zamknięte dziś w Salamance, do kiedy i które linie autobusowe nimi jeżdżą, z mapą każdego zamknięcia."
+    "closures_description": "Ulice zamknięte dziś w Salamance, do kiedy i które linie autobusowe nimi jeżdżą, z mapą każdego zamknięcia.",
+    "line_buses_title": "Linia {id} na żywo: gdzie są autobusy, Salamanka",
+    "line_buses_description": "Zobacz na żywo, gdzie jest każdy autobus linii {id} w Salamance, {name}: między którymi przystankami jedzie i ile zwykle to trwa.",
+    "mcp_title": "MCP i WebMCP: autobusy Salamanki dla asystentów AI",
+    "mcp_description": "Połącz Claude, ChatGPT lub innego asystenta AI z autobusami Salamanki w czasie rzeczywistym przez darmowy serwer MCP Bus Salamanca albo użyj WebMCP w przeglądarce."
   },
   "estimates": {
     "title": "Jak obliczane są czasy przyjazdu?",
@@ -386,5 +389,58 @@
     "at_stop": "Zamknięcia dotyczące tego przystanku",
     "detours": "Możliwe są objazdy, a czasy przyjazdu mogą być przybliżone.",
     "unavailable": "Nie można teraz sprawdzić zamknięć. Spróbuj za kilka minut."
+  },
+  "line_buses": {
+    "live": "Autobusy na żywo",
+    "count": "Autobusy na trasie: {n}",
+    "none": "Teraz na tej linii nie ma autobusów",
+    "hint": "Zobacz, gdzie jest każdy z nich",
+    "none_hint": "Zobacz, ile trwa przejazd między przystankami",
+    "title": "Autobusy linii {id} na żywo",
+    "looking": "Szukamy autobusów…",
+    "elsewhere": "Inne autobusy tej linii",
+    "next_stop": "Następny przystanek: {name}",
+    "spacing": "Im dalej od siebie są dwa przystanki, tym dłużej autobus zwykle jedzie między nimi. Znak ≈ oznacza czas obliczony z odległości.",
+    "silent": "Teraz nie dociera do nas pozycja żadnego autobusu"
+  },
+  "mcp": {
+    "title": "MCP i WebMCP",
+    "subtitle": "Autobusy Salamanki w Twoim asystencie AI",
+    "what_title": "Co to jest?",
+    "what_text": "MCP to standardowy sposób dawania narzędzi asystentowi AI. Połącz swojego z Bus Salamanca i zapytaj, kiedy przyjedzie Twój autobus: skorzysta z tych samych danych na żywo co ta strona.",
+    "free": "Za darmo, bez konta i klucza, tylko do odczytu.",
+    "connect_title": "Połącz swojego asystenta",
+    "address": "Adres serwera",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano",
+    "copy_failed": "Nie udało się skopiować",
+    "apps_text": "W Claude, ChatGPT i innych aplikacjach, które przyjmują własne konektory: dodaj nowy konektor i wklej ten adres. Logowanie nie jest potrzebne.",
+    "code_text": "W Claude Code, tym poleceniem:",
+    "editor_text": "W {app}, w pliku {file}:",
+    "tools_title": "Co potrafi",
+    "tool_get_stop_arrivals": "Najbliższe autobusy na przystanku, z liczbą minut",
+    "tool_search_stops": "Szukanie przystanków według ulicy, nazwy lub numeru",
+    "tool_nearby_stops": "Przystanki w pobliżu danego miejsca",
+    "tool_list_lines": "Wszystkie linie wraz z trasą",
+    "tool_get_line_stops": "Przystanki linii po kolei, w każdym kierunku",
+    "ask_title": "Spróbuj zapytać",
+    "ask_1": "Kiedy będzie następny autobus na przystanku 41?",
+    "ask_2": "Jakie przystanki są przy paseo de Canalejas?",
+    "ask_3": "Którędy jedzie linia 5?",
+    "spanish_note": "Serwer odpowiada po hiszpańsku; asystent przekaże to w Twoim języku.",
+    "web_title": "WebMCP: agent Twojej przeglądarki",
+    "web_text": "Ta strona udostępnia swoje funkcje jako narzędzia także agentowi przeglądarki, bez instalowania czegokolwiek: działa on na otwartej stronie.",
+    "web_1": "Szukanie przystanków, linii i miejsc",
+    "web_2": "Najbliższe przyjazdy i autobusy na żywo",
+    "web_3": "Planowanie trasy i pokazanie jej na mapie",
+    "web_4": "Zapisywanie ulubionych i ustawianie powiadomień o przyjeździe",
+    "web_5": "Zamknięte ulice, opłaty i stan usługi",
+    "web_state": "WebMCP jest eksperymentalne i ma je niewiele przeglądarek. Aby wypróbować je w Chrome, włącz tę opcję:",
+    "limits_title": "Zanim zaczniesz",
+    "limits_text": "To niezależny projekt, a nie oficjalna usługa Salamanca de Transportes. Czasy są szacunkowe i mogą być błędne. Korzystaj z umiarem, aby działało dla wszystkich.",
+    "source": "Kod na GitHubie",
+    "docs_mcp": "Czym jest MCP",
+    "docs_webmcp": "Czym jest WebMCP",
+    "help_link": "Używaj z asystentem AI (MCP)"
   }
 }

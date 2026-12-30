@@ -143,8 +143,6 @@
     "loading": "加载...",
     "stops_count": "站点",
     "stops_n": "{n} 站",
-    "active_bus": "巴士",
-    "active_buses": "巴士在运营",
     "stops_list": "所有站点",
     "no_stops": "无法获取",
     "closures_title": "本线路的道路封闭",
@@ -197,7 +195,7 @@
       "title": "系统说明",
       "p1": "可能定位错误通过卫星因为信号不太好在这.",
       "p2": "跳跃现象",
-      "p3": "收不到公交车的位置时，我们会根据它到达后续站点的剩余时间，将其标在线路上。这类车辆显示为带虚线边框和时钟的白色图标。"
+      "p3": "收不到公交车的位置时，我们会从最后已知位置出发，按其线路在站点之间通常所需的时间计算。这类车辆显示为带虚线边框和时钟的白色图标。"
     },
     "data": {
       "map": "地图：",
@@ -309,7 +307,8 @@
     "bus_number": "公交车 {id}",
     "heading_to": "开往 {name}",
     "follow": "跟随公交车",
-    "estimated": "位置根据到达后续站点的剩余时间估算",
+    "estimated": "估算位置",
+    "estimated_how": "从最后已知位置出发，按该线路在站点之间通常所需的时间计算。",
     "position_delay": "公交车位置通常有 1–3 分钟的延迟"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – 萨拉曼卡市公交实时到站",
     "description": "西班牙萨拉曼卡所有公交站点的实时到站时间：线路、实时地图、路线规划和到站提醒。免费、无广告、无需安装。",
     "closures_title": "萨拉曼卡今日道路施工与封闭",
-    "closures_description": "萨拉曼卡今天封闭的街道、封闭截止日期以及受影响的公交线路，并附每处封路的地图。"
+    "closures_description": "萨拉曼卡今天封闭的街道、封闭截止日期以及受影响的公交线路，并附每处封路的地图。",
+    "line_buses_title": "{id} 路实时位置：公交车在哪里，萨拉曼卡",
+    "line_buses_description": "实时查看萨拉曼卡 {id} 路（{name}）每辆公交车的位置：在哪两站之间，以及通常需要多久。",
+    "mcp_title": "MCP 与 WebMCP：面向 AI 助手的萨拉曼卡公交",
+    "mcp_description": "通过 Bus Salamanca 的免费 MCP 服务器，将 Claude、ChatGPT 或其他 AI 助手连接到萨拉曼卡实时公交，或在浏览器中使用 WebMCP。"
   },
   "estimates": {
     "title": "到站时间是如何计算的？",
@@ -386,5 +389,58 @@
     "at_stop": "影响本站的封路",
     "detours": "公交车可能绕行，到站时间可能为近似值。",
     "unavailable": "暂时无法查询封路信息，请几分钟后再试。"
+  },
+  "line_buses": {
+    "live": "实时公交车",
+    "count": "运行中的公交车：{n}",
+    "none": "这条线路现在没有公交车",
+    "hint": "查看每辆车的位置",
+    "none_hint": "查看站点之间需要多久",
+    "title": "{id} 路公交车实时位置",
+    "looking": "正在查找公交车…",
+    "elsewhere": "该线路的其他公交车",
+    "next_stop": "下一站：{name}",
+    "spacing": "两站相距越远，公交车在其间通常用时越长。带 ≈ 的时间是按距离计算的。",
+    "silent": "目前收不到任何公交车的位置"
+  },
+  "mcp": {
+    "title": "MCP 与 WebMCP",
+    "subtitle": "在你的 AI 助手中查询萨拉曼卡公交",
+    "what_title": "这是什么？",
+    "what_text": "MCP 是为 AI 助手提供工具的标准方式。将你的助手连接到 Bus Salamanca，问它你的公交车何时到站：它会使用与本网站相同的实时数据。",
+    "free": "免费，无需账号或密钥，仅可读取。",
+    "connect_title": "连接你的助手",
+    "address": "服务器地址",
+    "copy": "复制",
+    "copied": "已复制",
+    "copy_failed": "无法复制",
+    "apps_text": "在 Claude、ChatGPT 及其他支持自定义连接器的应用中：添加一个新连接器并粘贴此地址。无需登录。",
+    "code_text": "在 Claude Code 中，使用此命令：",
+    "editor_text": "在 {app} 中，写入文件 {file}：",
+    "tools_title": "它能做什么",
+    "tool_get_stop_arrivals": "某站点的下几班公交车及剩余分钟数",
+    "tool_search_stops": "按街道、名称或编号查找站点",
+    "tool_nearby_stops": "某个位置附近的站点",
+    "tool_list_lines": "所有线路及其路线",
+    "tool_get_line_stops": "某条线路的站点，按顺序和方向排列",
+    "ask_title": "试着问问",
+    "ask_1": "41 号站点的下一班公交车什么时候到？",
+    "ask_2": "Paseo de Canalejas 上有哪些站点？",
+    "ask_3": "5 路公交车经过哪里？",
+    "spanish_note": "服务器用西班牙语回答；你的助手会用你的语言告诉你。",
+    "web_title": "WebMCP：浏览器中的智能代理",
+    "web_text": "本网站还将其功能作为工具提供给浏览器的智能代理，无需安装任何东西：它直接在你打开的页面上工作。",
+    "web_1": "查找站点、线路和地点",
+    "web_2": "查看即将到站的班次和实时公交车",
+    "web_3": "规划路线并显示在地图上",
+    "web_4": "保存收藏并设置到站提醒",
+    "web_5": "查看道路封闭、票价和服务状态",
+    "web_state": "WebMCP 仍处于实验阶段，支持的浏览器很少。要在 Chrome 中试用，请开启此选项：",
+    "limits_title": "使用之前",
+    "limits_text": "这是一个独立项目，并非 Salamanca de Transportes 的官方服务。时间均为估算，可能有误。请适度使用，让所有人都能正常使用。",
+    "source": "GitHub 上的代码",
+    "docs_mcp": "什么是 MCP",
+    "docs_webmcp": "什么是 WebMCP",
+    "help_link": "在你的 AI 助手中使用（MCP）"
   }
 }

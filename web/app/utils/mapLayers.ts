@@ -593,8 +593,10 @@ export function pickFeature(map: MlMap, point: { x: number, y: number }, radius 
         const [lng, lat] = f.geometry.coordinates as [number, number]
         const p = map.project([lng, lat])
         const kind = f.layer.id === BUS_LAYERS.stops ? 'stop' : f.layer.id === BUS_LAYERS.closures ? 'closure' : 'vehicle'
-        // Stops are smaller than buses and drawn above them: give them a few pixels of advantage.
-        const distance = Math.hypot(p.x - point.x, p.y - point.y) - (kind === 'stop' ? 4 : 0)
+        // Stops are smaller than buses and drawn above them: give them a few pixels of advantage. One
+        // in the background gives way to a bus that is not.
+        const quiet = kind === 'stop' && f.properties?.state === 'dimmed'
+        const distance = Math.hypot(p.x - point.x, p.y - point.y) + (quiet ? 12 : kind === 'stop' ? -4 : 0)
         if (!best || distance < best.distance) best = { kind, id: String(f.properties?.id), distance }
     }
     return best ? { kind: best.kind, id: best.id } : null

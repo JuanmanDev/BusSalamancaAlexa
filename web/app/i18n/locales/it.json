@@ -143,8 +143,6 @@
     "loading": "Caricamento...",
     "stops_count": "fermate",
     "stops_n": "{n} fermata | {n} fermate",
-    "active_bus": "autobus",
-    "active_buses": "bus attivi",
     "stops_list": "Fermate",
     "no_stops": "Nessuna fermata",
     "closures_title": "Chiusure stradali su questa linea",
@@ -197,7 +195,7 @@
       "title": "GPS",
       "p1": "Segnale.",
       "p2": "Bus spariti.",
-      "p3": "Quando non riceviamo la posizione di un autobus, lo collochiamo sul percorso in base al tempo che manca alle prossime fermate. Si riconosce dall'icona bianca con bordo tratteggiato e un orologio."
+      "p3": "Quando non riceviamo la posizione di un autobus, la calcoliamo dall'ultima nota, con il tempo che la sua linea impiega di solito tra le fermate. Si riconosce dall'icona bianca con bordo tratteggiato e un orologio."
     },
     "data": {
       "map": "Mappa:",
@@ -309,7 +307,8 @@
     "bus_number": "Autobus {id}",
     "heading_to": "Verso {name}",
     "follow": "Segui l'autobus",
-    "estimated": "Posizione stimata in base al tempo che manca alle sue fermate",
+    "estimated": "Posizione stimata",
+    "estimated_how": "Calcolata dall'ultima posizione nota, con il tempo che questa linea impiega di solito tra le fermate.",
     "position_delay": "La posizione dei bus arriva di solito con 1–3 min di ritardo"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – Autobus urbani di Salamanca in tempo reale",
     "description": "Orari di arrivo in tempo reale per ogni fermata di Salamanca (Spagna): linee, mappa con i bus in diretta, percorsi e avvisi. Gratis e senza pubblicità.",
     "closures_title": "Lavori e strade chiuse a Salamanca oggi",
-    "closures_description": "Le strade chiuse oggi a Salamanca, fino a quando e quali linee di autobus vi passano, con la mappa di ogni chiusura."
+    "closures_description": "Le strade chiuse oggi a Salamanca, fino a quando e quali linee di autobus vi passano, con la mappa di ogni chiusura.",
+    "line_buses_title": "Linea {id} in diretta: dove sono gli autobus, Salamanca",
+    "line_buses_description": "Guarda in diretta dove si trova ogni autobus della linea {id} di Salamanca, {name}: tra quali fermate è e quanto impiega di solito dall'una all'altra.",
+    "mcp_title": "MCP e WebMCP: gli autobus di Salamanca per assistenti IA",
+    "mcp_description": "Collega Claude, ChatGPT o un altro assistente IA agli autobus di Salamanca in tempo reale con il server MCP gratuito di Bus Salamanca, o usa WebMCP nel browser."
   },
   "estimates": {
     "title": "Come si calcolano gli orari?",
@@ -386,5 +389,58 @@
     "at_stop": "Chiusure che interessano questa fermata",
     "detours": "Sono possibili deviazioni e i tempi di arrivo possono essere approssimativi.",
     "unavailable": "Ora non è possibile consultare le chiusure. Riprova tra qualche minuto."
+  },
+  "line_buses": {
+    "live": "Autobus in diretta",
+    "count": "Autobus in strada: {n}",
+    "none": "Ora non ci sono autobus su questa linea",
+    "hint": "Guarda dove si trova ciascuno",
+    "none_hint": "Guarda quanto ci vuole tra le fermate",
+    "title": "Autobus della linea {id} in diretta",
+    "looking": "Ricerca degli autobus…",
+    "elsewhere": "Altri autobus della linea",
+    "next_stop": "Prossima fermata: {name}",
+    "spacing": "Più due fermate sono distanti, più tempo impiega di solito l'autobus tra l'una e l'altra. Con ≈, il tempo è calcolato in base alla distanza.",
+    "silent": "Ora non arriva la posizione di nessun autobus"
+  },
+  "mcp": {
+    "title": "MCP e WebMCP",
+    "subtitle": "Gli autobus di Salamanca, nel tuo assistente IA",
+    "what_title": "Che cos'è?",
+    "what_text": "MCP è un modo standard di dare strumenti a un assistente IA. Collega il tuo a Bus Salamanca e chiedigli quando arriva il tuo autobus: userà gli stessi dati in diretta di questo sito.",
+    "free": "Gratis, senza account né chiave, e in sola lettura.",
+    "connect_title": "Collega il tuo assistente",
+    "address": "Indirizzo del server",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "copy_failed": "Impossibile copiare",
+    "apps_text": "In Claude, ChatGPT e altre app che accettano connettori personalizzati: aggiungi un nuovo connettore e incolla questo indirizzo. Non serve accedere.",
+    "code_text": "In Claude Code, con questo comando:",
+    "editor_text": "In {app}, nel file {file}:",
+    "tools_title": "Che cosa può fare",
+    "tool_get_stop_arrivals": "Prossimi autobus a una fermata, con i minuti che mancano",
+    "tool_search_stops": "Cercare fermate per via, nome o numero",
+    "tool_nearby_stops": "Fermate vicine a una posizione",
+    "tool_list_lines": "Tutte le linee, con il loro percorso",
+    "tool_get_line_stops": "Le fermate di una linea, in ordine e per direzione",
+    "ask_title": "Prova a chiedere",
+    "ask_1": "Quando arriva il prossimo autobus alla fermata 41?",
+    "ask_2": "Quali fermate ci sono in paseo de Canalejas?",
+    "ask_3": "Dove passa la linea 5?",
+    "spanish_note": "Il server risponde in spagnolo; il tuo assistente te lo dice nella tua lingua.",
+    "web_title": "WebMCP: l'agente del tuo browser",
+    "web_text": "Questo sito offre le sue funzioni come strumenti anche all'agente del browser, senza installare nulla: lavora sulla pagina che hai aperto.",
+    "web_1": "Cercare fermate, linee e luoghi",
+    "web_2": "Vedere i prossimi arrivi e gli autobus in diretta",
+    "web_3": "Pianificare un percorso e mostrarlo sulla mappa",
+    "web_4": "Salvare preferiti e impostare avvisi di arrivo",
+    "web_5": "Consultare strade chiuse, tariffe e stato del servizio",
+    "web_state": "WebMCP è sperimentale e pochi browser ce l'hanno. Per provarlo in Chrome, attiva questa opzione:",
+    "limits_title": "Prima di usarlo",
+    "limits_text": "È un progetto indipendente, non un servizio ufficiale di Salamanca de Transportes. I tempi sono stime e possono essere sbagliati. Usalo con moderazione, perché funzioni per tutti.",
+    "source": "Codice su GitHub",
+    "docs_mcp": "Che cos'è MCP",
+    "docs_webmcp": "Che cos'è WebMCP",
+    "help_link": "Usalo con il tuo assistente IA (MCP)"
   }
 }

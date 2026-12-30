@@ -143,8 +143,6 @@
     "loading": "Încărcare...",
     "stops_count": "stații",
     "stops_n": "stații: {n}",
-    "active_bus": "bus",
-    "active_buses": "buses",
     "stops_list": "Stații",
     "no_stops": "Nicio stație",
     "closures_title": "Străzi închise pe această linie",
@@ -197,7 +195,7 @@
       "title": "Locati",
       "p1": "Gps",
       "p2": "Eroare",
-      "p3": "Când nu primim locația unui autobuz, îl plasăm pe traseu după timpul rămas până la următoarele stații. Îl recunoști după pictograma albă cu margine întreruptă și un ceas."
+      "p3": "Când nu primim locația unui autobuz, o calculăm de la ultima cunoscută, cu timpul pe care linia lui îl face de obicei între stații. Îl recunoști după pictograma albă cu margine întreruptă și un ceas."
     },
     "data": {
       "map": "Hartă:",
@@ -309,7 +307,8 @@
     "bus_number": "Autobuz {id}",
     "heading_to": "Spre {name}",
     "follow": "Urmărește autobuzul",
-    "estimated": "Poziție estimată după timpul rămas până la stațiile sale",
+    "estimated": "Poziție estimată",
+    "estimated_how": "Calculată de la ultima locație cunoscută, cu timpul pe care această linie îl face de obicei între stații.",
     "position_delay": "Poziția autobuzelor sosește de obicei cu 1–3 min întârziere"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – Autobuze urbane din Salamanca în timp real",
     "description": "Ore de sosire în timp real pentru fiecare stație din Salamanca (Spania): linii, hartă live cu autobuze, planificator de rute și notificări. Gratuit și fără reclame.",
     "closures_title": "Lucrări și străzi închise în Salamanca astăzi",
-    "closures_description": "Străzile închise astăzi în Salamanca, până când și ce linii de autobuz trec pe acolo, cu harta fiecărei închideri."
+    "closures_description": "Străzile închise astăzi în Salamanca, până când și ce linii de autobuz trec pe acolo, cu harta fiecărei închideri.",
+    "line_buses_title": "Linia {id} în direct: unde sunt autobuzele, Salamanca",
+    "line_buses_description": "Vezi în direct unde este fiecare autobuz al liniei {id} din Salamanca, {name}: între ce stații se află și cât face de obicei de la una la alta.",
+    "mcp_title": "MCP și WebMCP: autobuzele din Salamanca pentru asistenți AI",
+    "mcp_description": "Conectează Claude, ChatGPT sau alt asistent AI la autobuzele din Salamanca în timp real cu serverul MCP gratuit Bus Salamanca sau folosește WebMCP în browser."
   },
   "estimates": {
     "title": "Cum se calculează timpii de sosire?",
@@ -386,5 +389,58 @@
     "at_stop": "Închideri care afectează această stație",
     "detours": "Pot exista ocoliri, iar orele de sosire pot fi aproximative.",
     "unavailable": "Închiderile nu pot fi consultate acum. Încearcă din nou peste câteva minute."
+  },
+  "line_buses": {
+    "live": "Autobuze în direct",
+    "count": "Autobuze pe traseu: {n}",
+    "none": "Acum nu sunt autobuze pe această linie",
+    "hint": "Vezi pe unde este fiecare",
+    "none_hint": "Vezi cât durează între stații",
+    "title": "Autobuzele liniei {id} în direct",
+    "looking": "Se caută autobuze…",
+    "elsewhere": "Alte autobuze ale liniei",
+    "next_stop": "Următoarea stație: {name}",
+    "spacing": "Cu cât două stații sunt mai depărtate, cu atât autobuzul face de obicei mai mult între ele. Cu ≈, timpul este calculat după distanță.",
+    "silent": "Acum nu primim poziția niciunui autobuz"
+  },
+  "mcp": {
+    "title": "MCP și WebMCP",
+    "subtitle": "Autobuzele din Salamanca, în asistentul tău AI",
+    "what_title": "Ce este?",
+    "what_text": "MCP este un mod standard de a da instrumente unui asistent AI. Conectează-l pe al tău la Bus Salamanca și întreabă-l când vine autobuzul: va folosi aceleași date în direct ca acest site.",
+    "free": "Gratuit, fără cont sau cheie, doar pentru citire.",
+    "connect_title": "Conectează-ți asistentul",
+    "address": "Adresa serverului",
+    "copy": "Copiază",
+    "copied": "Copiat",
+    "copy_failed": "Nu s-a putut copia",
+    "apps_text": "În Claude, ChatGPT și alte aplicații care acceptă conectori proprii: adaugă un conector nou și lipește această adresă. Nu este nevoie de autentificare.",
+    "code_text": "În Claude Code, cu această comandă:",
+    "editor_text": "În {app}, în fișierul {file}:",
+    "tools_title": "Ce poate face",
+    "tool_get_stop_arrivals": "Următoarele autobuze dintr-o stație, cu minutele rămase",
+    "tool_search_stops": "Căutarea stațiilor după stradă, nume sau număr",
+    "tool_nearby_stops": "Stații aproape de o locație",
+    "tool_list_lines": "Toate liniile, cu traseul lor",
+    "tool_get_line_stops": "Stațiile unei linii, în ordine și pe sensuri",
+    "ask_title": "Încearcă să întrebi",
+    "ask_1": "Când vine următorul autobuz în stația 41?",
+    "ask_2": "Ce stații sunt pe paseo de Canalejas?",
+    "ask_3": "Pe unde trece linia 5?",
+    "spanish_note": "Serverul răspunde în spaniolă; asistentul îți spune în limba ta.",
+    "web_title": "WebMCP: agentul browserului tău",
+    "web_text": "Acest site își oferă funcțiile ca instrumente și agentului din browser, fără să instalezi nimic: lucrează în pagina pe care o ai deschisă.",
+    "web_1": "Căutarea stațiilor, liniilor și locurilor",
+    "web_2": "Următoarele sosiri și autobuzele în direct",
+    "web_3": "Planificarea unui traseu și afișarea lui pe hartă",
+    "web_4": "Salvarea favoritelor și alerte de sosire",
+    "web_5": "Străzi închise, tarife și starea serviciului",
+    "web_state": "WebMCP este experimental și puține browsere îl au. Ca să îl încerci în Chrome, activează această opțiune:",
+    "limits_title": "Înainte să îl folosești",
+    "limits_text": "Este un proiect independent, nu un serviciu oficial al Salamanca de Transportes. Timpii sunt estimări și pot fi greșiți. Folosește-l cu moderație, ca să funcționeze pentru toți.",
+    "source": "Codul pe GitHub",
+    "docs_mcp": "Ce este MCP",
+    "docs_webmcp": "Ce este WebMCP",
+    "help_link": "Folosește-l cu asistentul tău AI (MCP)"
   }
 }

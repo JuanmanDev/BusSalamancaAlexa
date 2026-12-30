@@ -16,55 +16,10 @@ const { data: allLines, status: linesStatus } = await useBusLines()
 
 const { data: allStops, status: stopsStatus } = await useBusStops()
 
-const lineInfo = computed(() => {
-  const lines = allLines.value as BusLine[] | null
-  return lines?.find(l => l.id === lineId.value)
-})
-
-// Stops on this line - filter by stops that include this lineId
-const lineStops = computed((): BusStop[] => {
-  const stops = allStops.value as BusStop[] | null
-  if (!stops) return []
-  
-  const filtered = stops.filter(s => {
-    if (!s.lines || !Array.isArray(s.lines)) return false
-    return s.lines.includes(lineId.value)
-  })
-  
-  // Sort numerically by stop id
-  return filtered.sort((a, b) => parseInt(a.id) - parseInt(b.id))
-})
-
-// Parse route name
-function getRouteParts(name: string): { origin: string; destination: string } | null {
-  const parts = name.split(' - ')
-  if (parts.length >= 2 && parts[0]) {
-    return {
-      origin: parts[0].trim(),
-      destination: parts.slice(1).join(' - ').trim()
-    }
-  }
-  return null
-}
-
-const routeParts = computed(() => lineInfo.value ? getRouteParts(lineInfo.value.name) : null)
-
-// Some lines (night, reinforcements) are only known from the stops that name them. An empty
-// catalogue says nothing: SIRI has none at night.
-if (allLines.value?.length && allStops.value?.length && !lineInfo.value && !lineStops.value.length) {
-  throw createError({ statusCode: 404, statusMessage: 'Line not found', fatal: true })
-}
+const { lineInfo, lineStops, directions: known, routeParts } = useLineInfo(lineId, allLines, allStops)
 
 /** The stops in the order the bus calls at them, once per direction. */
-const directions = computed(() => {
-  const byId = new Map(lineStops.value.map(stop => [stop.id, stop]))
-  const known = mainDirections(lineInfo.value?.directions ?? []).map(direction => ({
-    id: direction.id,
-    name: direction.name.replace(/\s*\(\d+\)/g, '').replace(/\s*(?:&gt;|>)\s*/g, ' → '),
-    stops: direction.stops.map(stop => byId.get(stop.id)).filter((stop): stop is BusStop => !!stop),
-  })).filter(direction => direction.stops.length)
-  return known.length ? known : [{ id: 'all', name: '', stops: lineStops.value }]
-})
+const directions = computed(() => known.value.length ? known.value : [{ id: 'all', name: '', stops: lineStops.value }])
 
 // Set page meta
 usePageSeo({
@@ -126,13 +81,6 @@ function toggleFavorite() {
     storage.toggleFavorite('line', lineId.value, lineInfo.value.name)
   }
 }
-
-// Vehicles for this line (from store)
-const lineVehicles = computed(() => 
-  mapStore.vehicles.filter((v: any) => v.lineId === lineId.value)
-)
-
-const isRefreshing = computed(() => mapStore.vehiclesLoading)
 
 // Set map context on mount
 onMounted(async () => {
@@ -262,26 +210,13 @@ const isLoading = computed(() =>
                     <UIcon name="i-lucide-map-pin" class="w-4 h-4" />
                     <span>{{ lineStops.length }} {{ $t('line_detail.stops_count') }}</span>
                   </div>
-                  <div class="flex items-center gap-1.5">
-                    <UIcon 
-                      name="i-lucide-bus" 
-                      class="w-4 h-4"
-                      :class="lineVehicles.length > 0 ? 'text-green-500' : 'text-gray-400'"
-                    />
-                    <span :class="lineVehicles.length > 0 ? 'text-green-600 dark:text-green-400 font-medium' : 'text-gray-500 dark:text-gray-400'">
-                      {{ lineVehicles.length }} {{ lineVehicles.length === 1 ? $t('line_detail.active_bus') : $t('line_detail.active_buses') }}
-                    </span>
-                    <UIcon 
-                      v-if="isRefreshing"
-                      name="i-lucide-refresh-cw" 
-                      class="w-3.5 h-3.5 text-gray-400 animate-spin"
-                    />
-                  </div>
                 </div>
               </div>
 
             </div>
           </div>
+
+          <LineBusesBanner :line-id="lineId" :directions="known" />
 
           <!-- Street closures along the line -->
           <div v-if="closures.length" class="glass-card p-3 md:p-5">

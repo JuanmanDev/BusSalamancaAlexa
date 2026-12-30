@@ -90,7 +90,8 @@ export function createFlatMap(container: HTMLElement, options: {
     const credits = L.control.attribution({ position: 'bottomleft', prefix: false })
 
     // Bottom to top, as in BUS_LAYER_ORDER: a bus never hides a stop. The chosen bus is over both.
-    ;['vehicles', 'stops', 'closures', 'chosen'].forEach((name, i) => { map.createPane(name).style.zIndex = String(610 + i * 10) })
+    // Stops in the background go under the buses, which would lose their taps to them.
+    ;['quiet', 'vehicles', 'stops', 'closures', 'chosen'].forEach((name, i) => { map.createPane(name).style.zIndex = String(600 + i * 10) })
 
     // ===== Camera =====
     let padding: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -196,7 +197,7 @@ export function createFlatMap(container: HTMLElement, options: {
                 html.append(...draw(p))
                 const marker = L.marker([lat, lng], {
                     icon: L.divIcon({ className: `flat-map-icon flat-map-${kind} is-${p.state}`, html, iconSize: [0, 0] }),
-                    pane: p.state === 'chosen' ? 'chosen' : pane,
+                    pane: p.state === 'chosen' ? 'chosen' : kind === 'stop' && p.state === 'dimmed' ? 'quiet' : pane,
                     opacity: OPACITY[p.state] ?? 1,
                     zIndexOffset: p.state === 'highlighted' ? 10_000 : 0,
                     // Hundreds of tab stops nobody could tell apart: the lists are the accessible way.

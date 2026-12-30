@@ -111,7 +111,18 @@ export const useMapStore = defineStore('map', () => {
     const showStops = ref(true)
     const showVehicles = ref(true)
     const showRoutes = ref(true)
-
+    /** A line's page of buses: only its own are drawn, and no stop stands out. */
+    const onlyBuses = ref(false)
+    /** The lines and their stops, once a stop's page has asked for them. */
+    const stopPageLines = shallowRef<Map<string, BusLine>>(new Map())
+    /** On a stop's page, whether a bus is on its way there; null when unknown, or on another page. */
+    function headingToStop(vehicle: BusVehicle): boolean | null {
+        if (currentContext.value !== 'stop' || !highlightStopId.value || !stopPageLines.value.size) return null
+        return isHeadingTo(highlightStopId.value, stopPageLines.value.get(vehicle.lineId), vehicle.trip ?? null)
+    }
+    /** The chosen bus was opened from a list of buses: closing its card goes back there. */
+    let openedFromList = false
+    const onThisPage = (list: BusVehicle[]) => onlyBuses.value ? list.filter(v => v.lineId === currentContextId.value) : list
 
     // Event triggered positioning
     const positionEvent = ref<MapPositionEvent | null>(null)
@@ -392,6 +403,8 @@ export const useMapStore = defineStore('map', () => {
         selectedVehicle.value = null
         selectedClosureId.value = null
         viewBeforeDetails = null
+        onlyBuses.value = false
+        openedFromList = false
         linesToDraw.value = [] // Clear lines
 
         // Reset Visibility Defaults (optional, or keep persistence?)
@@ -538,8 +551,9 @@ export const useMapStore = defineStore('map', () => {
         linesToDraw.value = lines
     }
 
-    function vehicleClick(vehicle: BusVehicle) {
+    function vehicleClick(vehicle: BusVehicle, fromList = false) {
         rememberView()
+        openedFromList = fromList
         waitingFor.value = null
         selectedClosureId.value = null
         highlightVehicleId.value = vehicle.id
@@ -561,8 +575,11 @@ export const useMapStore = defineStore('map', () => {
 
     /** Close the bus's details; the map goes back to what the page is about. */
     function closeVehicle() {
-        // Opened from a list on a phone: back to the list (leaving the full map clears the bus).
-        if (waitingStop.value && isFullscreen.value && !isWide.value) return setFullscreen(false)
+        // Opened from a list: back to the list (leaving the full map clears the bus).
+        if (isFullscreen.value && (openedFromList || (waitingStop.value && !isWide.value))) {
+            openedFromList = false
+            return setFullscreen(false)
+        }
         clearHighlight()
         restoreView()
     }
@@ -779,6 +796,9 @@ export const useMapStore = defineStore('map', () => {
 
         const busService = useBusService()
 
+        // Which buses are on their way here; without it they all look the same.
+        busService.fetchLines().then((all) => { stopPageLines.value = new Map(all.map(l => [l.id, l])) }).catch(() => {})
+
         // Load stop info
         const allStopsData = await busService.fetchStops()
         stops.value = allStopsData // Keep ALL stops
@@ -799,9 +819,24 @@ export const useMapStore = defineStore('map', () => {
     }
 
     /**
-     * Line detail page context: Show all stops on line, fetch vehicles, and draw route
+     * Line detail page context: Show all stops on line, fetch vehicles, and draw route.
+     * `buses`: for its page of buses, where the stops stay in the background.
      */
-    async function setContextToLinePage(lineId: string) {
+    async function setContextToLinePage(lineId: string, { buses = false } = {}) {
+        // Between the two pages of one line the map stays: only what stands out on it changes.
+        if (currentContext.value === 'line' && currentContextId.value === lineId && linesToDraw.value.length) {
+            onlyBuses.value = buses
+            openedFromList = false
+            vehicles.value = onThisPage(rawVehicles.value)
+            selectedVehicle.value = null
+            highlightVehicleId.value = null
+            selectedClosureId.value = null
+            viewBeforeDetails = null
+            setFullscreen(false)
+            focusOnLine(lineId, stops.value.filter(s => s.lines?.includes(lineId)))
+            startGlobalVehicleUpdates()
+            return
+        }
 
         // Reset debounce so focusOnLine position always fires immediately
         resetPositionDebounce()
@@ -813,6 +848,8 @@ export const useMapStore = defineStore('map', () => {
         clearContext()
         currentContext.value = 'line'
         currentContextId.value = lineId
+        onlyBuses.value = buses
+        vehicles.value = onThisPage(rawVehicles.value)
         // setFullscreen(false) // Force disable fullscreen to ensure zoom/pads are correct
         isFullscreen.value = false
         isInteractive.value = false
@@ -918,6 +955,8 @@ export const useMapStore = defineStore('map', () => {
     // background never shows where the buses were ten minutes ago as if they were there now.
     const VEHICLE_POLL_MS = 3000
     const vehiclesReceivedAt = ref<number | null>(null)
+    /** Whether a first request has ended, with buses or without. */
+    const vehiclesAsked = ref(false)
     const vehiclesLoading = ref(false)
     let vehiclePollTimer: ReturnType<typeof setTimeout> | null = null
     let vehiclePolling = false
@@ -947,7 +986,7 @@ export const useMapStore = defineStore('map', () => {
             }
 
             if (globalData.length > 0) {
-                vehicles.value = globalData
+                vehicles.value = onThisPage(globalData)
                 if (selectedVehicle.value) {
                     updateFollowedVehicle(globalData)
                 }
@@ -957,6 +996,7 @@ export const useMapStore = defineStore('map', () => {
             console.error('Error updating vehicles:', e)
         } finally {
             if (mySeq === vehicleRequestSeq) vehiclesLoading.value = false
+            vehiclesAsked.value = true
         }
     }
 
@@ -1248,7 +1288,7 @@ export const useMapStore = defineStore('map', () => {
         // The filters are the map page's: every other page shows the whole network.
         const onMap = currentContext.value === 'map'
         const showsVehicle = (v: BusVehicle) => !onMap || (showVehicles.value && isPicked(pickedVehicleIds.value, v.id, [v.lineId]))
-        vehicles.value = onMap ? rawVehicles.value.filter(showsVehicle) : rawVehicles.value
+        vehicles.value = onMap ? rawVehicles.value.filter(showsVehicle) : onThisPage(rawVehicles.value)
 
         // Forget the chosen bus when the filters hide it (not when one answer misses it)
         if (selectedVehicle.value && !showsVehicle(selectedVehicle.value)) {
@@ -1307,6 +1347,7 @@ export const useMapStore = defineStore('map', () => {
         rawVehicles,
         vehicles,
         vehiclesReceivedAt,
+        vehiclesAsked,
         vehiclesLoading,
         highlightStopId,
         highlightLineId,
@@ -1336,6 +1377,9 @@ export const useMapStore = defineStore('map', () => {
         showStops,
         showVehicles,
         showRoutes,
+        onlyBuses,
+        stopPageLines,
+        headingToStop,
         showUserLocationButton,
 
         // Actions

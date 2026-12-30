@@ -25,6 +25,8 @@ node tests/e2e/p2-camera.mjs                                                    
 | `p13-my-bus.mjs` | "See where the bus is" from a stop, the home screen and the alerts: bus and stop framed together clear of the card, as it comes closer, after moving the map by hand, on closing, and when nobody knows where the bus is. Parts: `phone,small,desktop,home,alerts,missing` |
 | `p14-no-webgl.mjs` | Without WebGL the plain map takes over (tiles, stops, taps, zoom); with it, it is never downloaded; the loader shows and goes. `ONLY=gl` or `ONLY=nogl` runs one half |
 | `p15-estimated.mjs` | A bus placed by its times has its own icon, arrow and note on its card, with and without WebGL. `ONLY=gl` or `ONLY=nogl` runs one half |
+| `p16-line-buses.mjs` | A line's banner and its page of buses: each one in its place between stops, only that line's on the map with no stop standing out, opening one and coming back, the estimate note, no buses, Arabic, without WebGL, and `/mcp`. `ONLY=phone,desktop,nogl,arabic` runs some parts |
+| `p17-stop-buses.mjs` | A stop's page: the buses on their way there stand out on its map, the rest fade (other way, already gone, other lines) and still open; with and without WebGL. `ONLY=gl,nogl` runs one |
 | `p9-umami.mjs` | Page views, clicks, element views and time on page are sent to Umami |
 
 `BASE` (default `http://localhost:3000`), `CHROMIUM_PATH` (any Chromium; default the one Playwright

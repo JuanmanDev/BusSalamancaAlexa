@@ -2,7 +2,7 @@
  * Which lines take you from one stop to another without changing bus, and the streets they use.
  * Pure, so it is tested with plain Node.
  */
-import type { BusLine, RouteLine } from '~/types/bus'
+import type { BusLine, BusStop, RouteLine } from '~/types/bus'
 
 interface Shape { points: { lat: number, lng: number }[], stops: string[], at: number[] }
 
@@ -65,4 +65,14 @@ export function mainDirections<T extends { stops: { id: string }[] }>(directions
             direction.stops.forEach(stop => listed.add(stop.id))
             return true
         })
+}
+
+/** The directions worth listing of a line, named "Origin → End", with the stops that are known. */
+export function listedDirections(line: BusLine | undefined, stops: BusStop[]): { id: string, name: string, stops: BusStop[] }[] {
+    const byId = new Map(stops.map(stop => [stop.id, stop]))
+    return mainDirections(line?.directions ?? []).map(direction => ({
+        id: direction.id,
+        name: direction.name.replace(/\s*\(\d+\)/g, '').replace(/\s*(?:&gt;|>)\s*/g, ' → '),
+        stops: direction.stops.map(stop => byId.get(stop.id)).filter((stop): stop is BusStop => !!stop),
+    })).filter(direction => direction.stops.length)
 }

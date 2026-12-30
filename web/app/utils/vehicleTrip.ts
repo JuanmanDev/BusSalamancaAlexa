@@ -3,6 +3,7 @@
  * the destination empty, so it is worked out from the shape of the line: the stretch of street the
  * bus is on, followed the way the bus is facing. Pure, so it is tested with plain Node.
  */
+import type { BusLine, BusVehicle } from '~/types/bus'
 import { directionEnd } from './directionNames.ts'
 
 interface Point { lat: number, lng: number }
@@ -72,4 +73,28 @@ export function tripOf(
         destination: sameWay || ends.size === 1 ? [...ends.values()].join(' - ') : '',
         points: longest.shape.points,
     }
+}
+
+/** So close to a stop, a bus is at it. */
+const AT_STOP = 0.05
+
+/**
+ * Whether a bus is on its way to a stop: it is still ahead on the trip it is doing, or on the next
+ * one when it waits at the end of the line. One that would only get there after turning round is not.
+ * null when it can't be told.
+ */
+export function isHeadingTo(stopId: string, line: BusLine | undefined, trip: BusVehicle['trip'] | null): boolean | null {
+    if (!line?.directions?.length) return null
+    const directions = line.directions.map(d => ({ id: d.id, stops: d.stops.map(s => s.id) }))
+    if (!directions.some(d => d.stops.includes(stopId))) return false
+    const stops = trip && directions.find(d => d.id === trip.direction)?.stops
+    if (!stops) return null
+    const from = stops.indexOf(trip.from)
+    const to = from < 0 ? -1 : stops.indexOf(trip.to, from + 1)
+    if (to < 0) return null
+    if (stops.lastIndexOf(stopId) >= (trip.done <= AT_STOP ? from : to)) return true
+    if (to < stops.length - 1 || trip.done < 1 - AT_STOP) return false
+    const next = directions.filter(d => d.stops[0] === trip.to)
+    // Some lines set off from another stop than the one they end at: which trip follows is not known.
+    return next.length ? next.some(d => d.stops.includes(stopId)) : null
 }

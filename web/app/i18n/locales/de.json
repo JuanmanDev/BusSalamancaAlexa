@@ -143,8 +143,6 @@
     "loading": "Lädt...",
     "stops_count": "Halt",
     "stops_n": "{n} Halt | {n} Halte",
-    "active_bus": "Bus",
-    "active_buses": "Busse",
     "stops_list": "Haltestellen",
     "no_stops": "Keine Halt",
     "closures_title": "Straßensperrungen auf dieser Linie",
@@ -197,7 +195,7 @@
       "title": "GPS",
       "p1": "Signal",
       "p2": "Verlust",
-      "p3": "Wenn uns die Position eines Busses nicht erreicht, setzen wir ihn anhand der Zeit bis zu seinen nächsten Haltestellen auf die Strecke. Zu erkennen am weißen Symbol mit gestricheltem Rand und einer Uhr."
+      "p3": "Wenn uns die Position eines Busses nicht erreicht, berechnen wir sie ab der letzten bekannten, mit der Zeit, die seine Linie gewöhnlich zwischen den Haltestellen braucht. Zu erkennen am weißen Symbol mit gestricheltem Rand und einer Uhr."
     },
     "data": {
       "map": "Karte:",
@@ -309,7 +307,8 @@
     "bus_number": "Bus {id}",
     "heading_to": "Richtung {name}",
     "follow": "Bus folgen",
-    "estimated": "Position geschätzt nach der Zeit bis zu den nächsten Haltestellen",
+    "estimated": "Geschätzte Position",
+    "estimated_how": "Berechnet ab dem letzten bekannten Standort, mit der Zeit, die diese Linie gewöhnlich zwischen den Haltestellen braucht.",
     "position_delay": "Position meist 1–3 Min. verzögert"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – Stadtbusse in Salamanca in Echtzeit",
     "description": "Ankunftszeiten in Echtzeit für jede Haltestelle in Salamanca (Spanien): Linien, Live-Karte mit Bussen, Routenplaner und Benachrichtigungen. Kostenlos und werbefrei.",
     "closures_title": "Baustellen und Straßensperrungen in Salamanca heute",
-    "closures_description": "Heute gesperrte Straßen in Salamanca, bis wann und welche Buslinien dort fahren, mit Karte zu jeder Sperrung."
+    "closures_description": "Heute gesperrte Straßen in Salamanca, bis wann und welche Buslinien dort fahren, mit Karte zu jeder Sperrung.",
+    "line_buses_title": "Linie {id} live: wo die Busse sind, Salamanca",
+    "line_buses_description": "Sieh live, wo jeder Bus der Linie {id} in Salamanca, {name}, gerade ist: zwischen welchen Haltestellen er fährt und wie lange er gewöhnlich dafür braucht.",
+    "mcp_title": "MCP und WebMCP: Busse in Salamanca für KI-Assistenten",
+    "mcp_description": "Verbinde Claude, ChatGPT oder einen anderen KI-Assistenten über den kostenlosen MCP-Server von Bus Salamanca mit den Bussen in Echtzeit, oder nutze WebMCP im Browser."
   },
   "estimates": {
     "title": "Wie werden die Ankunftszeiten berechnet?",
@@ -386,5 +389,58 @@
     "at_stop": "Sperrungen, die diese Haltestelle betreffen",
     "detours": "Umleitungen sind möglich, Ankunftszeiten können ungenau sein.",
     "unavailable": "Die Sperrungen sind gerade nicht abrufbar. Versuche es in ein paar Minuten."
+  },
+  "line_buses": {
+    "live": "Busse live",
+    "count": "Busse unterwegs: {n}",
+    "none": "Gerade fährt kein Bus auf dieser Linie",
+    "hint": "Sieh, wo jeder gerade ist",
+    "none_hint": "Sieh, wie lange es zwischen den Haltestellen dauert",
+    "title": "Busse der Linie {id} live",
+    "looking": "Busse werden gesucht…",
+    "elsewhere": "Weitere Busse der Linie",
+    "next_stop": "Nächste Haltestelle: {name}",
+    "spacing": "Je weiter zwei Haltestellen auseinanderliegen, desto länger braucht der Bus gewöhnlich dazwischen. Mit ≈ ist die Zeit aus der Entfernung berechnet.",
+    "silent": "Gerade erreichen uns keine Buspositionen"
+  },
+  "mcp": {
+    "title": "MCP und WebMCP",
+    "subtitle": "Die Busse von Salamanca in deinem KI-Assistenten",
+    "what_title": "Was ist das?",
+    "what_text": "MCP ist ein Standard, um einem KI-Assistenten Werkzeuge zu geben. Verbinde deinen mit Bus Salamanca und frag ihn, wann dein Bus kommt: Er nutzt dieselben Live-Daten wie diese Website.",
+    "free": "Kostenlos, ohne Konto oder Schlüssel, nur lesend.",
+    "connect_title": "Assistenten verbinden",
+    "address": "Adresse des Servers",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copy_failed": "Kopieren nicht möglich",
+    "apps_text": "In Claude, ChatGPT und anderen Apps, die eigene Konnektoren erlauben: Füge einen neuen Konnektor hinzu und setze diese Adresse ein. Eine Anmeldung ist nicht nötig.",
+    "code_text": "In Claude Code mit diesem Befehl:",
+    "editor_text": "In {app} in der Datei {file}:",
+    "tools_title": "Was er kann",
+    "tool_get_stop_arrivals": "Nächste Busse an einer Haltestelle, mit den verbleibenden Minuten",
+    "tool_search_stops": "Haltestellen nach Straße, Name oder Nummer suchen",
+    "tool_nearby_stops": "Haltestellen in der Nähe eines Standorts",
+    "tool_list_lines": "Alle Linien mit ihrem Verlauf",
+    "tool_get_line_stops": "Die Haltestellen einer Linie, der Reihe nach und je Richtung",
+    "ask_title": "Frag zum Beispiel",
+    "ask_1": "Wann kommt der nächste Bus an der Haltestelle 41?",
+    "ask_2": "Welche Haltestellen gibt es am Paseo de Canalejas?",
+    "ask_3": "Wo fährt die Linie 5 entlang?",
+    "spanish_note": "Der Server antwortet auf Spanisch; dein Assistent sagt es dir in deiner Sprache.",
+    "web_title": "WebMCP: der Agent deines Browsers",
+    "web_text": "Diese Website bietet ihre Funktionen auch dem Agenten des Browsers als Werkzeuge an, ohne Installation: Er arbeitet auf der Seite, die du geöffnet hast.",
+    "web_1": "Haltestellen, Linien und Orte suchen",
+    "web_2": "Nächste Ankünfte und Busse live sehen",
+    "web_3": "Eine Fahrt planen und auf der Karte zeigen",
+    "web_4": "Favoriten speichern und Ankunftsalarme setzen",
+    "web_5": "Straßensperrungen, Tarife und Betriebsstatus abfragen",
+    "web_state": "WebMCP ist experimentell und nur in wenigen Browsern vorhanden. Um es in Chrome zu testen, schalte diese Option ein:",
+    "limits_title": "Vor der Nutzung",
+    "limits_text": "Dies ist ein unabhängiges Projekt, kein offizieller Dienst von Salamanca de Transportes. Die Zeiten sind Schätzungen und können falsch sein. Bitte nutze es maßvoll, damit es für alle funktioniert.",
+    "source": "Code auf GitHub",
+    "docs_mcp": "Was MCP ist",
+    "docs_webmcp": "Was WebMCP ist",
+    "help_link": "Mit deinem KI-Assistenten nutzen (MCP)"
   }
 }

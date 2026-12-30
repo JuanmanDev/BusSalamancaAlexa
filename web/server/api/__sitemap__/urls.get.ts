@@ -37,6 +37,12 @@ export default defineEventHandler(async () => {
             changefreq: 'weekly',
             priority: 0.8,
             _i18nTransform: true,
+        }, {
+            loc: `/line/${line.id}/buses`,
+            lastmod: linesChanged[String(line.id)],
+            changefreq: 'weekly',
+            priority: 0.5,
+            _i18nTransform: true,
         })
     }
     for (const stop of stops) {

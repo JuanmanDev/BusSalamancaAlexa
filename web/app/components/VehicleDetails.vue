@@ -26,13 +26,27 @@ const arrowAngle = computed(() => vehicle.value?.bearing ? vehicle.value.bearing
 // replaced on every reading), and shown when the card has finished sliding in.
 const NOTE_DELAY_MS = 600
 const showNote = ref(false)
+/** How an estimated position is worked out: only for who asks. */
+const showHow = ref(false)
 let noteTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => vehicle.value?.id, (id) => {
   clearTimeout(noteTimer)
   showNote.value = false
+  showHow.value = false
   if (import.meta.client && id && busNoteDue()) noteTimer = setTimeout(() => { showNote.value = true }, NOTE_DELAY_MS)
 }, { immediate: true })
 onBeforeUnmount(() => clearTimeout(noteTimer))
+
+const nextStop = computed(() => mapStore.waitingStop ? undefined : mapStore.stops.find(s => s.id === vehicle.value?.trip?.to))
+
+/** Back to the list it was opened from, the card shrinks into its place there. */
+async function close() {
+  const inList = () => mapStore.onlyBuses ? document.querySelector<HTMLElement>(`[data-bus="${CSS.escape(id)}"]`) : null
+  const id = vehicle.value!.id
+  if (!inList()) return mapStore.closeVehicle()
+  await morph(document.querySelector('[data-vehicle-card]'), () => mapStore.closeVehicle(), inList)
+  inList()?.focus({ preventScroll: true })
+}
 
 async function goToLine(lineId: string) {
   // The page first: this card has to be there still when its line's name leaves for the title.
@@ -62,7 +76,8 @@ async function goToLine(lineId: string) {
           size="sm"
           :aria-label="$t('general.close')"
           v-track-click="{ id: 'map_close_vehicle_card', data: { vehicleId: vehicle.id } }"
-          @click="mapStore.closeVehicle()"
+          data-close-vehicle
+          @click="close"
         />
       </div>
 
@@ -76,10 +91,32 @@ async function goToLine(lineId: string) {
         {{ destination ? $t('map_card.heading_to', { name: destination }) : $t('map_card.en_route') }}
       </p>
 
-      <p v-if="vehicle.isEstimate" class="mt-2 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200" data-estimated>
-        <UIcon name="i-lucide-clock" class="w-5 h-5 shrink-0 text-primary-500" aria-hidden="true" />
-        {{ $t('map_card.estimated') }}
+      <p v-if="nextStop" class="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200" data-next-stop>
+        <UIcon name="i-lucide-map-pin" class="w-5 h-5 shrink-0 text-primary-500" aria-hidden="true" />
+        <span class="min-w-0 truncate">{{ $t('line_buses.next_stop', { name: nextStop.name }) }}</span>
       </p>
+
+      <div v-if="vehicle.isEstimate" class="mt-1 text-xs text-gray-600 dark:text-gray-300" data-estimated>
+        <button
+          type="button"
+          class="min-h-8 max-w-full flex items-center gap-1.5 hover:text-gray-900 dark:hover:text-white"
+          :aria-expanded="showHow"
+          aria-controls="bus-estimate-how"
+          v-track-click="{ id: 'map_estimate_info', data: { opening: !showHow } }"
+          @click="showHow = !showHow"
+        >
+          <UIcon name="i-lucide-clock" class="w-3.5 h-3.5 mx-[3px] shrink-0" aria-hidden="true" />
+          <span class="truncate">{{ $t('map_card.estimated') }}</span>
+          <UIcon name="i-lucide-info" class="w-4 h-4 shrink-0 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+        </button>
+        <div id="bus-estimate-how">
+          <Transition name="bus-note">
+            <div v-if="showHow" class="bus-note">
+              <p class="min-h-0 overflow-hidden">{{ $t('map_card.estimated_how') }}</p>
+            </div>
+          </Transition>
+        </div>
+      </div>
 
       <p v-if="mapStore.waitingStop" class="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
         <UIcon name="i-lucide-map-pin" class="w-5 h-5 shrink-0 text-primary-500" aria-hidden="true" />

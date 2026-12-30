@@ -143,8 +143,6 @@
     "loading": "Loading line...",
     "stops_count": "stops",
     "stops_n": "{n} stop | {n} stops",
-    "active_bus": "active bus",
-    "active_buses": "active buses",
     "stops_list": "Stops on the line",
     "no_stops": "No stops found for this line",
     "closures_title": "Road closures on this line",
@@ -197,7 +195,7 @@
       "title": "Bus Locations",
       "p1": "The location of the buses on the map can also have a margin of error. Sometimes, the vehicles' GPS loses signal or does not update as frequently as desired.",
       "p2": "This can cause a bus to appear to 'jump' suddenly on the map, or seem to be stopped when it is actually moving.",
-      "p3": "When a bus's location does not reach us, we place it on its route by the time left to its next stops. You can tell it by the white icon with a dashed edge and a clock."
+      "p3": "When a bus's location does not reach us, we work it out from the last known one, with the time its line usually takes between stops. You can tell it by the white icon with a dashed edge and a clock."
     },
     "data": {
       "map": "Map:",
@@ -309,7 +307,8 @@
     "bus_number": "Bus {id}",
     "heading_to": "Towards {name}",
     "follow": "Follow bus",
-    "estimated": "Position estimated from the time left to its stops",
+    "estimated": "Estimated position",
+    "estimated_how": "Worked out from its last known location, with the time this line usually takes between stops.",
     "position_delay": "Positions usually run 1–3 min late"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – Real-time city buses in Salamanca, Spain",
     "description": "Live bus arrival times for every stop in Salamanca (Spain): lines, timetables, live map with buses, route planner and alerts. Free, ad-free, no install needed.",
     "closures_title": "Roadworks and street closures in Salamanca today",
-    "closures_description": "Streets closed today in Salamanca, until when, and the bus lines that run along them, with a map of each closure."
+    "closures_description": "Streets closed today in Salamanca, until when, and the bus lines that run along them, with a map of each closure.",
+    "line_buses_title": "Line {id} live: where the buses are, Salamanca",
+    "line_buses_description": "See live where each bus of Salamanca's line {id}, {name}, is: which stops it is between and how long it usually takes from one to the next.",
+    "mcp_title": "MCP and WebMCP: Salamanca buses for AI assistants",
+    "mcp_description": "Connect Claude, ChatGPT or another AI assistant to Salamanca's real-time buses with the free Bus Salamanca MCP server, or use WebMCP in the browser."
   },
   "estimates": {
     "title": "How are arrival times calculated?",
@@ -386,5 +389,58 @@
     "at_stop": "Closures affecting this stop",
     "detours": "Buses may take a detour and arrival times may be approximate.",
     "unavailable": "The closures can't be checked right now. Try again in a few minutes."
+  },
+  "line_buses": {
+    "live": "Live buses",
+    "count": "Buses on the street: {n}",
+    "none": "No buses on this line right now",
+    "hint": "See where each one is",
+    "none_hint": "See how long it takes between stops",
+    "title": "Line {id} buses, live",
+    "looking": "Looking for buses…",
+    "elsewhere": "Other buses on the line",
+    "next_stop": "Next stop: {name}",
+    "spacing": "The further apart two stops are, the longer the bus usually takes between them. With ≈, the time is worked out from the distance.",
+    "silent": "No bus positions are reaching us right now"
+  },
+  "mcp": {
+    "title": "MCP and WebMCP",
+    "subtitle": "Salamanca's buses, in your AI assistant",
+    "what_title": "What is this?",
+    "what_text": "MCP is a standard way to give tools to an AI assistant. Connect yours to Bus Salamanca and ask when your bus is coming: it will use the same live data as this site.",
+    "free": "Free, no account or key, and read-only.",
+    "connect_title": "Connect your assistant",
+    "address": "Server address",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copy_failed": "Could not copy",
+    "apps_text": "In Claude, ChatGPT and other apps that accept custom connectors: add a new connector and paste this address. No sign-in needed.",
+    "code_text": "In Claude Code, with this command:",
+    "editor_text": "In {app}, in the file {file}:",
+    "tools_title": "What it can do",
+    "tool_get_stop_arrivals": "Next buses at a stop, with the minutes left",
+    "tool_search_stops": "Find stops by street, name or number",
+    "tool_nearby_stops": "Stops near a location",
+    "tool_list_lines": "Every line, with its route",
+    "tool_get_line_stops": "The stops of a line, in order and by direction",
+    "ask_title": "Try asking",
+    "ask_1": "When is the next bus at stop 41?",
+    "ask_2": "Which stops are on Paseo de Canalejas?",
+    "ask_3": "Where does line 5 go?",
+    "spanish_note": "The server answers in Spanish; your assistant tells you in your language.",
+    "web_title": "WebMCP: your browser's agent",
+    "web_text": "This site also offers its functions as tools to the browser's agent, with nothing to install: it works on the page you have open.",
+    "web_1": "Search stops, lines and places",
+    "web_2": "See the next arrivals and the live buses",
+    "web_3": "Plan a trip and show it on the map",
+    "web_4": "Save favourites and set arrival alerts",
+    "web_5": "Check street closures, fares and the service status",
+    "web_state": "WebMCP is experimental and few browsers have it. To try it in Chrome, turn on this option:",
+    "limits_title": "Before you use it",
+    "limits_text": "This is an independent project, not an official service of Salamanca de Transportes. Times are estimates and can be wrong. Please use it in moderation, so that it works for everyone.",
+    "source": "Code on GitHub",
+    "docs_mcp": "What MCP is",
+    "docs_webmcp": "What WebMCP is",
+    "help_link": "Use it with your AI assistant (MCP)"
   }
 }

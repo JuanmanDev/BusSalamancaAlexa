@@ -88,6 +88,8 @@ function getStopState(stop: BusStop): MarkerState {
   if (mapStore.waitingStop) {
     return stop.id === mapStore.waitingStop.id ? 'highlighted' : 'dimmed'
   }
+  // The buses are what matters there: no stop stands out, not even the line's.
+  if (mapStore.onlyBuses) return 'dimmed'
   if (mapStore.highlightLineId) {
     return stop.lines?.includes(mapStore.highlightLineId) ? 'highlighted' : 'dimmed'
   }
@@ -108,7 +110,9 @@ function getVehicleState(vehicle: BusVehicle): MarkerState {
   if (mapStore.highlightLineId) {
     return vehicle.lineId === mapStore.highlightLineId ? 'highlighted' : 'dimmed'
   }
-  return 'normal'
+  // On a stop's page, the ones on their way there.
+  const heading = mapStore.headingToStop(vehicle)
+  return heading === null ? 'normal' : heading ? 'highlighted' : 'dimmed'
 }
 
 // ===== Vehicle Staleness =====
@@ -363,7 +367,8 @@ watch(activeVehicles, (list) => {
 })
 
 // Highlight changes restyle the buses right away, without waiting for the next position.
-watch(() => [mapStore.selectedVehicle?.id, vehicleLabel.value?.text, mapStore.highlightLineId, mapStore.selectedRoute], () => writeVehicles())
+watch(() => [mapStore.selectedVehicle?.id, vehicleLabel.value?.text, mapStore.highlightLineId, mapStore.selectedRoute,
+  mapStore.currentContext, mapStore.highlightStopId, mapStore.stopPageLines], () => writeVehicles())
 
 function installLayers(m: MlMap) {
   if (!noWebgl.value) installBusLayers(m, { dark: isDark.value })
@@ -1017,6 +1022,7 @@ defineExpose({
             ? 'md:left-1/2 md:w-96 md:mb-0'
             : 'md:w-80 lg:w-96 md:mb-8 md:left-[calc(50%-200px)] lg:left-[calc(50%-225px)] md:rtl:left-[calc(50%+200px)] lg:rtl:left-[calc(50%+225px)]'"
           :data-vt-card="`line:${mapStore.selectedVehicle.lineId}`"
+          data-vehicle-card
         >
           <VehicleDetails />
         </div>

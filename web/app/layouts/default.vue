@@ -305,8 +305,12 @@ html {
 }
 
 /* The layout's own animations stand aside while the page changes. */
-html[data-page-change] :is(main, header, nav, .slide-up-leave-active) {
+html[data-page-change] :is(main, header, nav, .slide-up-enter-active, .slide-up-leave-active) {
   transition: none !important;
+}
+html[data-page-change] .slide-up-enter-from {
+  opacity: 1;
+  transform: none;
 }
 
 /* The new section comes in from its side of the menu; the map stays where it is. Moved, not faded:

@@ -39,7 +39,7 @@ export default defineNuxtPlugin({
         })
 
         const subject = (path: string) => {
-            const found = /\/(stop|line)\/([^/]+)\/?$/.exec(path)
+            const found = /\/(stop|line)\/([^/]+?)(?:\/buses)?\/?$/.exec(path)
             return found ? `${found[1]}:${decodeURIComponent(found[2]!)}` : null
         }
         /** Place in the menu; pages outside it come after every section. */
@@ -56,7 +56,7 @@ export default defineNuxtPlugin({
         }
 
         /** The one being opened first, then the one being left. */
-        const subjects = () => [subject(toPath), subject(fromPath)].filter(key => key !== null)
+        const subjects = () => [...new Set([subject(toPath), subject(fromPath)])].filter(key => key !== null)
 
         /**
          * Names the elements of each subject the person is looking at: the ones they clicked, if

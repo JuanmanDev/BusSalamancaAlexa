@@ -143,8 +143,6 @@
     "loading": "Chargement...",
     "stops_count": "arrêts",
     "stops_n": "{n} arrêt | {n} arrêts",
-    "active_bus": "bus",
-    "active_buses": "bus actifs",
     "stops_list": "Arrêts",
     "no_stops": "Aucun arrêt",
     "closures_title": "Coupures de circulation sur cette ligne",
@@ -197,7 +195,7 @@
       "title": "GPS",
       "p1": "Peut être imprécise.",
       "p2": "Le signal GPS.",
-      "p3": "Quand la position d'un bus ne nous parvient pas, nous le plaçons sur son trajet d'après le temps restant jusqu'à ses prochains arrêts. Il se reconnaît à l'icône blanche au bord en pointillés avec une horloge."
+      "p3": "Quand la position d'un bus ne nous parvient pas, nous la calculons depuis la dernière connue, avec le temps que sa ligne met en général entre les arrêts. Il se reconnaît à l'icône blanche au bord en pointillés avec une horloge."
     },
     "data": {
       "map": "Carte :",
@@ -309,7 +307,8 @@
     "bus_number": "Bus {id}",
     "heading_to": "Vers {name}",
     "follow": "Suivre le bus",
-    "estimated": "Position estimée d'après le temps restant jusqu'à ses arrêts",
+    "estimated": "Position estimée",
+    "estimated_how": "Calculée depuis sa dernière position connue, avec le temps que cette ligne met en général entre les arrêts.",
     "position_delay": "Position souvent en retard de 1 à 3 min"
   },
   "support": {
@@ -334,7 +333,11 @@
     "title": "Bus Salamanca – Bus urbains de Salamanque en temps réel",
     "description": "Horaires d'arrivée en temps réel pour chaque arrêt de Salamanque (Espagne) : lignes, carte avec les bus en direct, itinéraires et alertes. Gratuit et sans publicité.",
     "closures_title": "Travaux et rues fermées à Salamanque aujourd'hui",
-    "closures_description": "Les rues fermées aujourd'hui à Salamanque, jusqu'à quand et quelles lignes de bus y passent, avec la carte de chaque fermeture."
+    "closures_description": "Les rues fermées aujourd'hui à Salamanque, jusqu'à quand et quelles lignes de bus y passent, avec la carte de chaque fermeture.",
+    "line_buses_title": "Ligne {id} en direct : où sont les bus, Salamanque",
+    "line_buses_description": "Voyez en direct où se trouve chaque bus de la ligne {id} de Salamanque, {name} : entre quels arrêts il roule et combien de temps il met en général de l'un à l'autre.",
+    "mcp_title": "MCP et WebMCP : les bus de Salamanque pour les assistants IA",
+    "mcp_description": "Connectez Claude, ChatGPT ou un autre assistant IA aux bus de Salamanque en temps réel avec le serveur MCP gratuit de Bus Salamanca, ou utilisez WebMCP dans le navigateur."
   },
   "estimates": {
     "title": "Comment les horaires sont-ils calculés ?",
@@ -386,5 +389,58 @@
     "at_stop": "Fermetures qui touchent cet arrêt",
     "detours": "Des déviations sont possibles et les heures d'arrivée peuvent être approximatives.",
     "unavailable": "Impossible de consulter les fermetures pour le moment. Réessayez dans quelques minutes."
+  },
+  "line_buses": {
+    "live": "Bus en direct",
+    "count": "Bus en circulation : {n}",
+    "none": "Aucun bus sur cette ligne pour le moment",
+    "hint": "Regardez où se trouve chacun",
+    "none_hint": "Regardez le temps entre les arrêts",
+    "title": "Bus de la ligne {id} en direct",
+    "looking": "Recherche des bus…",
+    "elsewhere": "Autres bus de la ligne",
+    "next_stop": "Prochain arrêt : {name}",
+    "spacing": "Plus deux arrêts sont éloignés, plus le bus met de temps en général entre les deux. Avec ≈, le temps est calculé d'après la distance.",
+    "silent": "Aucune position de bus ne nous parvient pour le moment"
+  },
+  "mcp": {
+    "title": "MCP et WebMCP",
+    "subtitle": "Les bus de Salamanque, dans votre assistant IA",
+    "what_title": "Qu'est-ce que c'est ?",
+    "what_text": "MCP est une façon standard de donner des outils à un assistant IA. Connectez le vôtre à Bus Salamanca et demandez-lui quand arrive votre bus : il consultera les mêmes données en direct que ce site.",
+    "free": "Gratuit, sans compte ni clé, et en lecture seule.",
+    "connect_title": "Connectez votre assistant",
+    "address": "Adresse du serveur",
+    "copy": "Copier",
+    "copied": "Copié",
+    "copy_failed": "Copie impossible",
+    "apps_text": "Dans Claude, ChatGPT et les autres applications qui acceptent des connecteurs personnalisés : ajoutez un connecteur et collez cette adresse. Aucune connexion à un compte n'est nécessaire.",
+    "code_text": "Dans Claude Code, avec cette commande :",
+    "editor_text": "Dans {app}, dans le fichier {file} :",
+    "tools_title": "Ce qu'il peut faire",
+    "tool_get_stop_arrivals": "Prochains bus à un arrêt, avec les minutes restantes",
+    "tool_search_stops": "Chercher des arrêts par rue, nom ou numéro",
+    "tool_nearby_stops": "Arrêts proches d'un lieu",
+    "tool_list_lines": "Toutes les lignes, avec leur parcours",
+    "tool_get_line_stops": "Les arrêts d'une ligne, dans l'ordre et par direction",
+    "ask_title": "Essayez de demander",
+    "ask_1": "Quand passe le prochain bus à l'arrêt 41 ?",
+    "ask_2": "Quels arrêts y a-t-il sur le paseo de Canalejas ?",
+    "ask_3": "Par où passe la ligne 5 ?",
+    "spanish_note": "Le serveur répond en espagnol ; votre assistant vous le dit dans votre langue.",
+    "web_title": "WebMCP : l'agent de votre navigateur",
+    "web_text": "Ce site propose aussi ses fonctions comme outils à l'agent du navigateur, sans rien installer : il travaille sur la page que vous avez ouverte.",
+    "web_1": "Chercher des arrêts, des lignes et des lieux",
+    "web_2": "Voir les prochains passages et les bus en direct",
+    "web_3": "Planifier un trajet et l'afficher sur la carte",
+    "web_4": "Enregistrer des favoris et créer des alertes d'arrivée",
+    "web_5": "Consulter les rues fermées, les tarifs et l'état du service",
+    "web_state": "WebMCP est expérimental et peu de navigateurs l'ont. Pour l'essayer dans Chrome, activez cette option :",
+    "limits_title": "Avant de l'utiliser",
+    "limits_text": "C'est un projet indépendant, pas un service officiel de Salamanca de Transportes. Les temps sont des estimations et peuvent être faux. Utilisez-le avec modération, pour qu'il fonctionne pour tous.",
+    "source": "Code sur GitHub",
+    "docs_mcp": "Qu'est-ce que MCP",
+    "docs_webmcp": "Qu'est-ce que WebMCP",
+    "help_link": "À utiliser avec votre assistant IA (MCP)"
   }
 }
