@@ -91,7 +91,9 @@ async function cardSvg({ title, subtitle, lines }: Card): Promise<Buffer> {
     return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">${parts.join('')}</svg>`)
 }
 
-async function draw(target: { stop?: string, line?: string }): Promise<SharePicture> {
+interface Target { stop?: string, line?: string, page?: 'mcp' }
+
+async function draw({ page, ...target }: Target): Promise<SharePicture> {
     const width = WIDTH / PICTURE_SCALE, height = HEIGHT / PICTURE_SCALE
     const scene = await buildScene({ ...target, width, height: Math.round((HEIGHT - CARD) / PICTURE_SCALE) })
     const mapHeight = scene.frame.height
@@ -102,7 +104,9 @@ async function draw(target: { stop?: string, line?: string }): Promise<SharePict
         ? { title: scene.stop.name || `Parada ${scene.stop.id}`, subtitle: `Parada ${scene.stop.id}`, lines: scene.stop.lines }
         : target.line
             ? { title: String((lines as any[]).find(l => String(l.id) === target.line)?.name ?? `Línea ${target.line}`), subtitle: 'Línea', lines: [target.line] }
-            : { title: 'Bus Salamanca', subtitle: 'Autobuses urbanos en tiempo real', lines: [] }
+            : page === 'mcp'
+                ? { title: 'MCP · WebMCP', subtitle: 'Bus Salamanca + IA', lines: [] }
+                : { title: 'Bus Salamanca', subtitle: 'Autobuses urbanos en tiempo real', lines: [] }
 
     // A line closer up than on the Echo Show, which needs room for its own texts around it.
     const line = routes.find(r => r.lineId === target.line)
@@ -122,9 +126,9 @@ async function draw(target: { stop?: string, line?: string }): Promise<SharePict
     return { jpeg, complete: ready !== null }
 }
 
-/** The share picture of a stop, a line, or (neither) the whole network. Throws `UnknownTarget`. */
-export function shareImage(target: { stop?: string, line?: string }): Promise<SharePicture> {
-    const key = `${target.stop ?? ''}/${target.line ?? ''}`
+/** The share picture of a stop, a line, or (neither) the whole network, for the site or one of its pages. Throws `UnknownTarget`. */
+export function shareImage(target: Target): Promise<SharePicture> {
+    const key = `${target.stop ?? ''}/${target.line ?? ''}/${target.page ?? ''}`
     const hit = kept.get(key)
     if (hit && Date.now() - hit.at < DAY_MS) return hit.picture
     kept.delete(key)

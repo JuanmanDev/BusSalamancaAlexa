@@ -30,7 +30,7 @@ const { track } = useAnalytics()
 
 const STOP_ID = { type: 'string', description: 'Stop number, for example "41"' }
 const LINE_ID = { type: 'string', description: 'Line number, for example "9"' }
-const PAGES = ['home', 'lines', 'stops', 'map', 'route', 'closures', 'notifications', 'settings', 'help', 'estimates'] as const
+const PAGES = ['home', 'lines', 'stops', 'map', 'route', 'closures', 'notifications', 'settings', 'help', 'estimates', 'mcp'] as const
 
 // ---- Input comes from a model: every id is checked against the catalogue before it is used.
 async function stopOf(id: unknown): Promise<BusStop> {
@@ -153,11 +153,12 @@ const tools: Tool[] = [
   },
   {
     name: 'get_live_buses', title: 'Buses on the street', readOnly: true,
-    description: 'Where the buses are now, for one line or for all of them.',
+    description: 'Where the buses are now, for one line or for all of them: position, and the stops they are between.',
     properties: { lineId: { ...LINE_ID, description: 'Only this line (optional)' } },
     async run({ lineId }) {
-      const buses = await bus.fetchVehicles()
-      return buses.filter(v => !lineId || v.lineId === String(lineId)).map(v => ({ line: v.lineId, latitude: v.latitude, longitude: v.longitude, estimated: !!v.isEstimate }))
+      const [buses, stops] = await Promise.all([bus.fetchVehicles(), bus.fetchStops()])
+      const stopName = (id?: string) => id ? `${stops.find(s => s.id === id)?.name ?? ''} (${id})`.trim() : undefined
+      return buses.filter(v => !lineId || v.lineId === String(lineId)).map(v => ({ bus: v.id, line: v.lineId, destination: v.destination, lastStop: stopName(v.trip?.from), nextStop: stopName(v.trip?.to), latitude: v.latitude, longitude: v.longitude, estimated: !!v.isEstimate }))
     },
   },
   {
@@ -188,11 +189,12 @@ const tools: Tool[] = [
   },
   {
     name: 'open_page', title: 'Open a page',
-    description: 'Opens a page of the site: a section, a stop with its live arrivals, or a line.',
-    properties: { page: { type: 'string', enum: [...PAGES, 'stop', 'line'] }, id: { type: 'string', description: 'Stop or line number, for "stop" and "line"' } }, required: ['page'],
+    description: 'Opens a page of the site: a section, a stop with its live arrivals, a line, or where the buses of a line are now.',
+    properties: { page: { type: 'string', enum: [...PAGES, 'stop', 'line', 'line_buses'] }, id: { type: 'string', description: 'Stop or line number, for "stop", "line" and "line_buses"' } }, required: ['page'],
     async run({ page, id }) {
       if (page === 'stop') return go(`/stop/${(await stopOf(id)).id}`)
       if (page === 'line') return go(`/line/${(await lineOf(id)).id}`)
+      if (page === 'line_buses') return go(`/line/${(await lineOf(id)).id}/buses`)
       if (!PAGES.includes(page)) throw new Error(`Unknown page "${page}".`)
       return go(page === 'home' ? '/' : `/${page}`)
     },

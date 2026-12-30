@@ -53,6 +53,7 @@ const pages = computed(() => [
   { path: '/settings', icon: 'i-lucide-settings', label: t('nav.settings_title'), also: [t('settings.appearance'), t('settings.light'), t('settings.dark'), t('settings.language'), t('settings.map'), t('settings.offline')] },
   { path: '/help', icon: 'i-lucide-circle-help', label: t('help.title'), also: [] },
   { path: '/estimates', icon: 'i-lucide-clock', label: t('estimates.title'), also: [] },
+  { path: '/mcp', icon: 'i-lucide-plug', label: t('mcp.title'), also: [t('mcp.help_link'), 'IA AI chatbot agent Claude ChatGPT Gemini Copilot Cursor VS Code API Model Context Protocol'] },
 ].map(page => ({ ...page, name: normalizeText(page.label), words: normalizeText([page.label, ...page.also].join(' ')) })))
 
 const pageResults = computed(() => {

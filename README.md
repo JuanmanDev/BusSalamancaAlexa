@@ -142,6 +142,8 @@ Add it to Claude Code with:
 claude mcp add --transport http bus-salamanca https://mcp.bussalamanca.juanman.tech/mcp
 ```
 
+The site explains how to connect it, in 13 languages: <https://bussalamanca.juanman.tech/mcp>.
+
 Tools read through the web app's arrivals route, so they share the same coalesced SIRI call per
 stop as the website and the Echo Show widget. Source in [`src/mcp/server.ts`](src/mcp/server.ts).
 
@@ -175,6 +177,9 @@ Features:
 - One filter on the map for what to show: kinds, or single lines, stops, buses and closures. The search also finds pages and closures.
 - Pages change with the browser's view transitions: the stop or line you choose travels to the title of its page. A stop's title is joined to its place on the map by a fine line for a few seconds (large screens only), and a button takes the map back to what you chose once you have moved it.
 - Arrivals corrected with observed history. A bus the official feed is wrong about is marked as unconfirmed.
+- Every line has a page of its buses: each direction as a strip, the stops as far apart as the bus takes between them, and the buses in their place. Tap one to follow it on the map.
+- Between two GPS readings, and when they stop coming, a bus is moved on by the time its line has been measured to take from stop to stop.
+- At the end of a line, a bus that finished its trip is not listed as arriving, and the next one is given at the time it leaves.
 - Closest stops on the home page, favourites, and search by stop, line or street.
 - Trip planner that lists every line serving each ride, and arrival notifications.
 - Offline PWA, dark mode, 13 locales, Umami analytics, and [WebMCP](web/README.md#webmcp) tools for browser agents.

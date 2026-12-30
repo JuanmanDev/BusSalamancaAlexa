@@ -41,6 +41,16 @@ Regenerate it when the city changes: `node scripts/build-places.mjs`.
 Abbreviations ("C/mno.", "Avda.", "Pº.") are handled by `shared/utils/stopNames.ts`, which the Alexa
 skill keeps an identical copy of in `src/utils/stopNames.ts` (a test fails if they drift).
 
+## Where a bus is between two readings
+
+`server/utils/segmentTimes.ts` learns how long each line takes from one stop to the next, from the GPS
+positions of its buses, and `server/utils/vehicleEstimate.ts` moves each bus on along its line with it. What is
+learnt is kept in `NUXT_DATA_DIR/segment-times.json`; a new server starts from `server/assets/segment-times.json`.
+`GET /api/bus/line/5/times` gives the times of a line, and its page of buses (`/line/5/buses`) draws them.
+
+`node scripts/segment-times.mjs <copy of the data dir>` replays the history and says how far from the truth the
+buses are drawn; with `--write` it writes the asset again.
+
 ## Line shapes
 
 `server/utils/streetRouter.ts` draws each line along the streets a bus can use, from its stops, with
@@ -51,6 +61,8 @@ The light map (`public/map-styles/white.json`) is OpenFreeMap's Positron with ot
 `node scripts/build-map-style.mjs`. The styles offered in settings are listed in `app/utils/mapStyles.ts`.
 
 ## WebMCP
+
+The page for people is `/mcp` (`app/pages/mcp.vue`), about this and about the MCP server of the skill.
 
 `app/components/WebMcpTools.vue` offers the app's functions as tools to browser agents, only where the
 browser has `document.modelContext`. While that is an origin trial, set the site's token in

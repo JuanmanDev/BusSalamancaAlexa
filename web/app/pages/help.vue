@@ -84,6 +84,16 @@ usePageSeo({ title: () => `${t('help.title')} - ${t('index.title')}`, descriptio
         <div class="space-y-4 text-gray-600 dark:text-gray-300" v-html="$t('help.refresh.p1')"></div>
       </section>
 
+      <NuxtLink
+        :to="localePath('/mcp')"
+        class="flex items-center gap-3 bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700 font-medium text-gray-900 dark:text-white hover:border-primary-400 transition-colors"
+        v-track-click="'help_mcp'"
+      >
+        <UIcon name="i-lucide-plug" class="w-6 h-6 shrink-0 text-primary-500" aria-hidden="true" />
+        <span class="flex-1">{{ $t('mcp.help_link') }}</span>
+        <UIcon name="i-lucide-chevron-right" class="w-5 h-5 shrink-0 text-gray-400 rtl:rotate-180" aria-hidden="true" />
+      </NuxtLink>
+
       <!-- Sponsor / support -->
       <SupportProject />
     </div>
