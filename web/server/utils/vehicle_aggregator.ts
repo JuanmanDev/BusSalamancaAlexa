@@ -3,7 +3,8 @@ import { fetchPositions } from './positions'
 import { learnFromStop } from './arrivalPredictor'
 import { loadStops } from './catalogues'
 import { lineShapes, type LineShapes } from './lineGeometry'
-import { type BusTrack, ESTIMATE_MAX_MS, placeBus, placeListed, updateTrack } from './vehicleEstimate'
+import { learnSegment, segmentTimes } from './segmentTimesStore'
+import { type BusTrack, ESTIMATE_MAX_MS, neverBack, type PlacedBus, placeBus, placeListed, placeSeen, updateTrack } from './vehicleEstimate'
 
 export interface BusVehicle {
     id: string
@@ -14,8 +15,10 @@ export interface BusVehicle {
     bearing?: number
     destination: string
     delay?: number
-    /** Placed by the time left to its next stops, not by its GPS. */
+    /** Placed by how long its line usually takes, not by a recent GPS position. */
     isEstimate?: boolean
+    /** Between which stops of its line it is, and how much of the way it has done (0–1). */
+    trip?: { direction: string, from: string, to: string, done: number }
     timestamp?: number
 }
 
@@ -27,12 +30,15 @@ export const HUB_STOPS = ['41', '103', '100', '36', '222', '131', '301', '39', '
 
 /** What the stops have said of each bus. */
 const tracks = new Map<string, BusTrack>()
+/** Where each one was last drawn. */
+const shown = new Map<string, PlacedBus>()
 
 /**
  * Learns where the buses are from the arrivals of one stop: the hubs below, and any other stop
  * someone is looking at, which costs no extra call.
  */
 export function noteVehicles(stopId: string, arrivals: any[], readAt: number): void {
+    const seen = new Set<string>()
     for (const a of arrivals) {
         if (!a.vehicleRef || !a.lineId) continue
         const id = String(a.vehicleRef)
@@ -45,13 +51,29 @@ export function noteVehicles(stopId: string, arrivals: any[], readAt: number): v
             longitude: a.location?.longitude ?? NaN,
             bearing: a.track?.bearing || 0,
             seenAt: readAt,
+            fixAt: a.track?.fixAt ?? null,
+            speed: a.track?.speed ?? null,
         }, {
             stopId,
             directionId: a.track?.directionId || null,
             distance: a.track?.distance ?? null,
             expectedMs: Date.parse(a.expectedArrivalTime),
+            aimedMs: Date.parse(a.aimedArrivalTime ?? '') || null,
             readAt,
         }))
+        seen.add(id)
+    }
+    if (seen.size) void learnTimes(seen)
+}
+
+/** Two positions of a bus say how long its line takes between the stops it went by. */
+async function learnTimes(ids: Set<string>): Promise<void> {
+    const seen = [...ids].map(id => tracks.get(id)!)
+    const known = await loadStreets()
+    if (!known) return
+    for (const track of seen) {
+        const place = placeSeen(track, known.shapes[track.lineId] ?? [], known.stops)
+        if (place) learnSegment(track.lineId, track.id, place.shape, place.at, place.metres)
     }
 }
 
@@ -110,8 +132,8 @@ function refreshHubs(ttl: number, read: typeof fetchArrivals): Promise<void> {
 
 /**
  * Every bus on the street, for the web's map and the Echo Show's: the operator's list of positions
- * when it answers, and what the stops say. Buses without a position that can be true are placed by
- * the time left to their stops.
+ * when it answers, and what the stops say, moved on by the time their line usually takes from stop
+ * to stop (vehicleEstimate.ts).
  */
 export async function currentVehicles(): Promise<BusVehicle[]> {
     let listed: BusVehicle[] = []
@@ -132,19 +154,27 @@ export async function currentVehicles(): Promise<BusVehicle[]> {
     const vehicles: BusVehicle[] = []
     for (const bus of listed) {
         const track = tracks.get(bus.id)
-        const placed = placeListed(bus, track, known?.shapes[bus.lineId], stops, now)
-        if (placed) vehicles.push({ ...bus, destination: bus.destination || track?.destination || '', ...placed, timestamp: placed.isEstimate ? now : bus.timestamp })
+        const placed = placeListed(bus, track, known?.shapes[bus.lineId], stops, now, segmentTimes())
+        if (!placed) continue
+        const { metres: _, ...place } = placed
+        vehicles.push({ ...bus, destination: bus.destination || track?.destination || '', ...place, timestamp: place.isEstimate ? now : bus.timestamp })
     }
     const done = new Set(vehicles.map(v => v.id))
     for (const [id, track] of tracks) {
         if (now - track.seenAt > ESTIMATE_MAX_MS) {
             tracks.delete(id)
+            shown.delete(id)
             continue
         }
-        const placed = done.has(id) ? null : placeBus(track, known?.shapes[track.lineId], stops, now)
-        if (!placed) continue
+        const placed = done.has(id) ? null : placeBus(track, known?.shapes[track.lineId], stops, now, segmentTimes())
+        if (!placed) {
+            shown.delete(id)
+            continue
+        }
+        const { metres, ...place } = neverBack(placed, shown.get(id))
+        shown.set(id, { metres, ...place })
         const { lineId, lineName, destination } = track
-        vehicles.push({ id, lineId, lineName, destination, delay: 0, ...placed, timestamp: placed.isEstimate ? now : track.seenAt })
+        vehicles.push({ id, lineId, lineName, destination, delay: 0, ...place, timestamp: place.isEstimate ? now : track.seenAt })
     }
     return vehicles
 }

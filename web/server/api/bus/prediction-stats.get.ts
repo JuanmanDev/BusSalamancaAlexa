@@ -1,6 +1,7 @@
 import { arrivalModel } from '../../utils/arrivalPredictor'
 import { feedReaderStats } from '../../utils/feedReader'
 import { archiveStats } from '../../utils/observationArchive'
+import { segmentTimes } from '../../utils/segmentTimesStore'
 import { dayTypeOf, holidayOn } from '../../utils/serviceCalendar'
 import { contextSignalProviders } from '../../utils/contextSignals'
 import { CLOSURES_SOURCE, activeClosures } from '../../utils/trafficClosures'
@@ -15,6 +16,8 @@ export default defineEventHandler(async (event) => {
     const now = Date.now()
     return {
         model: arrivalModel().stats(),
+        /** How much is known of the time between stops, which places the buses on the map. */
+        segments: segmentTimes().stats(),
         /** The permanent record of what the feed said: whether it is being written, and how much there is. */
         history: await archiveStats(),
         /** The reader that fills the history when nobody is looking; null where it is off. */

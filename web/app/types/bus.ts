@@ -49,8 +49,10 @@ export interface BusVehicle {
     delay?: number
     destination?: string
     timestamp?: number
-    /** Placed by the time left to its next stops, not by its GPS. */
+    /** Placed by how long its line usually takes, not by a recent GPS position. */
     isEstimate?: boolean
+    /** Between which stops of its line it is, and how much of the way it has done (0–1). */
+    trip?: { direction: string, from: string, to: string, done: number }
 }
 
 export interface FavoriteItem {

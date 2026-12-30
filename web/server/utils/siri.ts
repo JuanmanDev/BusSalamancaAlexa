@@ -350,6 +350,8 @@ export async function fetchSoapArrivals(stopId: string) {
                 bearing: parseFloat(journey.Bearing) || 0,
                 directionId: String(journey.DirectionRef || ''),
                 distance: parseMetres(call.DistanceFromStop),
+                fixAt: withOffsetOf(visit.RecordedAtTime, expectedTime)?.getTime() || null,
+                speed: Number.isFinite(parseFloat(journey.Velocity)) ? parseFloat(journey.Velocity) : null,
             },
             isEstimate: !call.ExpectedArrivalTime && !call.ExpectedDepartureTime
         }

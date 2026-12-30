@@ -2,10 +2,10 @@
  * Where a bus is, from what the stops say about it.
  *
  * Every stop that lists a bus gives its GPS position, how many metres of route it has left and
- * when it is expected. While the position is recent and agrees with the metres left, that is where
- * the bus is. When it is not (the bus dropped off the lists, or its position is nonsense), the bus
- * is placed on the streets of its line by the time it has left to its next stops, and marked as an
- * estimate.
+ * when it is expected. That position is always some seconds old, so the bus is drawn further along
+ * the streets of its line, by the time those buses usually take between its stops
+ * (segmentTimes.ts). With no recent position, or one that cannot be true, it goes on the same way
+ * from the last place that made sense, and is marked as an estimate.
  *
  * The heading comes from the street too: the feed rounds it to 45° and sends 0 both for north and
  * for "not known", which is what most buses standing still send.
@@ -26,6 +26,8 @@ export interface StopCall {
     distance: number | null
     expectedMs: number
     readAt: number
+    /** When its timetable has it there. */
+    aimedMs?: number | null
 }
 
 export interface BusTrack {
@@ -39,6 +41,10 @@ export interface BusTrack {
     bearing: number
     /** When a stop last listed it. */
     seenAt: number
+    /** When its GPS position was taken, when the source says it. */
+    fixAt?: number | null
+    /** As the feed gives it; 0: standing still. */
+    speed?: number | null
     calls: StopCall[]
     /** Metres left to each stop when this same position was first given: they drop if it is stuck. */
     since: Record<string, number>
@@ -50,7 +56,16 @@ export interface PlacedBus {
     /** Degrees from north, 1–360; 0: not known. */
     bearing: number
     isEstimate: boolean
+    /** Between which stops of its line it is; not there when it is off its streets. */
+    trip?: { direction: string, from: string, to: string, done: number }
+    /** Metres along the direction it is running, to compare one place with the next. */
+    metres?: number
 }
+
+/** What segmentTimes.ts knows: seconds per metre of a line between two stops in a row. */
+export interface Paces { pace(line: string, from: string, to: string): number }
+/** The city's average, where nothing was measured. */
+const NO_PACES: Paces = { pace: () => 0.263 }
 
 /** A position read this long ago is still where the bus is, near enough (stops are read every 20 s). */
 export const FRESH_MS = 45_000
@@ -58,13 +73,12 @@ export const FRESH_MS = 45_000
 export const ESTIMATE_MAX_MS = 6 * 60_000
 /** Metres a straight line may exceed the metres left by before the position is taken as wrong. */
 const CONTRADICTION_M = 400
-/**
- * Buses fall behind the times announced: this much of the way the time says is the best guess.
- * Measured on 28 Dec 2026 over eleven minutes and some 60 buses (metres off, median): after one,
- * three and five minutes without news, leaving the bus where it was last seen misses by 155, 455
- * and 710 m; going by the time alone, by about 140, 285 and 390; with this, by 110, 205 and 310.
- */
-const PACE = 0.75
+/** A bus read standing still needs this long to be on its way again. */
+const STOPPED_S = 10
+/** Within this of the start of its direction a bus may be waiting for its time. */
+const START_M = 80
+/** A bus is not drawn moving back for less than this: it waits where it is until it gets there. */
+const BACKWARDS_M = 150
 /** Metres covered with the same position as before: the receiver is stuck. */
 const STUCK_M = 150
 /** GPS error, plus the width of an avenue drawn as one line. */
@@ -80,7 +94,7 @@ export function metresBetween(a: Point, b: Point): number {
 
 /** Metres from the start of a shape to each of its points. */
 const lengths = new WeakMap<Point[], number[]>()
-function along(points: Point[]): number[] {
+export function along(points: Point[]): number[] {
     let sums = lengths.get(points)
     if (!sums) {
         sums = [0]
@@ -191,46 +205,120 @@ function agrees(track: BusTrack, stops: Map<string, Point>): boolean {
     })
 }
 
-/** Where the bus is at `now`, or null when nothing honest can be said. */
-export function placeBus(track: BusTrack, shapes: Shape[] | undefined, stops: Map<string, Point>, now: number): PlacedBus | null {
+/** A place along the streets a bus is running, and when it was there. */
+interface Located { leg: Leg, metres: number, at: number, call: StopCall, exact: boolean }
+
+/**
+ * The last place along its line a bus is known to have been at. The newest reading comes first (an
+ * older one is about another place) and, of that one, the closest stop: its metres left mislead least.
+ */
+function locate(track: BusTrack, shapes: Shape[], trusted: boolean): Located | null {
+    const fixAt = track.fixAt ?? track.seenAt
+    let rough: Located | null = null
+    const calls = track.calls.filter(call => call.distance !== null).sort((a, b) => b.readAt - a.readAt || a.distance! - b.distance!)
+    for (const call of calls) {
+        const latest = call.readAt === track.seenAt
+        if (rough && !(trusted && latest)) break
+        const leg = legOf(track, call, shapes)
+        if (!leg) continue
+        const metres = trusted && latest ? project(leg.points, { lat: track.latitude, lng: track.longitude }, leg.start) : null
+        if (metres !== null) return { leg, metres, at: fixAt, call, exact: true }
+        rough ??= { leg, metres: Math.max(0, leg.start), at: Math.min(call.readAt, latest ? fixAt : Infinity), call, exact: false }
+    }
+    return rough
+}
+
+/** The stretches between stops a leg goes through, in metres of the leg. */
+const sections = (leg: Leg) => leg.parts.flatMap(({ shape, base }) => {
+    const sums = along(shape.points)
+    return shape.stops.slice(1).map((to, i) => ({
+        shape, from: shape.stops[i]!, to, start: base + sums[shape.at[i]!]!, end: base + sums[shape.at[i + 1]!]!,
+    }))
+})
+
+function secondsBetween(line: string, leg: Leg, paces: Paces, from: number, to: number): number {
+    return sections(leg).reduce((sum, s) => {
+        const metres = Math.min(to, s.end) - Math.max(from, s.start)
+        return metres > 0 ? sum + metres * paces.pace(line, s.from, s.to) : sum
+    }, 0)
+}
+
+/** Where a bus gets to in this many seconds, driving as its line usually does there. */
+function advance(line: string, leg: Leg, paces: Paces, from: number, seconds: number): number {
+    let left = Math.max(0, seconds)
+    let metres = from
+    for (const s of sections(leg)) {
+        if (s.end <= metres) continue
+        const pace = paces.pace(line, s.from, s.to)
+        const start = Math.max(metres, s.start)
+        const needed = (s.end - start) * pace
+        if (left < needed) return start + left / pace
+        left -= needed
+        metres = s.end
+    }
+    return metres
+}
+
+/**
+ * Seconds a bus has been driving since it was located. One ahead of its timetable at the start of its
+ * direction waits there: the feed knows the wait at first and then forgets it.
+ */
+function drivenSince(track: BusTrack, { leg, metres, at, call }: Located, paces: Paces, now: number): number {
+    const elapsed = Math.max(0, (now - at) / 1000)
+    const start = leg.parts.at(-1)!.base
+    if (!call.aimedMs || metres >= start + START_M) return Math.max(0, elapsed - (track.speed === 0 ? STOPPED_S : 0))
+    const toStart = secondsBetween(track.lineId, leg, paces, metres, start)
+    const leaves = (call.aimedMs - at) / 1000 - secondsBetween(track.lineId, leg, paces, start, leg.stopAt)
+    return elapsed <= toStart ? elapsed : Math.max(toStart, elapsed - Math.max(0, leaves - toStart))
+}
+
+function placeAt(leg: Leg, metres: number, isEstimate: boolean): PlacedBus {
+    const at = pointAt(leg.points, metres)
+    const known = sections(leg)
+    const s = known.find(s => metres < s.end) ?? known.at(-1)!
+    return {
+        latitude: at.lat, longitude: at.lng, bearing: at.bearing, isEstimate,
+        trip: { direction: s.shape.id, from: s.from, to: s.to, done: Math.round(Math.max(0, Math.min(1, (metres - s.start) / (s.end - s.start || 1))) * 100) / 100 },
+        metres: metres - (leg.parts.findLast(part => part.base <= metres)?.base ?? 0),
+    }
+}
+
+/**
+ * Where the bus is at `now`, or null when nothing honest can be said.
+ *
+ * Measured on 30 Dec 2026 replaying a morning of the feed (scripts/segment-times.mjs), metres off,
+ * median, 20 s, one, three and five minutes after the last reading: leaving the bus where it was
+ * seen, 91, 203, 524 and 778; sharing out the time announced for its next stop, as this did before,
+ * 91, 145, 226 and 302; now, 47, 77, 120 and 153.
+ */
+export function placeBus(track: BusTrack, shapes: Shape[] | undefined, stops: Map<string, Point>, now: number, paces: Paces = NO_PACES): PlacedBus | null {
     const age = now - track.seenAt
     const trusted = agrees(track, stops)
-    const calls = [...track.calls].sort((a, b) => a.expectedMs - b.expectedMs)
+    const fresh = trusted && age <= FRESH_MS
+    const located = shapes ? locate(track, shapes, trusted) : null
+    if (fresh && !located?.exact) {
+        return { latitude: track.latitude, longitude: track.longitude, bearing: track.bearing, isEstimate: false }
+    }
+    if (!located || age > ESTIMATE_MAX_MS) return null
+    const metres = advance(track.lineId, located.leg, paces, located.metres, drivenSince(track, located, paces, now))
+    // At the end of its streets: from there on nobody knows what it does.
+    if (!fresh && metres >= along(located.leg.points).at(-1)!) return null
+    return placeAt(located.leg, metres, !fresh)
+}
 
-    if (trusted && age <= FRESH_MS) {
-        let bearing = track.bearing
-        for (const call of calls) {
-            const leg = call.readAt === track.seenAt ? legOf(track, call, shapes ?? []) : null
-            const metres = leg && project(leg.points, { lat: track.latitude, lng: track.longitude }, leg.start)
-            if (!leg || metres === null) continue
-            bearing = pointAt(leg.points, metres).bearing
-            break
-        }
-        return { latitude: track.latitude, longitude: track.longitude, bearing, isEstimate: false }
-    }
+/** Where a bus was along its line when its position was taken, to learn from; null when not sure. */
+export function placeSeen(track: BusTrack, shapes: Shape[], stops: Map<string, Point>): { shape: Shape, at: number, metres: number } | null {
+    if (!track.fixAt || !agrees(track, stops)) return null
+    const located = locate(track, shapes, true)
+    if (!located?.exact || located.leg.parts.length > 1) return null
+    return { shape: located.leg.parts[0]!.shape, at: located.at, metres: located.metres }
+}
 
-    if (age > ESTIMATE_MAX_MS || !shapes) return null
-    let next: StopCall | undefined
-    let leg: Leg | null = null
-    for (const call of calls) {
-        if (call.expectedMs <= now || !(leg = legOf(track, call, shapes))) continue
-        next = call
-        break
-    }
-    if (!next || !leg) return null
-    const seen = trusted ? project(leg.points, { lat: track.latitude, lng: track.longitude }, leg.start) : null
-    // Where it was and when: its last position, or the last stop on the way it was due at.
-    let from = { at: next.readAt, metres: Math.max(0, seen ?? leg.start) }
-    for (const call of calls) {
-        if (call.expectedMs > now || call.expectedMs <= from.at) continue
-        for (const { shape, base } of leg.parts) {
-            const metres = !call.directionId || call.directionId === shape.id ? metresOf(shape, call.stopId) : null
-            if (metres !== null && base + metres > from.metres && base + metres < leg.stopAt) from = { at: call.expectedMs, metres: base + metres }
-        }
-    }
-    const done = Math.max(0, Math.min(1, (now - from.at) / Math.max(1, next.expectedMs - from.at)))
-    const at = pointAt(leg.points, from.metres + (leg.stopAt - from.metres) * done * PACE)
-    return { latitude: at.lat, longitude: at.lng, bearing: at.bearing, isEstimate: true }
+/** Keeps a bus where it was drawn while its new place is a little behind it. */
+export function neverBack(placed: PlacedBus, shown: PlacedBus | undefined): PlacedBus {
+    if (!shown?.trip || !placed.trip || shown.trip.direction !== placed.trip.direction) return placed
+    const back = shown.metres! - placed.metres!
+    return back > 0 && back < BACKWARDS_M ? { ...shown, isEstimate: placed.isEstimate } : placed
 }
 
 /**
@@ -239,18 +327,19 @@ export function placeBus(track: BusTrack, shapes: Shape[] | undefined, stops: Ma
  */
 export function placeListed(
     listed: { lineId: string, latitude: number, longitude: number, bearing?: number },
-    track: BusTrack | undefined, shapes: Shape[] | undefined, stops: Map<string, Point>, now: number,
+    track: BusTrack | undefined, shapes: Shape[] | undefined, stops: Map<string, Point>, now: number, paces?: Paces,
 ): PlacedBus | null {
     const { latitude, longitude } = listed
     const bearing = listed.bearing || 0
     if (track?.lineId === listed.lineId && now - track.seenAt <= ESTIMATE_MAX_MS) {
         // Moved since the stops were read: that receiver is not stuck.
         const moved = metresBetween({ lat: latitude, lng: longitude }, { lat: track.latitude, lng: track.longitude }) > 1
-        const checked = { ...track, latitude, longitude, bearing: bearing || track.bearing, since: moved ? {} : track.since }
+        // Taken now, as far as anyone knows: the list does not say.
+        const checked = { ...track, fixAt: now, latitude, longitude, bearing: bearing || track.bearing, since: moved ? {} : track.since }
         const recent = now - track.seenAt <= FRESH_MS
         if (recent || !isUsablePosition(listed)) {
-            const placed = placeBus(checked, shapes, stops, now)
-            if (placed) return placed
+            const placed = placeBus(checked, shapes, stops, now, paces)
+            if (placed) return placed.isEstimate ? placed : { ...placed, latitude, longitude }
         }
     }
     return isUsablePosition(listed) ? { latitude, longitude, bearing, isEstimate: false } : null
