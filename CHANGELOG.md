@@ -1,3 +1,17 @@
+# [1.14.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.13.0...v1.14.0) (2026-12-30)
+
+
+### Bug Fixes
+
+* **web:** do not list a bus as arriving where its trip has ended ([a059445](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/a0594457cf2c77d3cae92e0d45197420a1d7b1b6))
+
+
+### Features
+
+* **web:** a page on how to connect an AI assistant ([116f506](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/116f5068b933890c3cb9455c2af1e2b30f05634b))
+* **web:** a page with the buses of each line, and the ones coming to a stop ([4d03b59](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/4d03b5920a44f570319942e1b4a9545a25a89973))
+* **web:** place buses by the time their line takes between stops ([1f4bb6c](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/1f4bb6c525aa3851e7cf78a6e3f072d75b097cf4))
+
 # [1.13.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.12.0...v1.13.0) (2026-12-29)
 
 
