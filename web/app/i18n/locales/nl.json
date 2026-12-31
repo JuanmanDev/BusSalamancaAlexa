@@ -195,7 +195,7 @@
       "title": "GPS",
       "p1": "GPS is slecht",
       "p2": "Slecht",
-      "p3": "Als we de locatie van een bus niet ontvangen, berekenen we die vanaf de laatst bekende, met de tijd die zijn lijn meestal tussen haltes nodig heeft. Je herkent hem aan het witte pictogram met een stippelrand en een klok."
+      "p3": "Als we de locatie van een bus niet ontvangen, berekenen we die vanaf de laatst bekende, met de tijd die zijn lijn meestal tussen haltes nodig heeft. Je herkent hem aan het witte pictogram met een stippelrand."
     },
     "data": {
       "map": "Kaart:",

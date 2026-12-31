@@ -12,10 +12,10 @@ const none = computed(() => state.value !== 'looking' && !buses.value.length)
 /** How far along each direction its buses are, 0–100. */
 const tracks = computed(() => {
   const strips = props.directions.map(d => ({ id: d.id, stops: d.stops.map(s => s.id) }))
-  const found = strips.map(() => [] as { id: string, at: number }[])
+  const found = strips.map(() => [] as { id: string, at: number, estimate: boolean }[])
   for (const bus of buses.value) {
     const place = placeOnStrip(strips, bus.trip)
-    if (place) found[place.direction]!.push({ id: bus.id, at: (place.leg + place.done) / (strips[place.direction]!.stops.length - 1) * 100 })
+    if (place) found[place.direction]!.push({ id: bus.id, estimate: !!bus.isEstimate, at: (place.leg + place.done) / (strips[place.direction]!.stops.length - 1) * 100 })
   }
   return found
 })
@@ -46,7 +46,8 @@ const tracks = computed(() => {
         <span
           v-for="bus in track"
           :key="bus.id"
-          class="absolute top-1/2 w-3.5 h-3.5 -mt-[7px] -ms-[7px] rounded-full bg-white shadow transition-[inset-inline-start] duration-1000 motion-reduce:transition-none"
+          class="absolute top-1/2 w-3.5 h-3.5 -mt-[7px] -ms-[7px] rounded-full border-2 border-white shadow transition-[inset-inline-start] duration-1000 motion-reduce:transition-none"
+          :class="bus.estimate ? getLineColor(lineId) : 'bg-white'"
           :style="{ insetInlineStart: `${bus.at}%` }"
         />
       </span>

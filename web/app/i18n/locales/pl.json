@@ -195,7 +195,7 @@
       "title": "Lokalizacje GPS",
       "p1": "Słabo",
       "p2": "Gubi się",
-      "p3": "Gdy nie dociera do nas lokalizacja autobusu, obliczamy ją od ostatniej znanej, na podstawie czasu, jaki jego linia zwykle jedzie między przystankami. Wyróżnia go biała ikona z przerywaną ramką i zegarem."
+      "p3": "Gdy nie dociera do nas lokalizacja autobusu, obliczamy ją od ostatniej znanej, na podstawie czasu, jaki jego linia zwykle jedzie między przystankami. Wyróżnia go biała ikona z przerywaną ramką."
     },
     "data": {
       "map": "Mapa:",

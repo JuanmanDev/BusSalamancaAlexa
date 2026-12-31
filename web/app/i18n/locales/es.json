@@ -195,7 +195,7 @@
       "title": "Ubicación de los Autobuses",
       "p1": "La ubicación de los autobuses en el mapa también puede tener un margen de error. En ocasiones, el GPS de los vehículos pierde señal o no se actualiza con la frecuencia deseada.",
       "p2": "Esto puede provocar que veas que un autobús 'salta' de forma brusca en el mapa, o que parezca estar detenido cuando en realidad sigue en movimiento.",
-      "p3": "Cuando no llega la ubicación de un autobús, la calculamos desde la última conocida, con el tiempo que suele tardar su línea entre paradas. Lo distinguirás por el icono blanco con borde discontinuo y un reloj."
+      "p3": "Cuando no llega la ubicación de un autobús, la calculamos desde la última conocida, con el tiempo que suele tardar su línea entre paradas. Lo distinguirás por el icono blanco con borde discontinuo."
     },
     "data": {
       "map": "Mapa:",

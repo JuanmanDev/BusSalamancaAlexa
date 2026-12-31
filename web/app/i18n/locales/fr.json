@@ -195,7 +195,7 @@
       "title": "GPS",
       "p1": "Peut être imprécise.",
       "p2": "Le signal GPS.",
-      "p3": "Quand la position d'un bus ne nous parvient pas, nous la calculons depuis la dernière connue, avec le temps que sa ligne met en général entre les arrêts. Il se reconnaît à l'icône blanche au bord en pointillés avec une horloge."
+      "p3": "Quand la position d'un bus ne nous parvient pas, nous la calculons depuis la dernière connue, avec le temps que sa ligne met en général entre les arrêts. Il se reconnaît à l'icône blanche au bord en pointillés."
     },
     "data": {
       "map": "Carte :",

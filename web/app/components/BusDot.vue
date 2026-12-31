@@ -11,6 +11,6 @@ defineProps<{ lineId: string, estimate?: boolean }>()
     data-bus-badge
     aria-hidden="true"
   >
-    <UIcon :name="estimate ? 'i-lucide-clock' : 'i-lucide-bus'" class="w-4 h-4" />
+    <UIcon name="i-lucide-bus" class="w-4 h-4" />
   </span>
 </template>

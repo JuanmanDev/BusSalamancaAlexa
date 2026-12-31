@@ -195,7 +195,7 @@
       "title": "GPS",
       "p1": "Segnale.",
       "p2": "Bus spariti.",
-      "p3": "Quando non riceviamo la posizione di un autobus, la calcoliamo dall'ultima nota, con il tempo che la sua linea impiega di solito tra le fermate. Si riconosce dall'icona bianca con bordo tratteggiato e un orologio."
+      "p3": "Quando non riceviamo la posizione di un autobus, la calcoliamo dall'ultima nota, con il tempo che la sua linea impiega di solito tra le fermate. Si riconosce dall'icona bianca con bordo tratteggiato."
     },
     "data": {
       "map": "Mappa:",

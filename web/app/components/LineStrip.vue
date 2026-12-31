@@ -95,7 +95,7 @@ function label(bus: { vehicle: BusVehicle, leg: number }) {
       @click="emit('open', bus.vehicle, $event.currentTarget as HTMLElement)"
     >
       <BusDot :line-id="lineId" :estimate="bus.vehicle.isEstimate" />
-      <BusPill :line-id="lineId" :bus-id="bus.vehicle.id" />
+      <BusPill :line-id="lineId" :bus-id="bus.vehicle.id" :estimate="bus.vehicle.isEstimate" />
     </button>
   </div>
 </template>

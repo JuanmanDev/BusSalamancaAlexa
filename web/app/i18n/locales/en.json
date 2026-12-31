@@ -195,7 +195,7 @@
       "title": "Bus Locations",
       "p1": "The location of the buses on the map can also have a margin of error. Sometimes, the vehicles' GPS loses signal or does not update as frequently as desired.",
       "p2": "This can cause a bus to appear to 'jump' suddenly on the map, or seem to be stopped when it is actually moving.",
-      "p3": "When a bus's location does not reach us, we work it out from the last known one, with the time its line usually takes between stops. You can tell it by the white icon with a dashed edge and a clock."
+      "p3": "When a bus's location does not reach us, we work it out from the last known one, with the time its line usually takes between stops. You can tell it by the white icon with a dashed edge."
     },
     "data": {
       "map": "Map:",

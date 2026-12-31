@@ -113,6 +113,10 @@ watch(lineId, id => mapStore.setContextToLinePage(id, { buses: true }))
               {{ $t('nav.stops') }}
             </UButton>
           </div>
+          <p v-if="buses.some(bus => bus.isEstimate)" class="mt-2 flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300" data-estimate-legend>
+            <span class="w-6 h-3.5 rounded-full border-2 border-dashed bg-white shrink-0" :style="{ borderColor: getLineColorHex(lineId) }" aria-hidden="true" />
+            {{ $t('map_card.estimated') }}
+          </p>
         </div>
 
         <section v-if="elsewhere.length" class="glass-card p-3 md:p-5">
@@ -121,7 +125,7 @@ watch(lineId, id => mapStore.setContextToLinePage(id, { buses: true }))
             <li v-for="vehicle in elsewhere" :key="vehicle.id">
               <button type="button" class="group h-11 flex items-center gap-1 rounded-full" :data-bus="vehicle.id" @click="open(vehicle, $event.currentTarget as HTMLElement)">
                 <BusDot :line-id="lineId" :estimate="vehicle.isEstimate" />
-                <BusPill :line-id="lineId" :bus-id="vehicle.id" />
+                <BusPill :line-id="lineId" :bus-id="vehicle.id" :estimate="vehicle.isEstimate" />
               </button>
             </li>
           </ul>

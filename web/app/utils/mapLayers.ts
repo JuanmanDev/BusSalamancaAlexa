@@ -126,9 +126,6 @@ const BUS_GLYPH = [
     'M9 18h5', 'M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
 ]
 
-// Lucide "clock": the bus is where its times say, not where its GPS does.
-const CLOCK_GLYPH = ['M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20', 'M12 6v6l4 2']
-
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
     ctx.beginPath()
     ctx.moveTo(x + r, y)
@@ -141,7 +138,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 /**
  * The old DOM pill: line colour, white border, bus glyph and the line number. A bus placed by its
- * times is the other way round, white with a dashed edge and a clock, to be told apart at a glance.
+ * times is the other way round, white with a dashed edge, to be told apart at a glance. Without a
+ * clock: beside the number of the line it was read as "14 minutes".
  */
 export function drawVehicleIcon(lineId: string, estimated = false, ratio = pixelRatio()) {
     const font = `700 14px ${getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'}`
@@ -180,7 +178,7 @@ export function drawVehicleIcon(lineId: string, estimated = false, ratio = pixel
     ctx.lineWidth = 3
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    for (const d of estimated ? CLOCK_GLYPH : BUS_GLYPH) ctx.stroke(new Path2D(d))
+    for (const d of BUS_GLYPH) ctx.stroke(new Path2D(d))
     ctx.restore()
 
     ctx.fillStyle = ink

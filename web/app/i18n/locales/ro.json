@@ -195,7 +195,7 @@
       "title": "Locati",
       "p1": "Gps",
       "p2": "Eroare",
-      "p3": "Când nu primim locația unui autobuz, o calculăm de la ultima cunoscută, cu timpul pe care linia lui îl face de obicei între stații. Îl recunoști după pictograma albă cu margine întreruptă și un ceas."
+      "p3": "Când nu primim locația unui autobuz, o calculăm de la ultima cunoscută, cu timpul pe care linia lui îl face de obicei între stații. Îl recunoști după pictograma albă cu margine întreruptă."
     },
     "data": {
       "map": "Hartă:",

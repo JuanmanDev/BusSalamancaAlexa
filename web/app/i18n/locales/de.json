@@ -195,7 +195,7 @@
       "title": "GPS",
       "p1": "Signal",
       "p2": "Verlust",
-      "p3": "Wenn uns die Position eines Busses nicht erreicht, berechnen wir sie ab der letzten bekannten, mit der Zeit, die seine Linie gewöhnlich zwischen den Haltestellen braucht. Zu erkennen am weißen Symbol mit gestricheltem Rand und einer Uhr."
+      "p3": "Wenn uns die Position eines Busses nicht erreicht, berechnen wir sie ab der letzten bekannten, mit der Zeit, die seine Linie gewöhnlich zwischen den Haltestellen braucht. Zu erkennen am weißen Symbol mit gestricheltem Rand."
     },
     "data": {
       "map": "Karte:",

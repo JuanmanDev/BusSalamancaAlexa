@@ -195,7 +195,7 @@
       "title": "Gps",
       "p1": "GPS",
       "p2": "Falha",
-      "p3": "Quando não recebemos a localização de um autocarro, calculamo-la a partir da última conhecida, com o tempo que a sua linha costuma demorar entre paragens. Distingue-se pelo ícone branco com contorno tracejado e um relógio."
+      "p3": "Quando não recebemos a localização de um autocarro, calculamo-la a partir da última conhecida, com o tempo que a sua linha costuma demorar entre paragens. Distingue-se pelo ícone branco com contorno tracejado."
     },
     "data": {
       "map": "Mapa:",
