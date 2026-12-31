@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { type BusTrack, ESTIMATE_MAX_MS, metresBetween, neverBack, placeBus, placeListed, placeSeen, type StopCall, updateTrack } from '../server/utils/vehicleEstimate.ts'
+import { type BusTrack, ESTIMATE_MAX_MS, metresBetween, neverBack, noteMissing, placeBus, placeListed, placeSeen, type StopCall, tellsMissing, updateTrack } from '../server/utils/vehicleEstimate.ts'
 
 // A street going east, 1 km between stops a–d; the buses come back along the next street north.
 const LAT = 40.96
@@ -161,4 +161,45 @@ test('the operator\'s list: the stops give the heading, and replace a position t
     assert.equal(put(listed(900, 0, 45), 0, null).bearing, 45)
     assert.equal(put({ lineId: '1', latitude: 0, longitude: 0, bearing: 0 }, 0, null), null)
     assert.equal(put({ ...listed(500, 4000), lineId: '2' }).isEstimate, false, 'on another line now')
+})
+
+test('a stop that no longer lists a bus it was about to get has seen it go by', () => {
+    // 400 m from b, 80 s at the usual pace; b answers without it 60 s later, when it is drawn at 900.
+    const gone = noteMissing(track(600, [call('b', 400, 80)]), 'b', T0 + 60_000)
+    assert.equal(gone.forgotten, false)
+    near(placeOf(placeBus(gone, SHAPES, STOPS, T0 + 60_000, PACES)), 1000)
+    near(placeOf(placeBus(gone, SHAPES, STOPS, T0 + 100_000, PACES)), 1200)
+    // The first answer without it is the one that counts, and seeing it again undoes it.
+    near(placeOf(placeBus(noteMissing(gone, 'b', T0 + 100_000), SHAPES, STOPS, T0 + 100_000, PACES)), 1200)
+    const back = updateTrack(gone, { ...track(700, [call('c', 1300, 260)]), seenAt: T0 + 70_000 }, call('c', 1300, 260, '11', T0 + 70_000))
+    near(placeOf(placeBus(back, SHAPES, STOPS, T0 + 70_000, PACES)), 700)
+})
+
+test('a stop it cannot have reached yet moves nothing, and the feed has forgotten the bus', () => {
+    const lost = noteMissing(track(500, [call('c', 1500, 300)]), 'c', T0 + 20_000)
+    assert.equal(lost.forgotten, true)
+    near(placeOf(placeBus(lost, SHAPES, STOPS, T0 + 40_000, PACES)), 700)
+    assert.equal(placeBus(lost, SHAPES, STOPS, T0 + 61_000, PACES), null, 'nobody announces it: not drawn')
+})
+
+test('one forgotten while it waits at the start of its line is still there', () => {
+    const waiting = track(0, [{ ...call('c', 2000, 400), aimedMs: T0 + 600_000 }])
+    near(placeOf(placeBus(noteMissing(waiting, 'c', T0 + 30_000), SHAPES, STOPS, T0 + 150_000, PACES)), 0)
+})
+
+test('an older answer, or one that lists no distances, says nothing of the buses it leaves out', () => {
+    const bus = track(500, [call('c', 1500, 300)])
+    assert.equal(noteMissing(bus, 'c', T0), bus)
+    assert.equal(tellsMissing([]), false)
+    assert.equal(tellsMissing([null, undefined]), false)
+    assert.equal(tellsMissing([null, 300]), true)
+})
+
+test('31 Dec 2026, stop 144: a bus only its next trip announced, forgotten 250 m short of the stop', () => {
+    // Line 14, bus 141: still on its way back, listed by a stop of its next trip out until 10:10:24;
+    // that stop answers without it at 10:10:34, and at 10:11:37 it was drawn about to reach another.
+    const nextTrip = call('b', 1500, 1900)
+    const bus = track(2500, [nextTrip], { fixAt: T0 - 8_000 }, 100)
+    assert.equal(placeBus(bus, SHAPES, STOPS, T0 + 73_000, PACES)?.trip?.direction, '22')
+    assert.equal(placeBus(noteMissing(bus, 'b', T0 + 10_000), SHAPES, STOPS, T0 + 73_000, PACES), null)
 })

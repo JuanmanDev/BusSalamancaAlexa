@@ -4,7 +4,7 @@ import { learnFromStop } from './arrivalPredictor'
 import { loadStops } from './catalogues'
 import { lineShapes, type LineShapes } from './lineGeometry'
 import { learnSegment, segmentTimes } from './segmentTimesStore'
-import { type BusTrack, ESTIMATE_MAX_MS, neverBack, type PlacedBus, placeBus, placeListed, placeSeen, updateTrack } from './vehicleEstimate'
+import { type BusTrack, ESTIMATE_MAX_MS, neverBack, noteMissing, type PlacedBus, placeBus, placeListed, placeSeen, tellsMissing, updateTrack } from './vehicleEstimate'
 
 export interface BusVehicle {
     id: string
@@ -62,6 +62,9 @@ export function noteVehicles(stopId: string, arrivals: any[], readAt: number): v
             readAt,
         }))
         seen.add(id)
+    }
+    if (tellsMissing(arrivals.map(a => a.track?.distance))) {
+        for (const [id, track] of tracks) if (!seen.has(id)) tracks.set(id, noteMissing(track, stopId, readAt))
     }
     if (seen.size) void learnTimes(seen)
 }

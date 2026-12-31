@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { gunzipSync, zstdDecompressSync } from 'node:zlib'
 import { SegmentTimes } from '../server/utils/segmentTimes.ts'
 import { createStreetRouter } from '../server/utils/streetRouter.ts'
-import { metresBetween, neverBack, placeBus, placeSeen, updateTrack } from '../server/utils/vehicleEstimate.ts'
+import { metresBetween, neverBack, noteMissing, placeBus, placeSeen, tellsMissing, updateTrack } from '../server/utils/vehicleEstimate.ts'
 
 const dir = process.argv[2]
 if (!dir || !existsSync(join(dir, 'bus-lines.json'))) throw new Error('Say where the copy of the data directory is')
@@ -52,6 +52,9 @@ function take(read, times) {
       expectedMs: expected * 1000, aimedMs: aimed ? aimed * 1000 : null, readAt: read.t,
     }))
     seen.add(id)
+  }
+  if (tellsMissing(read.a.map(a => a[4]))) {
+    for (const [id, track] of tracks) if (!seen.has(id)) tracks.set(id, noteMissing(track, read.s, read.t))
   }
   for (const id of seen) {
     const track = tracks.get(id)

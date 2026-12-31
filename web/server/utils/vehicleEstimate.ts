@@ -48,6 +48,10 @@ export interface BusTrack {
     calls: StopCall[]
     /** Metres left to each stop when this same position was first given: they drop if it is stuck. */
     since: Record<string, number>
+    /** Answers of stops, since it was last seen, that did not list it (noteMissing). */
+    missing?: { stopId: string, readAt: number }[]
+    /** A stop it was on its way to, and too far from to have reached, no longer lists it. */
+    forgotten?: boolean
 }
 
 export interface PlacedBus {
@@ -71,6 +75,14 @@ const NO_PACES: Paces = { pace: () => 0.263 }
 export const FRESH_MS = 45_000
 /** Past this without news the bus is not drawn: the error grows with every minute. */
 export const ESTIMATE_MAX_MS = 6 * 60_000
+/** The same for a bus the feed has forgotten in the middle of its route: nobody announces it any more. */
+export const FORGOTTEN_MAX_MS = 60_000
+/** A bus does not cover its route faster than this, stops included (m/s; as in arrivalTrust.ts). */
+const MAX_SPEED_MS = 9
+/** Metres before a stop where it may already have dropped the bus. */
+const NEAR_STOP_M = 100
+/** An estimate this short of a stop that no longer lists the bus was slow: the bus has been there. */
+const PASSED_M = 300
 /** Metres a straight line may exceed the metres left by before the position is taken as wrong. */
 const CONTRADICTION_M = 400
 /** A bus read standing still needs this long to be on its way again. */
@@ -272,6 +284,26 @@ function drivenSince(track: BusTrack, { leg, metres, at, call }: Located, paces:
     return elapsed <= toStart ? elapsed : Math.max(toStart, elapsed - Math.max(0, leaves - toStart))
 }
 
+/**
+ * Where it was, at least, by the stops that do not list it: a stop drops a bus when it gets there.
+ * Of 122 buses missing from a stop they could have reached and were drawn just short of, 115 were
+ * found later beyond it (30 and 31 Dec 2026).
+ */
+function passedStop(track: BusTrack, { leg, metres, at }: Located, estimateAt: (time: number) => number): { metres: number, at: number } | null {
+    let passed: { metres: number, at: number } | null = null
+    for (const { stopId, readAt } of track.missing ?? []) {
+        const stopAt = leg.parts.flatMap(({ shape, base }) => {
+            const m = metresOf(shape, stopId)
+            return m !== null && base + m > metres ? [base + m] : []
+        })[0]
+        if (stopAt === undefined || stopAt <= (passed?.metres ?? 0)) continue
+        if ((stopAt - metres) * 1000 > MAX_SPEED_MS * (readAt - at)) continue
+        const short = stopAt - estimateAt(readAt)
+        if (short > 0 && short <= PASSED_M) passed = { metres: stopAt, at: readAt }
+    }
+    return passed
+}
+
 function placeAt(leg: Leg, metres: number, isEstimate: boolean): PlacedBus {
     const at = pointAt(leg.points, metres)
     const known = sections(leg)
@@ -300,7 +332,12 @@ export function placeBus(track: BusTrack, shapes: Shape[] | undefined, stops: Ma
         return { latitude: track.latitude, longitude: track.longitude, bearing: track.bearing, isEstimate: false }
     }
     if (!located || age > ESTIMATE_MAX_MS) return null
-    const metres = advance(track.lineId, located.leg, paces, located.metres, drivenSince(track, located, paces, now))
+    const estimateAt = (time: number) => advance(track.lineId, located.leg, paces, located.metres, drivenSince(track, located, paces, time))
+    // Forgotten at the start of a direction it is waiting for its time, and its place is known.
+    const starts = located.leg.parts.some(({ base }) => Math.abs(estimateAt(now) - base) <= START_M)
+    if (track.forgotten && age > FORGOTTEN_MAX_MS && !starts) return null
+    const passed = passedStop(track, located, estimateAt)
+    const metres = Math.max(estimateAt(now), passed ? advance(track.lineId, located.leg, paces, passed.metres, (now - passed.at) / 1000) : 0)
     // At the end of its streets: from there on nobody knows what it does.
     if (!fresh && metres >= along(located.leg.points).at(-1)!) return null
     return placeAt(located.leg, metres, !fresh)
@@ -335,7 +372,7 @@ export function placeListed(
         // Moved since the stops were read: that receiver is not stuck.
         const moved = metresBetween({ lat: latitude, lng: longitude }, { lat: track.latitude, lng: track.longitude }) > 1
         // Taken now, as far as anyone knows: the list does not say.
-        const checked = { ...track, fixAt: now, latitude, longitude, bearing: bearing || track.bearing, since: moved ? {} : track.since }
+        const checked = { ...track, fixAt: now, latitude, longitude, bearing: bearing || track.bearing, since: moved ? {} : track.since, missing: [], forgotten: false }
         const recent = now - track.seenAt <= FRESH_MS
         if (recent || !isUsablePosition(listed)) {
             const placed = placeBus(checked, shapes, stops, now, paces)
@@ -344,6 +381,21 @@ export function placeListed(
     }
     return isUsablePosition(listed) ? { latitude, longitude, bearing, isEstimate: false } : null
 }
+
+/**
+ * A stop answered and the bus was not in it. Either it has been there, or the feed has forgotten it:
+ * it does so for minutes with buses that are running, and with those waiting at the end of the line.
+ */
+export function noteMissing(track: BusTrack, stopId: string, readAt: number): BusTrack {
+    if (readAt <= track.seenAt || readAt - track.seenAt > ESTIMATE_MAX_MS) return track
+    const missing = [...(track.missing ?? []).filter(m => m.stopId !== stopId), { stopId, readAt: track.missing?.find(m => m.stopId === stopId)?.readAt ?? readAt }]
+    const forgotten = track.forgotten || track.calls.some(call => call.stopId === stopId && call.distance !== null
+        && call.distance * 1000 > MAX_SPEED_MS * (readAt - call.readAt) + NEAR_STOP_M * 1000)
+    return { ...track, missing, forgotten }
+}
+
+/** Whether an answer tells anything of the buses it leaves out: an empty one may be a failure. */
+export const tellsMissing = (distances: (number | null | undefined)[]) => distances.some(d => typeof d === 'number')
 
 /** Adds what a stop said, read at `readAt`, to what was known of the bus. */
 export function updateTrack(old: BusTrack | undefined, seen: Omit<BusTrack, 'calls' | 'since'>, call: StopCall): BusTrack {
