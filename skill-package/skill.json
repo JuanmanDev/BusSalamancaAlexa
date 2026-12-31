@@ -5,32 +5,42 @@
       "locales": {
         "es-ES": {
           "name": "Bus Salamanca",
-          "summary": "Consulta en tiempo real cuándo llegan los próximos autobuses urbanos de Salamanca a tu parada.",
-          "description": "Bus Salamanca te dice cuánto falta para que lleguen los próximos autobuses urbanos de Salamanca (España) a cualquier parada, usando los datos en tiempo real de Salamanca de Transportes.\n\nQUÉ PUEDES HACER\n• Consultar cualquier parada por su número: \"Alexa, pide a Bus Salamanca la parada 199\".\n• Guardar varias paradas favoritas: \"Alexa, dile a Bus Salamanca que guarde la parada 123\" y luego \"cuáles son mis paradas favoritas\".\n• Pedir las paradas que tienes cerca. La skill usa la ubicación del dispositivo solo en ese momento, para ordenar las paradas, y no la guarda.\n• Buscar una parada por la calle: \"Alexa, pide a Bus Salamanca paradas de Gran Vía\".\n• Pedir ayuda: \"Alexa, abre Bus Salamanca y di ayuda\".\n\nEl número de parada aparece en el poste de cada parada y en el mapa de https://bussalamanca.juanman.tech. En dispositivos con pantalla se muestra además una tarjeta con las líneas y los minutos que faltan.\n\nProyecto independiente y de código abierto (https://github.com/JuanmanDev/BusSalamancaAlexa), no afiliado a Salamanca de Transportes ni al Ayuntamiento de Salamanca. Los tiempos son estimaciones proporcionadas por el servicio público SIRI del operador.",
+          "summary": "Cuándo llega tu autobús urbano de Salamanca, en tiempo real: por parada, por línea o en el mapa.",
+          "description": "Bus Salamanca te dice cuánto falta para que lleguen los autobuses urbanos de Salamanca (España) a tu parada, con los datos en tiempo real del operador. Pregunta antes de salir de casa y no esperes de más.\n\nCONSULTA UNA PARADA\n• \"Alexa, pide a Bus Salamanca la parada 199\"\n• \"Alexa, pregunta a Bus Salamanca qué autobuses llegan a la parada 28\"\nEscucharás las líneas que vienen y los minutos que faltan. Si vienen muchas, te dice las primeras y te ofrece el resto.\n\nPREGUNTA POR UNA LÍNEA\n• \"Alexa, pregunta a Bus Salamanca cuándo llega el 9 a la parada 28\"\n• \"Alexa, pregunta a Bus Salamanca cuándo llegan las líneas 4 y 9 a la parada 28\"\nCon una sola línea te dice también a qué distancia está el autobús, cuando se conoce su posición.\n\nGUARDA TUS PARADAS\n• \"Alexa, dile a Bus Salamanca que guarde la parada 199\"\n• \"Alexa, pide a Bus Salamanca mis paradas favoritas\"\nPuedes guardar hasta cinco. Después basta con decir \"Alexa, abre Bus Salamanca\" para oír los autobuses de la última que guardaste.\n\nENCUENTRA TU PARADA\n• Por la calle: \"Alexa, pide a Bus Salamanca paradas de Gran Vía\"\n• Por cercanía: \"Alexa, pide a Bus Salamanca paradas cercanas\"\n• Por el número: está en el poste de la parada y en el mapa de https://bussalamanca.juanman.tech\n\nEN DISPOSITIVOS CON PANTALLA\n• Los próximos autobuses, con los minutos y la hora de llegada.\n• En los Echo Show con pantalla suficiente, un mapa en directo con los autobuses en movimiento: \"Alexa, pide a Bus Salamanca mapa en directo\" o \"Alexa, dile a Bus Salamanca que me enseñe la línea 4\". Toca un autobús de la lista para ver el recorrido de su línea, o guarda la parada con un toque.\n• Un widget para el Echo Show con los próximos autobuses de tu parada guardada, que se actualiza solo.\n\nAVISOS\nBus Salamanca te avisa cuando un corte de tráfico puede provocar desvíos o cuando la llegada de un autobús no está clara. Si la hora no es segura, te da un margen, por ejemplo \"en 5 a 9 minutos\".\n\nPERMISOS Y PRIVACIDAD\nNo necesitas cuenta ni registro. La ubicación o la dirección del dispositivo solo se piden para las paradas cercanas. Se usan en esa consulta y no se guardan. Son opcionales: sin ellas puedes buscar por calle o por número.\n\nSI TIENES ALEXA+\nDi \"la skill\" antes del nombre:\n• \"Alexa, abre la skill Bus Salamanca\"\n• \"Alexa, pregunta a la skill Bus Salamanca cuándo llega el 9 a la parada 28\"\n\nANTES DE EMPEZAR\nSolo incluye los autobuses urbanos de Salamanca. De noche puede no haber autobuses previstos. Los tiempos son estimaciones y pueden variar con el tráfico.\n\nProyecto independiente, gratuito y de código abierto (https://github.com/JuanmanDev/BusSalamancaAlexa). No está afiliado a Salamanca de Transportes ni al Ayuntamiento de Salamanca.",
+          "updatesDescription": "Novedades de esta versión:\n• Respuestas más cortas y directas.\n• Pregunta por una o dos líneas y averigua si el autobús está cerca.\n• Guarda la parada que acabas de consultar diciendo \"guarda esta parada\".\n• Hasta cinco paradas favoritas, paradas cercanas y búsqueda por calle.\n• Mapa en directo con los autobuses en movimiento en Echo Show.\n• Widget renovado, con los colores de cada línea y la hora de llegada.\n• Avisos de posibles desvíos y de autobuses sin confirmar.",
           "examplePhrases": [
             "Alexa, abre Bus Salamanca",
-            "Alexa, pide a Bus Salamanca paradas de Gran Vía",
-            "Alexa, dile a Bus Salamanca mis paradas favoritas"
+            "Alexa, pregunta a Bus Salamanca cuándo llega la línea cuatro",
+            "Alexa, pide a Bus Salamanca paradas cercanas"
           ],
           "keywords": [
             "autobús",
             "autobuses",
             "bus",
+            "buses",
             "salamanca",
             "parada",
+            "paradas",
+            "línea",
             "transporte",
+            "urbano",
             "tiempo real",
             "horarios",
+            "llegadas",
+            "mapa",
+            "widget",
+            "movilidad",
+            "marquesina",
             "salamanca de transportes",
             "transporte público"
           ],
-          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
-          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108-2.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512-2.png"
         },
         "en-GB": {
           "name": "Bus Salamanca",
-          "summary": "Real time arrivals of Salamanca (Spain) city buses at your stop.",
-          "description": "Bus Salamanca tells you when the next city buses of Salamanca (Spain) reach any stop, using live data. Check a stop by number or a single line, save favourite stops, find stops nearby or by street. Stop numbers are on the stop signs and at https://bussalamanca.juanman.tech. Independent open source project, not affiliated with the bus operator or the city council. Times are estimates.",
+          "summary": "When your Salamanca (Spain) city bus arrives, in real time: by stop, by line or on a live map.",
+          "description": "Bus Salamanca tells you how long until the city buses of Salamanca, Spain, reach your stop, using the operator's real-time data.\n\nCHECK A STOP\n• \"Alexa, ask Bus Salamanca about stop 199\"\nYou hear the lines on their way and the minutes left.\n\nASK ABOUT ONE LINE\n• \"Alexa, ask Bus Salamanca when is line 9 at stop 28\"\nYou also hear how far away the bus is, when its position is known.\n\nSAVE YOUR STOPS\n• \"Alexa, tell Bus Salamanca to save stop 199\"\n• \"Alexa, ask Bus Salamanca for my favourite stops\"\nSave up to five. After that, \"Alexa, open Bus Salamanca\" gives you the buses at the last one you saved.\n\nFIND A STOP\n• By street: \"Alexa, ask Bus Salamanca to find stops on Gran Vía\"\n• Nearby: \"Alexa, ask Bus Salamanca for stops near me\"\n• By number: it is on the stop sign and on the map at https://bussalamanca.juanman.tech\n\nON DEVICES WITH A SCREEN\nSee the next buses with their arrival times. Echo Show devices with a large enough screen also show a live map of the moving buses: \"Alexa, ask Bus Salamanca to show the map\".\n\nPERMISSIONS AND PRIVACY\nNo account needed. The location or address of your device is only requested for nearby stops, is used for that request and is not stored. It is optional.\n\nBEFORE YOU START\nCity buses of Salamanca only. There may be no buses at night. Times are estimates and can change with traffic.\n\nIndependent, free and open source project (https://github.com/JuanmanDev/BusSalamancaAlexa), not affiliated with Salamanca de Transportes or the city council.",
           "examplePhrases": [
             "Alexa, open Bus Salamanca",
             "Alexa, ask Bus Salamanca when is line four",
@@ -38,18 +48,27 @@
           ],
           "keywords": [
             "bus",
+            "buses",
             "salamanca",
+            "spain",
             "stop",
+            "line",
+            "city",
             "transport",
-            "real time"
+            "public transport",
+            "real time",
+            "arrivals",
+            "timetable",
+            "map",
+            "travel"
           ],
-          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
-          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108-2.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512-2.png"
         },
         "en-US": {
           "name": "Bus Salamanca",
-          "summary": "Real time arrivals of Salamanca (Spain) city buses at your stop.",
-          "description": "Bus Salamanca tells you when the next city buses of Salamanca (Spain) reach any stop, using live data. Check a stop by number or a single line, save favourite stops, find stops nearby or by street. Stop numbers are on the stop signs and at https://bussalamanca.juanman.tech. Independent open source project, not affiliated with the bus operator or the city council. Times are estimates.",
+          "summary": "When your Salamanca (Spain) city bus arrives, in real time: by stop, by line or on a live map.",
+          "description": "Bus Salamanca tells you how long until the city buses of Salamanca, Spain, reach your stop, using the operator's real-time data.\n\nCHECK A STOP\n• \"Alexa, ask Bus Salamanca about stop 199\"\nYou hear the lines on their way and the minutes left.\n\nASK ABOUT ONE LINE\n• \"Alexa, ask Bus Salamanca when is line 9 at stop 28\"\nYou also hear how far away the bus is, when its position is known.\n\nSAVE YOUR STOPS\n• \"Alexa, tell Bus Salamanca to save stop 199\"\n• \"Alexa, ask Bus Salamanca for my favorite stops\"\nSave up to five. After that, \"Alexa, open Bus Salamanca\" gives you the buses at the last one you saved.\n\nFIND A STOP\n• By street: \"Alexa, ask Bus Salamanca to find stops on Gran Vía\"\n• Nearby: \"Alexa, ask Bus Salamanca for stops near me\"\n• By number: it is on the stop sign and on the map at https://bussalamanca.juanman.tech\n\nON DEVICES WITH A SCREEN\nSee the next buses with their arrival times. Echo Show devices with a large enough screen also show a live map of the moving buses: \"Alexa, ask Bus Salamanca to show the map\".\n\nPERMISSIONS AND PRIVACY\nNo account needed. The location or address of your device is only requested for nearby stops, is used for that request and is not stored. It is optional.\n\nBEFORE YOU START\nCity buses of Salamanca only. There may be no buses at night. Times are estimates and can change with traffic.\n\nIndependent, free and open source project (https://github.com/JuanmanDev/BusSalamancaAlexa), not affiliated with Salamanca de Transportes or the city council.",
           "examplePhrases": [
             "Alexa, open Bus Salamanca",
             "Alexa, ask Bus Salamanca when is line four",
@@ -57,37 +76,54 @@
           ],
           "keywords": [
             "bus",
+            "buses",
             "salamanca",
+            "spain",
             "stop",
+            "line",
+            "city",
             "transport",
-            "real time"
+            "public transport",
+            "real time",
+            "arrivals",
+            "timetable",
+            "map",
+            "travel"
           ],
-          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
-          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108-2.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512-2.png"
         },
         "fr-FR": {
           "name": "Bus Salamanca",
-          "summary": "Les prochains bus urbains de Salamanque à votre arrêt, en temps réel.",
-          "description": "Bus Salamanca vous dit quand arrivent les prochains bus urbains de Salamanque (Espagne). Consultez un arrêt par son numéro ou une ligne, enregistrez vos arrêts favoris, cherchez les arrêts proches ou par rue. Les numéros sont sur les poteaux et sur https://bussalamanca.juanman.tech. Projet indépendant et open source, sans lien avec l'opérateur ni la mairie. Les horaires sont des estimations.",
+          "summary": "Quand arrive votre bus urbain à Salamanque, en temps réel : par arrêt, par ligne ou sur la carte.",
+          "description": "Bus Salamanca vous dit dans combien de temps les bus urbains de Salamanque (Espagne) arrivent à votre arrêt, avec les données en temps réel de l'opérateur.\n\nCONSULTER UN ARRÊT\n• \"Alexa, demande à Bus Salamanca les bus de l'arrêt 199\"\nVous entendez les lignes qui arrivent et les minutes restantes.\n\nDEMANDER UNE LIGNE\n• \"Alexa, demande à Bus Salamanca quand arrive la ligne 9 à l'arrêt 28\"\nVous savez aussi à quelle distance se trouve le bus, lorsque sa position est connue.\n\nENREGISTRER VOS ARRÊTS\n• \"Alexa, demande à Bus Salamanca d'enregistrer l'arrêt 199\"\n• \"Alexa, demande à Bus Salamanca mes arrêts favoris\"\nJusqu'à cinq arrêts. Ensuite, \"Alexa, ouvre Bus Salamanca\" donne les bus du dernier arrêt enregistré.\n\nTROUVER UN ARRÊT\n• Par rue : \"Alexa, demande à Bus Salamanca arrêts près de Gran Vía\"\n• À proximité : \"Alexa, demande à Bus Salamanca arrêts près de moi\"\n• Par numéro : il figure sur le poteau et sur la carte de https://bussalamanca.juanman.tech\n\nSUR LES APPAREILS AVEC ÉCRAN\nLes prochains bus avec leur heure d'arrivée. Les Echo Show dont l'écran est assez grand affichent aussi une carte en direct : \"Alexa, demande à Bus Salamanca de montrer la carte\".\n\nAUTORISATIONS ET VIE PRIVÉE\nAucun compte nécessaire. La position ou l'adresse de l'appareil n'est demandée que pour les arrêts proches, sert à cette seule demande et n'est pas conservée. Elle est facultative.\n\nAVANT DE COMMENCER\nUniquement les bus urbains de Salamanque. La nuit, il peut ne pas y avoir de bus. Les horaires sont des estimations et varient avec la circulation.\n\nProjet indépendant, gratuit et open source (https://github.com/JuanmanDev/BusSalamancaAlexa), sans lien avec Salamanca de Transportes ni la mairie.",
           "examplePhrases": [
             "Alexa, ouvre Bus Salamanca",
             "Alexa, demande à Bus Salamanca quand arrive la ligne quatre",
-            "Alexa, demande à Bus Salamanca les arrêts proches"
+            "Alexa, demande à Bus Salamanca arrêts près de moi"
           ],
           "keywords": [
             "bus",
+            "autobus",
             "salamanque",
+            "salamanca",
+            "espagne",
             "arrêt",
+            "ligne",
+            "ville",
             "transport",
-            "temps réel"
+            "temps réel",
+            "horaires",
+            "carte",
+            "voyage"
           ],
-          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
-          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108-2.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512-2.png"
         },
         "de-DE": {
           "name": "Bus Salamanca",
-          "summary": "Echtzeit-Ankünfte der Stadtbusse von Salamanca an deiner Haltestelle.",
-          "description": "Bus Salamanca sagt dir, wann die nächsten Stadtbusse in Salamanca (Spanien) kommen. Frag eine Haltestelle nach Nummer oder eine Linie ab, speichere Lieblingshaltestellen, suche in der Nähe oder nach Straße. Die Nummern stehen am Haltestellenschild und auf https://bussalamanca.juanman.tech. Unabhängiges Open-Source-Projekt ohne Verbindung zum Betreiber oder zur Stadt. Zeiten sind Schätzungen.",
+          "summary": "Wann dein Stadtbus in Salamanca kommt, in Echtzeit: nach Haltestelle, Linie oder auf der Karte.",
+          "description": "Bus Salamanca sagt dir, wie lange es dauert, bis die Stadtbusse von Salamanca (Spanien) an deiner Haltestelle sind, mit den Echtzeitdaten des Betreibers.\n\nHALTESTELLE ABFRAGEN\n• \"Alexa, frag Bus Salamanca wann kommt der Bus an Haltestelle 199\"\nDu hörst die nächsten Linien und die verbleibenden Minuten.\n\nNACH EINER LINIE FRAGEN\n• \"Alexa, frag Bus Salamanca wann kommt Linie 9 an Haltestelle 28\"\nDu erfährst auch, wie weit der Bus entfernt ist, wenn seine Position bekannt ist.\n\nHALTESTELLEN SPEICHERN\nÖffne den Skill und sag \"speichere Haltestelle 199\" oder \"meine Lieblingshaltestellen\". Bis zu fünf sind möglich. Danach nennt dir \"Alexa, öffne Bus Salamanca\" die Busse der zuletzt gespeicherten Haltestelle.\n\nHALTESTELLE FINDEN\n• Nach Straße: \"Alexa, frag Bus Salamanca nach Haltestellen bei Gran Vía\"\n• In der Nähe: \"Alexa, frag Bus Salamanca nach Haltestellen in der Nähe\"\n• Nach Nummer: Sie steht am Haltestellenschild und auf der Karte unter https://bussalamanca.juanman.tech\n\nAUF GERÄTEN MIT BILDSCHIRM\nDie nächsten Busse mit Ankunftszeit. Echo Show Geräte mit ausreichend großem Bildschirm zeigen auch eine Live-Karte mit den fahrenden Bussen: Öffne den Skill und sag \"zeig mir die Karte\".\n\nBERECHTIGUNGEN UND DATENSCHUTZ\nKein Konto nötig. Standort oder Adresse des Geräts werden nur für Haltestellen in der Nähe angefragt, nur für diese Anfrage verwendet und nicht gespeichert. Die Angabe ist freiwillig.\n\nVOR DEM START\nNur Stadtbusse von Salamanca. Nachts fahren eventuell keine Busse. Die Zeiten sind Schätzungen und können sich durch den Verkehr ändern.\n\nUnabhängiges, kostenloses Open-Source-Projekt (https://github.com/JuanmanDev/BusSalamancaAlexa), ohne Verbindung zu Salamanca de Transportes oder zur Stadt.",
           "examplePhrases": [
             "Alexa, öffne Bus Salamanca",
             "Alexa, frag Bus Salamanca wann kommt Linie vier",
@@ -95,37 +131,53 @@
           ],
           "keywords": [
             "bus",
+            "busse",
             "salamanca",
+            "spanien",
             "haltestelle",
+            "linie",
+            "stadtbus",
             "nahverkehr",
-            "echtzeit"
+            "echtzeit",
+            "ankunft",
+            "fahrplan",
+            "karte",
+            "reise"
           ],
-          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
-          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108-2.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512-2.png"
         },
         "it-IT": {
           "name": "Bus Salamanca",
-          "summary": "Gli autobus urbani di Salamanca alla tua fermata, in tempo reale.",
-          "description": "Bus Salamanca ti dice quando arrivano i prossimi autobus urbani di Salamanca (Spagna). Controlla una fermata per numero o una linea, salva le fermate preferite, cerca quelle vicine o per via. I numeri sono sul palo e su https://bussalamanca.juanman.tech. Progetto indipendente e open source, non affiliato all'operatore né al comune. Gli orari sono stime.",
+          "summary": "Quando arriva il tuo autobus urbano a Salamanca, in tempo reale: per fermata, linea o sulla mappa.",
+          "description": "Bus Salamanca ti dice quanto manca all'arrivo degli autobus urbani di Salamanca (Spagna) alla tua fermata, con i dati in tempo reale dell'operatore.\n\nCONTROLLA UNA FERMATA\n• \"Alexa, chiedi a Bus Salamanca di controllare la fermata 199\"\nSenti le linee in arrivo e i minuti che mancano.\n\nCHIEDI DI UNA LINEA\n• \"Alexa, chiedi a Bus Salamanca quando arriva la linea 9 alla fermata 28\"\nSai anche a che distanza si trova l'autobus, quando la sua posizione è nota.\n\nSALVA LE TUE FERMATE\n• \"Alexa, chiedi a Bus Salamanca di salvare la fermata 199\"\n• \"Alexa, chiedi a Bus Salamanca le mie fermate preferite\"\nFino a cinque. Poi \"Alexa, apri Bus Salamanca\" ti dice gli autobus dell'ultima fermata salvata.\n\nTROVA UNA FERMATA\n• Per via: \"Alexa, chiedi a Bus Salamanca fermate vicino a Gran Vía\"\n• Nelle vicinanze: \"Alexa, chiedi a Bus Salamanca fermate vicino a me\"\n• Per numero: è sul palo della fermata e sulla mappa di https://bussalamanca.juanman.tech\n\nSUI DISPOSITIVI CON SCHERMO\nI prossimi autobus con l'ora di arrivo. Gli Echo Show con uno schermo abbastanza grande mostrano anche una mappa in diretta: \"Alexa, chiedi a Bus Salamanca di mostrare la mappa\".\n\nAUTORIZZAZIONI E PRIVACY\nNon serve un account. La posizione o l'indirizzo del dispositivo si chiedono solo per le fermate vicine, si usano per quella richiesta e non vengono salvati. Sono facoltativi.\n\nPRIMA DI INIZIARE\nSolo autobus urbani di Salamanca. Di notte possono non esserci autobus. Gli orari sono stime e possono variare con il traffico.\n\nProgetto indipendente, gratuito e open source (https://github.com/JuanmanDev/BusSalamancaAlexa), non affiliato a Salamanca de Transportes né al comune.",
           "examplePhrases": [
             "Alexa, apri Bus Salamanca",
             "Alexa, chiedi a Bus Salamanca quando arriva la linea quattro",
-            "Alexa, chiedi a Bus Salamanca le fermate vicine"
+            "Alexa, chiedi a Bus Salamanca fermate vicino a me"
           ],
           "keywords": [
             "autobus",
+            "bus",
             "salamanca",
+            "spagna",
             "fermata",
+            "linea",
+            "urbano",
             "trasporto",
-            "tempo reale"
+            "tempo reale",
+            "orari",
+            "arrivi",
+            "mappa",
+            "viaggio"
           ],
-          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
-          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108-2.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512-2.png"
         },
         "pt-BR": {
           "name": "Bus Salamanca",
-          "summary": "Os ônibus urbanos de Salamanca na sua parada, em tempo real.",
-          "description": "Bus Salamanca diz quando chegam os próximos ônibus urbanos de Salamanca (Espanha). Consulte uma parada pelo número ou uma linha, salve paradas favoritas, procure as próximas ou por rua. Os números estão no poste e em https://bussalamanca.juanman.tech. Projeto independente e de código aberto, sem vínculo com a operadora nem com a prefeitura. Os horários são estimativas.",
+          "summary": "Quando chega o seu ônibus urbano em Salamanca, em tempo real: por parada, linha ou no mapa.",
+          "description": "Bus Salamanca diz quanto falta para os ônibus urbanos de Salamanca (Espanha) chegarem à sua parada, com os dados em tempo real da operadora.\n\nCONSULTE UMA PARADA\n• \"Alexa, peça ao Bus Salamanca para consultar a parada 199\"\nVocê ouve as linhas que estão vindo e os minutos que faltam.\n\nPERGUNTE POR UMA LINHA\n• \"Alexa, pergunte ao Bus Salamanca quando chega a linha 9 na parada 28\"\nVocê também sabe a que distância está o ônibus, quando a posição dele é conhecida.\n\nSALVE SUAS PARADAS\n• \"Alexa, peça ao Bus Salamanca para salvar a parada 199\"\n• \"Alexa, peça ao Bus Salamanca minhas paradas favoritas\"\nAté cinco. Depois, \"Alexa, abrir Bus Salamanca\" diz os ônibus da última parada salva.\n\nENCONTRE UMA PARADA\n• Por rua: \"Alexa, peça ao Bus Salamanca paradas perto de Gran Vía\"\n• Por perto: \"Alexa, peça ao Bus Salamanca paradas próximas\"\n• Por número: está no poste da parada e no mapa de https://bussalamanca.juanman.tech\n\nEM DISPOSITIVOS COM TELA\nOs próximos ônibus com a hora de chegada. Os Echo Show com tela grande o bastante mostram também um mapa ao vivo: \"Alexa, peça ao Bus Salamanca para mostrar o mapa\".\n\nPERMISSÕES E PRIVACIDADE\nNão é preciso ter conta. A localização ou o endereço do dispositivo só são pedidos para as paradas próximas, são usados nessa consulta e não são guardados. São opcionais.\n\nANTES DE COMEÇAR\nSomente ônibus urbanos de Salamanca. À noite pode não haver ônibus. Os horários são estimativas e podem mudar com o trânsito.\n\nProjeto independente, gratuito e de código aberto (https://github.com/JuanmanDev/BusSalamancaAlexa), sem vínculo com a Salamanca de Transportes nem com a prefeitura.",
           "examplePhrases": [
             "Alexa, abrir Bus Salamanca",
             "Alexa, pergunte ao Bus Salamanca quando chega a linha quatro",
@@ -134,16 +186,23 @@
           "keywords": [
             "ônibus",
             "salamanca",
+            "espanha",
             "parada",
+            "linha",
+            "urbano",
             "transporte",
-            "tempo real"
+            "tempo real",
+            "horários",
+            "chegadas",
+            "mapa",
+            "viagem"
           ],
-          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108.png",
-          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512.png"
+          "smallIconUri": "https://bussalamanca.juanman.tech/alexa-icon-108-2.png",
+          "largeIconUri": "https://bussalamanca.juanman.tech/alexa-icon-512-2.png"
         }
       },
       "isAvailableWorldwide": true,
-      "testingInstructions": "1) Di 'abre bus salamanca' sin parada guardada: ofrece favoritas, paradas cercanas y búsqueda por calle, y mantiene la sesión abierta. Responde 'la 199' para escuchar los autobuses. 2) Di 'dile a bus salamanca que guarde la parada 199', luego 'guarda la parada 41', y 'cuáles son mis paradas favoritas': dice las dos y pregunta cuál consultar. 3) 'paradas cercanas' pide el permiso de ubicación la primera vez y, si se concede, dice las paradas a menos de 700 metros. 4) 'paradas de Gran Vía' encuentra varias paradas de esa calle y pregunta el número. Si la calle solo tiene una, dice sus autobuses. 5) 'ayuda' repite estas tres opciones. Las paradas 1-300 devuelven datos reales de Salamanca de Transportes; de noche puede no haber autobuses previstos y la skill lo indica.",
+      "testingInstructions": "La skill no necesita cuenta. Datos reales de Salamanca (España): conviene probar entre las 8:00 y las 21:00, hora peninsular. De noche puede no haber autobuses previstos y la skill lo dice.\n1) 'abre bus salamanca' sin parada guardada: ofrece favoritas, paradas cercanas y búsqueda por calle, y mantiene la sesión abierta. Responde 'la 199' para oír los autobuses.\n2) 'pregunta a bus salamanca cuándo llega el 9 a la parada 28': responde solo de esa línea y, si se conoce, a qué distancia está el autobús. Si la línea no viene, lo dice.\n3) 'dile a bus salamanca que guarde la parada 199', luego 'que guarde la parada 41', y 'pide a bus salamanca mis paradas favoritas': dice las dos y pregunta cuál consultar. Después de consultar una parada también vale 'dile a bus salamanca que guarde esta parada'.\n4) 'pide a bus salamanca paradas cercanas': la primera vez pide permiso con una tarjeta en la app de Alexa. Para ver resultados, la dirección del dispositivo debe estar en Salamanca, por ejemplo Calle Gran Vía 25, 37001 Salamanca. Con otra dirección avisa de que está fuera de la ciudad. Sin permiso ofrece buscar por calle.\n5) 'pide a bus salamanca paradas de Gran Vía': dice varias paradas de esa calle y pregunta el número.\n6) En un Echo Show de al menos 900 x 440 dp, 'pide a bus salamanca mapa en directo' o 'dile a bus salamanca que me enseñe la línea 4': mapa con los autobuses, que se mueven cada pocos segundos. Sin pantalla explica que el mapa necesita una.\n7) Widget (Echo Show): añade 'Bus Salamanca' desde la galería de widgets con una parada ya guardada. Muestra sus próximos autobuses.\n8) 'abre bus salamanca' y después 'ayuda': explica las opciones.",
       "category": "PUBLIC_TRANSPORTATION",
       "distributionMode": "PUBLIC"
     },
