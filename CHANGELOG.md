@@ -1,3 +1,15 @@
+# [1.15.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.14.0...v1.15.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* **web:** stop drawing buses the feed has forgotten ([264c5d7](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/264c5d7f5985c05cab623a751390296541bb4f4f))
+
+
+### Features
+
+* **web:** estimated buses in their own colour, also in the list of each line ([6a3750f](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/6a3750f94d76ead74cac2ee82c5da0a6b90f4195))
+
 # [1.14.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.13.0...v1.14.0) (2026-12-30)
 
 
