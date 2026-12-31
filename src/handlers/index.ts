@@ -762,6 +762,17 @@ export class Handlers {
         }
     };
 
+    /** Alexa refused an earlier answer of ours. It takes no reply; the log is the only trace of why. */
+    public ExceptionEncounteredHandler: RequestHandler = {
+        canHandle: (handlerInput: HandlerInput): boolean =>
+            handlerInput.requestEnvelope.request.type === 'System.ExceptionEncountered',
+        handle: (handlerInput: HandlerInput): Response => {
+            const req = handlerInput.requestEnvelope.request as any;
+            console.error(`Alexa refused an answer. error=${JSON.stringify(req.error ?? null)} cause=${JSON.stringify(req.cause ?? null)}`);
+            return handlerInput.responseBuilder.getResponse();
+        }
+    };
+
     /**
      * Any IntentRequest we don't know (e.g. a new built-in Alexa+ sends). When it carries a stop
      * number anyway ("number", "parada"...), the person asked about a stop: answer that. Otherwise

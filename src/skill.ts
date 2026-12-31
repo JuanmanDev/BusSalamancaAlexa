@@ -38,6 +38,7 @@ export function createSkill(storageService: IStorageService) {
             handlers.FallbackIntentHandler,
             handlers.CancelAndStopIntentHandler,
             handlers.SessionEndedRequestHandler,
+            handlers.ExceptionEncounteredHandler,
             // Echo Show widget lifecycle — arrives outside any conversation
             handlers.WidgetInstalledHandler,
             handlers.WidgetRemovedHandler,

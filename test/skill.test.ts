@@ -179,6 +179,12 @@ describe('built-in and extra intents Alexa+ sends', () => {
         const out = await invoke(envelope({ type: 'SessionEndedRequest', reason: 'USER_INITIATED' }));
         assert.equal(out.response.outputSpeech, undefined);
     });
+
+    test('System.ExceptionEncountered gets an empty answer: Alexa takes none', async () => {
+        const out = await invoke(envelope({ type: 'System.ExceptionEncountered', error: { type: 'INVALID_RESPONSE', message: 'x' }, cause: { requestId: 'r' } }));
+        assert.equal(out.response.outputSpeech, undefined);
+        assert.equal(out.response.directives, undefined);
+    });
 });
 
 describe('CanFulfillIntentRequest (name-free routing)', () => {
