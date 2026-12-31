@@ -1,3 +1,10 @@
+## [1.15.1](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.15.0...v1.15.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **skill:** log why Alexa refused an answer, and send it none back ([0ca9d90](https://github.com/JuanmanDev/BusSalamancaAlexa/commit/0ca9d90e0df25a9a39be73ef41a2d55f66e6d904))
+
 # [1.15.0](https://github.com/JuanmanDev/BusSalamancaAlexa/compare/v1.14.0...v1.15.0) (2026-12-31)
 
 
